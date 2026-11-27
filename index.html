@@ -19,6 +19,7 @@
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='monospace' font-size='34' font-weight='700' fill='%239fef00'%3E%3E_%3C/text%3E%3C/svg%3E" />
   <link rel="preload" as="image" href="assets/hero.jpg" />
+  <link rel="stylesheet" href="assets/lab.css?v=1" />
 
   <script type="application/ld+json">
   {
@@ -338,6 +339,7 @@
           <a href="#projects">Projects</a>
           <a href="#skills" class="hide-sm">Skills</a>
           <a href="#security" class="hide-sm">Security</a>
+          <a href="#lab">Lab</a>
           <a href="#contact">Contact</a>
         </div>
         <div class="fxwrap">
@@ -510,9 +512,90 @@
       </div>
     </section>
 
+    <section id="lab" data-hue="140">
+      <canvas id="matrix" aria-hidden="true"></canvas>
+      <!-- psst... you found it: flag{always_read_the_source} -->
+      <div class="wrap">
+        <div class="sec-head reveal"><span class="sec-num">05.</span><h2 class="scramble drift" data-depth="10">Coding Library + Practice Lab</h2></div>
+        <p class="lab-intro reveal">Study from <b>free, legal books</b>, write and run code in <b>C, C++, Python, Rust, Java, Go and JavaScript</b>, solve DSA problems with auto-checked tests, and capture flags in a beginner-safe <b>cyber lab</b>. Everything runs in your browser or in public sandboxes.</p>
+
+        <div class="lab-tabs reveal" role="tablist" aria-label="Lab sections">
+          <button type="button" role="tab" id="t-library" data-tab="library" aria-controls="tab-library" aria-selected="true">📚 Library</button>
+          <button type="button" role="tab" id="t-compiler" data-tab="compiler" aria-controls="tab-compiler" aria-selected="false" tabindex="-1">⌨️ Compiler</button>
+          <button type="button" role="tab" id="t-dsa" data-tab="dsa" aria-controls="tab-dsa" aria-selected="false" tabindex="-1">🧩 DSA practice</button>
+          <button type="button" role="tab" id="t-cyber" data-tab="cyber" aria-controls="tab-cyber" aria-selected="false" tabindex="-1">🔐 Cyber lab</button>
+        </div>
+
+        <div class="lab-panel" role="tabpanel" id="tab-library" aria-labelledby="t-library">
+          <p class="lib-note">// Only books that are free and legal to read: each link opens the official source (author, publisher or open-licence project). No pirated PDFs here.</p>
+          <div class="lib-filter" id="libFilter" aria-label="Filter books by topic"></div>
+          <div class="books" id="books"></div>
+        </div>
+
+        <div class="lab-panel" role="tabpanel" id="tab-compiler" aria-labelledby="t-compiler" hidden>
+          <div class="ide">
+            <div class="tw">
+              <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span id="cFile">main.cpp</span><span class="grow"></span>
+                <select class="lab-select" id="cLang" aria-label="Language"></select>
+                <button type="button" class="lab-btn" id="cReset" title="Reset to the example">↺</button>
+                <button type="button" class="lab-btn go" id="cRun">▶ Run</button></div>
+              <div class="ed" id="cEd"></div>
+            </div>
+            <div class="io">
+              <div class="tw"><label for="cIn">stdin (input)</label><textarea id="cIn" spellcheck="false"></textarea></div>
+              <div class="tw"><div class="tw-bar"><span>output</span><span class="grow"></span><span class="lab-status" id="cStatus" aria-live="polite">ready</span></div>
+                <pre class="out" id="cOut" aria-live="polite"><span class="s">$ press ▶ Run (or Ctrl/⌘ + Enter)</span></pre></div>
+            </div>
+          </div>
+          <p class="lab-hint">Code runs in a public sandbox (Compiler Explorer, with Wandbox as a backup), never on this site's server. JavaScript runs in your own browser. C, C++, Python and Java usually finish in 1–3 s; Rust and Go can take 10–20 s to compile. Java's main class must be called <code>Main</code>. Please be kind to these free services.</p>
+        </div>
+
+        <div class="lab-panel" role="tabpanel" id="tab-dsa" aria-labelledby="t-dsa" hidden>
+          <div class="dsa">
+            <div class="tw"><ul class="plist" id="plist" aria-label="Problems"></ul></div>
+            <div class="io">
+              <div class="tw pstate" id="pstate"></div>
+              <div class="tw">
+                <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span>solution</span><span class="grow"></span>
+                  <select class="lab-select" id="dLang" aria-label="Language"></select>
+                  <button type="button" class="lab-btn" id="dReset" title="Reset to starter code">↺</button>
+                  <button type="button" class="lab-btn go" id="dRun">▶ Run tests</button></div>
+                <div class="ed" id="dEd"></div>
+              </div>
+              <div class="tw"><div class="tw-bar"><span>test results</span><span class="grow"></span><span class="lab-status" id="dStatus" aria-live="polite"></span></div>
+                <div class="tests" id="dRes" aria-live="polite"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lab-panel" role="tabpanel" id="tab-cyber" aria-labelledby="t-cyber" hidden>
+          <div class="cyber">
+            <div class="tw">
+              <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span>toolbox</span></div>
+              <div class="cy-tool">
+                <textarea id="cyIn" spellcheck="false" aria-label="Toolbox input" placeholder="paste text, hex, base64…"></textarea>
+                <div class="cy-row">
+                  <select class="lab-select" id="cyOp" aria-label="Operation"></select>
+                  <input id="cyKey" aria-label="Key or shift" placeholder="key / shift" autocomplete="off" spellcheck="false" />
+                  <button type="button" class="lab-btn go" id="cyGo">▶ Apply</button>
+                  <button type="button" class="lab-btn" id="cySwap" title="Use the output as the new input">⇅</button>
+                </div>
+                <textarea id="cyOut" spellcheck="false" readonly aria-label="Toolbox output" placeholder="output"></textarea>
+                <p class="lab-hint" style="margin:0">Learn how encodings, ciphers and hashes work. Practise only on these puzzles or systems you own: never on someone else's site or account.</p>
+              </div>
+            </div>
+            <div class="tw">
+              <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span>mini CTF</span><span class="grow"></span><span class="cy-score" id="cyScore"></span></div>
+              <ul class="ctf" id="ctf"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="contact" class="contact" data-hue="-45">
       <div class="wrap reveal">
-        <div class="sec-head"><span class="sec-num">05.</span><h2 class="scramble drift" data-depth="10">Let's connect</h2></div>
+        <div class="sec-head"><span class="sec-num">06.</span><h2 class="scramble drift" data-depth="10">Let's connect</h2></div>
         <p>I'm open to internships, collaborations and security study groups. Email or call me directly, or connect with me on LinkedIn.</p>
         <div class="reach">
           <a class="reach-card drift" data-depth="6" id="mailCard" href="#contact" aria-label="Email Ram Mukesh Yadav">
@@ -766,5 +849,6 @@
     requestAnimationFrame(frame);
   })();
   </script>
+  <script src="assets/lab.js?v=1" defer></script>
 </body>
 </html>

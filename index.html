@@ -8,18 +8,25 @@
   <meta name="keywords" content="Ram Mukesh Yadav, Ram Yadav, Ram Mukesh, urstrulyrammukesh, NIT Srinagar, CSE, Computer Science, cybersecurity, Python, DSA, portfolio" />
   <meta name="author" content="Ram Mukesh Yadav (urstrulyrammukesh)" />
   <link rel="canonical" href="https://urstrulyrammukesh.github.io/" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Ram Mukesh Yadav · CSE @ NIT Srinagar · Aspiring Cybersecurity Engineer" />
   <meta property="og:description" content="Portfolio of Ram Mukesh Yadav, Computer Science & Engineering student at NIT Srinagar, building Clinora and learning cybersecurity." />
   <meta property="og:url" content="https://urstrulyrammukesh.github.io/" />
-  <meta property="og:image" content="https://urstrulyrammukesh.github.io/assets/hero.jpg" />
+  <meta property="og:image" content="https://urstrulyrammukesh.github.io/assets/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Ram Mukesh Yadav · B.Tech CSE @ NIT Srinagar · Aspiring Cybersecurity Engineer" />
+  <meta property="og:site_name" content="Ram Mukesh Yadav" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Ram Mukesh Yadav · CSE @ NIT Srinagar · Aspiring Cybersecurity Engineer" />
+  <meta name="twitter:image" content="https://urstrulyrammukesh.github.io/assets/og-image.jpg" />
   <meta name="theme-color" content="#0b0f14" />
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='monospace' font-size='34' font-weight='700' fill='%239fef00'%3E%3E_%3C/text%3E%3C/svg%3E" />
   <link rel="preload" as="image" href="assets/hero.jpg" />
-  <link rel="stylesheet" href="assets/lab.css?v=3" />
+  <link rel="stylesheet" href="assets/lab.css?v=5" />
 
   <script type="application/ld+json">
   {
@@ -33,12 +40,16 @@
     "description": "CSE student at NIT Srinagar and aspiring cybersecurity engineer.",
     "affiliation": { "@type": "CollegeOrUniversity", "name": "National Institute of Technology Srinagar" },
     "address": { "@type": "PostalAddress", "addressLocality": "Srinagar", "addressRegion": "Jammu and Kashmir", "addressCountry": "IN" },
-    "knowsAbout": ["Cybersecurity", "Python", "Data Structures and Algorithms", "Web Development"],
+    "alumniOf": [{ "@type": "CollegeOrUniversity", "name": "National Institute of Technology Srinagar" }],
+    "worksFor": { "@type": "Organization", "name": "Clinora", "url": "https://clinora-cwxu.onrender.com" },
+    "knowsAbout": ["Cybersecurity", "Python", "Rust", "Data Structures and Algorithms", "Web Development", "Linux", "Nmap", "Burp Suite", "Wireshark", "OSINT"],
     "sameAs": [
       "https://github.com/urstrulyrammukesh",
       "https://www.linkedin.com/in/ram-mukesh-yadav-033336412/",
       "https://www.instagram.com/urstrulyrammukesh",
-      "https://www.youtube.com/@urstrulyrammukeshz"
+      "https://www.youtube.com/@urstrulyrammukeshz",
+      "https://leetcode.com/u/urstrulyrammukesh96/",
+      "https://www.facebook.com/urstrulyrammukesh"
     ]
   }
   </script>
@@ -323,6 +334,95 @@
       .btn.primary::after, .art-tilt img, .art-scan, .sweep, .blip, h1 .hl, .dot, .cursor { animation: none; }
       #glow { display: none; }
     }
+
+    /* ---------- new sections (Nov 2026) ---------- */
+    .now-box { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; background: var(--card);
+      border: 1px solid var(--accent-line); border-radius: var(--radius); padding: 22px 24px; }
+    .now-box .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); margin-top: 7px;
+      box-shadow: 0 0 0 0 hsla(var(--h), 90%, 55%, .6); animation: pulse 2s infinite; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 12px hsla(var(--h), 90%, 55%, 0); } 100% { box-shadow: 0 0 0 0 hsla(var(--h), 90%, 55%, 0); } }
+    .now-box h3 { margin: 0 0 4px; font-size: 1.05rem; } .now-box small { color: var(--muted); font-family: var(--mono); font-size: .75rem; }
+    .now-box ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+    .now-box ul b { color: var(--text); font-weight: 600; }
+
+    .ach { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .ach-card { background: var(--card); border: 1px solid hsla(var(--h), 40%, 40%, .28); border-radius: var(--radius); padding: 20px;
+      transition: border-color .25s, transform .25s; }
+    .ach-card:hover { border-color: var(--accent); transform: translateY(-4px); }
+    .ach-num { font: 700 2rem/1.1 var(--mono); color: var(--accent-text); }
+    .ach-num small { font-size: .9rem; color: var(--muted); }
+    .ach-card h3 { margin: 8px 0 4px; font-size: .98rem; } .ach-card p { margin: 0; color: var(--muted); font-size: .85rem; }
+
+    .timeline { position: relative; list-style: none; margin: 0; padding: 0 0 0 28px; }
+    .timeline::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px;
+      background: linear-gradient(var(--accent), hsla(var(--h), 90%, 55%, .1)); }
+    .timeline li { position: relative; margin: 0 0 18px; background: var(--card); border: 1px solid hsla(var(--h), 40%, 40%, .28);
+      border-radius: 12px; padding: 14px 18px; }
+    .timeline li::before { content: ""; position: absolute; left: -26px; top: 18px; width: 12px; height: 12px; border-radius: 50%;
+      background: var(--bg); border: 2px solid var(--accent); }
+    .timeline li.on::before { background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+    .timeline .when { font: 600 .74rem var(--mono); color: var(--accent-text); }
+    .timeline h3 { margin: 2px 0 2px; font-size: 1rem; } .timeline p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+    .shots { display: grid; grid-template-columns: 2.2fr 1fr; gap: 12px; margin: 4px 0 18px; position: relative; z-index: 2; }
+    .shots img { width: 100%; height: 100%; max-height: 300px; object-fit: contain; border-radius: 10px;
+      border: 1px solid var(--line); background: #0f151c; }
+    .shots .tall { object-fit: contain; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .stat-card { background: var(--card); border: 1px solid hsla(var(--h), 40%, 40%, .28); border-radius: var(--radius); padding: 16px;
+      display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; min-height: 180px; text-align: center; }
+    .stat-card img { max-width: 100%; height: auto; }
+    .stat-card .fallback { display: none; color: var(--muted); font-size: .9rem; }
+    .stat-card.broken img { display: none; } .stat-card.broken .fallback { display: block; }
+    .stat-card a.more { font: 600 .78rem var(--mono); color: var(--accent-text); }
+    .stat-wide { grid-column: 1 / -1; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .list-box { background: var(--card); border: 1px solid hsla(var(--h), 40%, 40%, .28); border-radius: var(--radius); padding: 22px; }
+    .list-box h3 { margin: 0 0 14px; font: 600 1rem var(--mono); color: var(--accent-text); }
+    .row-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .row-item:first-of-type { border-top: 0; }
+    .row-item b { font-weight: 600; } .row-item small { display: block; color: var(--muted); font-size: .8rem; }
+    .row-item a:hover b { color: var(--accent-text); }
+    .pill { flex-shrink: 0; font: 600 .7rem var(--mono); padding: 3px 9px; border-radius: 99px; color: var(--muted); border: 1px solid var(--line); }
+    .pill.done { color: #0b0f14; background: var(--accent); border-color: var(--accent); }
+    .pill.soon { color: #ffc857; border-color: rgba(255,200,87,.45); }
+
+    @media (max-width: 900px) {
+      .ach { grid-template-columns: 1fr 1fr; }
+      .stats-grid, .two-col { grid-template-columns: 1fr; }
+      .shots { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) { .ach { grid-template-columns: 1fr 1fr; } .ach-num { font-size: 1.6rem; } }
+    html.fx-off .now-box .pulse { animation: none; }
+    @media (max-width: 560px) { nav .logo span { display: none; } }
+
+    .cform { max-width: 620px; margin: 0 auto 26px; text-align: left; display: grid; gap: 12px; background: var(--card);
+      border: 1px solid hsla(var(--h), 40%, 40%, .28); border-radius: var(--radius); padding: 20px; }
+    .cform-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .cform label { display: grid; gap: 6px; font: 600 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .cform input, .cform textarea, .cform select { font: 400 .95rem var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 12px; text-transform: none; letter-spacing: 0; width: 100%; }
+    .cform input:focus, .cform textarea:focus, .cform select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    .cform .bad { border-color: #ff6b6b; }
+    .cform-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .cform-foot small { color: var(--muted); font-size: .8rem; }
+    .cform button { border: 0; cursor: pointer; }
+    @media (max-width: 560px) { .cform-row { grid-template-columns: 1fr; } }
+    .foot-links { display: flex; gap: 14px; flex-wrap: wrap; } .foot-links a:hover { color: var(--accent-text); }
+
+    /* ---------- screenshots: 3D tilt, lift and click pop ---------- */
+    .shots { perspective: 900px; }
+    .shots img { transform: rotateX(var(--srx, 0deg)) rotateY(var(--sry, 0deg)) scale(var(--ss, 1));
+      transition: transform .18s ease-out, box-shadow .25s, border-color .25s; cursor: zoom-in; will-change: transform; }
+    .shots img:hover { --ss: 1.05; border-color: var(--accent); box-shadow: 0 30px 60px -24px hsla(var(--h), 90%, 55%, .55); }
+    .shots img.pop { animation: shotPop .65s cubic-bezier(.2, 1.4, .4, 1); }
+    @keyframes shotPop { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotateY(-14deg) rotateX(6deg); } 70% { transform: scale(.97) rotateY(6deg); } 100% { transform: scale(1.05); } }
+    .card.pop { animation: cardPop .55s cubic-bezier(.2, 1.4, .4, 1); }
+    @keyframes cardPop { 40% { transform: perspective(900px) scale(1.025) rotateX(4deg); } }
+    .flipping { cursor: default; }
+    html.fx-off .shots img, html.fx-off .shots img.pop, html.fx-off .card.pop { animation: none; transform: none; }
   </style>
 </head>
 <body>
@@ -337,9 +437,11 @@
         <div class="nav-links">
           <a href="#about">About</a>
           <a href="#projects">Projects</a>
+          <a href="#journey" class="hide-sm">Journey</a>
           <a href="#skills" class="hide-sm">Skills</a>
-          <a href="#security" class="hide-sm">Security</a>
+          <a href="#writeups" class="hide-sm">Write-ups</a>
           <a href="#lab">Lab</a>
+          <a href="roadmap.html">Roadmap</a>
           <a href="#contact">Contact</a>
         </div>
         <div class="fxwrap">
@@ -380,6 +482,7 @@
         <p class="sub drift" data-depth="5">Computer Science &amp; Engineering student at <strong>NIT Srinagar</strong>. I build with <strong>Python</strong> and the web, and I'm learning to break and defend systems.</p>
         <div class="cta drift" data-depth="4">
           <a class="btn primary" href="#projects">See my work</a>
+          <a class="btn" href="assets/Ram-Mukesh-Yadav-Resume.pdf" download="Ram-Mukesh-Yadav-Resume.pdf">⬇ Download CV (PDF)</a>
           <a class="btn" href="https://github.com/urstrulyrammukesh" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
             GitHub
@@ -409,6 +512,23 @@
   </header>
 
   <main>
+
+    <section id="now" data-hue="60" style="padding:40px 0">
+      <div class="wrap">
+        <div class="now-box reveal">
+          <span class="pulse" aria-hidden="true"></span>
+          <div>
+            <h3>What I'm doing now</h3><small>updated 27 November 2026</small>
+            <ul>
+              <li><b>Starting DSA on 5 December 2026</b>: Phase 0 of <a href="roadmap.html" style="color:var(--accent-text)">my roadmap</a> (language basics, Big-O)</li>
+              <li><b>Building Clinora</b>: security fixes, speed and new features</li>
+              <li><b>Learning</b>: networking and Linux basics for cybersecurity</li>
+              <li><b>Looking for</b>: internships and security study groups</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
     <section id="about" data-hue="80">
       <div class="wrap">
         <div class="sec-head reveal"><span class="sec-num">01.</span><h2 class="scramble drift" data-depth="10">About me</h2></div>
@@ -421,8 +541,10 @@
           <ul class="facts reveal">
             <li><span class="ico drift" data-depth="14">🏥</span><div>Founder &amp; Developer<small>Clinora · book doctors, video visits, reminders</small></div></li>
             <li><span class="ico drift" data-depth="12">🎓</span><div>B.Tech, Computer Science &amp; Engineering<small>NIT Srinagar</small></div></li>
+            <li><span class="ico drift" data-depth="14">🏆</span><div>JEE Main: 90.1 percentile<small>Class 12: 83.8% (NIOS, English medium) · Class 10: 71.8% (Bright Way Academy, Dhani Bazar, near Gorakhpur)</small></div></li>
+            <li><span class="ico drift" data-depth="10">💻</span><div>Advanced Computer Course<small>June 2022 to June 2023</small></div></li>
             <li><span class="ico drift" data-depth="16">🔐</span><div>Aspiring Cybersecurity Engineer<small>Networking · Linux · OWASP · CTFs</small></div></li>
-            <li><span class="ico drift" data-depth="12">🐍</span><div>Python &amp; DSA<small>Problem solving every week</small></div></li>
+            <li><span class="ico drift" data-depth="12">🐍</span><div>Python &amp; DSA<small>Problem solving every week · <a href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener">LeetCode profile</a> · <a href="roadmap.html">My roadmap to 2030</a></small></div></li>
             <li><span class="ico drift" data-depth="16">🤝</span><div>Training &amp; Placement Cell<small>NIT Srinagar</small></div></li>
             <li><span class="ico drift" data-depth="12">📍</span><div>Srinagar, Jammu &amp; Kashmir<small>Open to internships</small></div></li>
           </ul>
@@ -430,16 +552,53 @@
       </div>
     </section>
 
+
+    <section id="achievements" data-hue="95">
+      <div class="wrap">
+        <div class="sec-head reveal"><span class="sec-num">02.</span><h2 class="scramble drift" data-depth="10">Achievements</h2></div>
+        <div class="ach">
+          <div class="ach-card reveal"><div class="ach-num">90.1<small> %ile</small></div><h3>JEE Main</h3><p>Got into NIT Srinagar, B.Tech CSE</p></div>
+          <div class="ach-card reveal"><div class="ach-num">83.8<small>%</small></div><h3>Class 12</h3><p>NIOS, English medium</p></div>
+          <div class="ach-card reveal"><div class="ach-num">139</div><h3>Languages in Clinora</h3><p>A health platform I founded and built</p></div>
+          <div class="ach-card reveal"><div class="ach-num">139</div><h3>API endpoints</h3><p>Clinora backend · 35 database tables</p></div>
+          <div class="ach-card reveal"><div class="ach-num">9</div><h3>Security fixes</h3><p>From Clinora's security audit · 2FA for staff</p></div>
+          <div class="ach-card reveal"><div class="ach-num">45</div><h3>Automated tests</h3><p>Clinora · CodeQL, Bandit, pip-audit</p></div>
+          <div class="ach-card reveal"><div class="ach-num">233</div><h3>DSA solutions</h3><p><a href="https://github.com/urstrulyrammukesh/Leetcode-" target="_blank" rel="noopener" style="color:var(--accent-text)">Leetcode-</a> repo, 14 topics, tested</p></div>
+          <div class="ach-card reveal"><div class="ach-num">🔥</div><h3>LeetCode daily</h3><p>Daily challenge streak started · <a href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener" style="color:var(--accent-text)">profile</a></p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="journey" data-hue="100">
+      <div class="wrap">
+        <div class="sec-head reveal"><span class="sec-num">03.</span><h2 class="scramble drift" data-depth="10">Journey</h2></div>
+        <ol class="timeline reveal">
+          <li><span class="when">SCHOOL</span><h3>Class 10 · 71.8%</h3><p>Bright Way Academy, Dhani Bazar, near Gorakhpur, Uttar Pradesh</p></li>
+          <li><span class="when">JUN 2022 – JUN 2023</span><h3>Advanced Computer Course</h3><p>One year of computer fundamentals and programming</p></li>
+          <li><span class="when">SCHOOL</span><h3>Class 12 · 83.8%</h3><p>NIOS (National Institute of Open Schooling), English medium</p></li>
+          <li><span class="when">ENTRANCE</span><h3>JEE Main · 90.1 percentile</h3><p>Admission to NIT Srinagar</p></li>
+          <li><span class="when">COLLEGE</span><h3>B.Tech, Computer Science &amp; Engineering</h3><p>National Institute of Technology (NIT) Srinagar · member of the Training &amp; Placement Cell</p></li>
+          <li><span class="when">NOV 2026</span><h3>Founded Clinora</h3><p>Built and launched a full health platform: doctors, video visits, prescriptions, reminders, 139 languages</p></li>
+          <li class="on"><span class="when">DEC 2026 → 2030</span><h3>DSA + Cybersecurity roadmap</h3><p>DSA zero to advanced, then security certifications (ISC2 CC → Security+ → eJPT → OSCP) · <a href="roadmap.html" style="color:var(--accent-text)">see the plan</a></p></li>
+        </ol>
+      </div>
+    </section>
+
     <section id="projects" data-hue="110">
       <div class="wrap">
-        <div class="sec-head reveal"><span class="sec-num">02.</span><h2 class="scramble drift" data-depth="10">Projects</h2></div>
+        <div class="sec-head reveal"><span class="sec-num">04.</span><h2 class="scramble drift" data-depth="10">Projects</h2></div>
         <div class="projects">
           <article class="card featured reveal tilt">
             <div class="card-top"><span class="card-ico drift" data-depth="14">🏥</span><span class="card-link">github.com/…/clinora ↗</span></div>
             <h3><a class="stretch" href="https://github.com/urstrulyrammukesh/clinora" target="_blank" rel="noopener">Clinora</a> <span class="chip" style="vertical-align:middle;margin-left:6px">Founder</span></h3>
             <p>A full health platform: patients book real doctors (online payment, video visits, prescriptions), get reminders by push, SMS and WhatsApp, keep encrypted health records, and use a smart map with exact GPS, travel times and live location sharing. Clinics get queue tokens, teams and dashboards. Security-audited (9 fixes), two-factor login for staff, 45 automated tests with CodeQL, Bandit and pip-audit. 35 tables, 139 API endpoints.</p>
+            <div class="shots">
+              <img loading="lazy" src="https://raw.githubusercontent.com/urstrulyrammukesh/clinora/main/assets/readme/screens/1-website.jpg" alt="Clinora website home page" />
+              <img loading="lazy" class="tall" src="https://raw.githubusercontent.com/urstrulyrammukesh/clinora/main/assets/readme/screens/4-app.jpg" alt="Clinora phone app" />
+            </div>
             <div class="chips"><span class="chip">Python</span><span class="chip">JavaScript</span><span class="chip">HTML/CSS</span><span class="chip">AI</span><span class="chip">PWA</span><span class="chip">Security</span><span class="chip">Payments</span><span class="chip">WhatsApp API</span></div>
             <a class="paper-btn" href="https://clinora-cwxu.onrender.com" target="_blank" rel="noopener">🌐 Open the live demo <small>clinora-cwxu.onrender.com</small></a>
+            <a class="paper-btn" href="clinora.html">📖 Read the case study <small>architecture · security · lessons</small></a>
             <a class="paper-btn" href="assets/Clinora-Company-Overview.pdf" target="_blank" rel="noopener">📄 Read the Clinora paper <small>PDF · 35 pages</small></a>
           </article>
           <article class="card reveal tilt">
@@ -461,12 +620,6 @@
             <div class="chips"><span class="chip">Python</span><span class="chip">DSA</span><span class="chip">Testing</span></div>
           </article>
           <article class="card reveal tilt">
-            <div class="card-top"><span class="card-ico drift" data-depth="14">⚡</span><span class="card-link">repo ↗</span></div>
-            <h3><a class="stretch" href="https://github.com/urstrulyrammukesh/AlgoPulse" target="_blank" rel="noopener">AlgoPulse</a></h3>
-            <p>Extending AlgoPulse with external IDE tools, GitHub syncing and hardware encryption.</p>
-            <div class="chips"><span class="chip">Python</span><span class="chip">Encryption</span></div>
-          </article>
-          <article class="card reveal tilt">
             <div class="card-top"><span class="card-ico drift" data-depth="14">🛠️</span><span class="card-link">tool ↗</span></div>
             <h3><a class="stretch" href="https://github.com/urstrulyrammukesh/cybersecurity-journey/blob/main/tools/password_checker.py" target="_blank" rel="noopener">Password Strength Checker</a></h3>
             <p>A command-line tool that scores a password from 0 to 100, estimates its entropy and explains how to make it stronger, fully offline.</p>
@@ -476,13 +629,37 @@
       </div>
     </section>
 
+
+    <section id="stats" data-hue="150">
+      <div class="wrap">
+        <div class="sec-head reveal"><span class="sec-num">05.</span><h2 class="scramble drift" data-depth="10">Live stats</h2></div>
+        <div class="stats-grid">
+          <div class="stat-card reveal">
+            <img loading="lazy" src="https://leetcard.jacoblin.cool/urstrulyrammukesh96?theme=dark&amp;font=Fira%20Code&amp;ext=activity" alt="LeetCode stats for urstrulyrammukesh96" onerror="this.parentNode.classList.add('broken')" />
+            <span class="fallback">LeetCode stats are loading slowly.</span>
+            <a class="more" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener">LeetCode profile ↗</a>
+          </div>
+          <div class="stat-card reveal">
+            <img loading="lazy" src="https://github-readme-stats.vercel.app/api?username=urstrulyrammukesh&amp;show_icons=true&amp;theme=tokyonight&amp;hide_border=true" alt="GitHub stats for urstrulyrammukesh" onerror="this.parentNode.classList.add('broken')" />
+            <span class="fallback">GitHub stats are loading slowly.</span>
+            <a class="more" href="https://github.com/urstrulyrammukesh" target="_blank" rel="noopener">GitHub profile ↗</a>
+          </div>
+          <div class="stat-card stat-wide reveal">
+            <img loading="lazy" src="https://streak-stats.demolab.com?user=urstrulyrammukesh&amp;theme=tokyonight&amp;hide_border=true" alt="GitHub contribution streak" onerror="this.parentNode.classList.add('broken')" />
+            <img loading="lazy" src="https://ghchart.rshah.org/3ddc97/urstrulyrammukesh" alt="GitHub contribution graph" style="max-width:100%" onerror="this.style.display='none'" />
+            <span class="fallback">Contribution stats are loading slowly.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="skills" data-hue="185">
       <div class="wrap">
-        <div class="sec-head reveal"><span class="sec-num">03.</span><h2 class="scramble drift" data-depth="10">Skills</h2></div>
+        <div class="sec-head reveal"><span class="sec-num">06.</span><h2 class="scramble drift" data-depth="10">Skills</h2></div>
         <div class="skills">
           <div class="skill-box reveal">
             <h3>// languages</h3>
-            <div class="chips"><span class="chip drift" data-depth="6">Python</span><span class="chip drift" data-depth="10">JavaScript</span><span class="chip drift" data-depth="7">TypeScript</span><span class="chip drift" data-depth="11">HTML</span><span class="chip drift" data-depth="8">CSS</span></div>
+            <div class="chips"><span class="chip drift" data-depth="6">Python</span><span class="chip drift" data-depth="10">JavaScript</span><span class="chip drift" data-depth="7">TypeScript</span><span class="chip drift" data-depth="11">HTML</span><span class="chip drift" data-depth="8">CSS</span><span class="chip drift" data-depth="9">Rust</span></div>
           </div>
           <div class="skill-box reveal">
             <h3>// computer science</h3>
@@ -490,7 +667,7 @@
           </div>
           <div class="skill-box reveal">
             <h3>// security &amp; tools</h3>
-            <div class="chips"><span class="chip drift" data-depth="10">Networking</span><span class="chip drift" data-depth="6">Linux</span><span class="chip drift" data-depth="12">OWASP Top 10</span><span class="chip drift" data-depth="8">Git</span><span class="chip drift" data-depth="10">GitHub</span></div>
+            <div class="chips"><span class="chip drift" data-depth="10">Networking</span><span class="chip drift" data-depth="6">Linux</span><span class="chip drift" data-depth="12">OWASP Top 10</span><span class="chip drift" data-depth="8">Git</span><span class="chip drift" data-depth="10">GitHub</span><span class="chip drift" data-depth="7">Nmap</span><span class="chip drift" data-depth="11">Burp Suite</span><span class="chip drift" data-depth="9">Wireshark</span><span class="chip drift" data-depth="12">OSINT</span></div>
           </div>
         </div>
       </div>
@@ -498,7 +675,7 @@
 
     <section id="security" data-hue="245">
       <div class="wrap">
-        <div class="sec-head reveal"><span class="sec-num">04.</span><h2 class="scramble drift" data-depth="10">Cybersecurity roadmap</h2></div>
+        <div class="sec-head reveal"><span class="sec-num">07.</span><h2 class="scramble drift" data-depth="10">Cybersecurity roadmap</h2></div>
         <div class="sec-row reveal">
           <p>I'm working through security one phase at a time and logging every lab, note and CTF write-up in my <a href="https://github.com/urstrulyrammukesh/cybersecurity-journey" target="_blank" rel="noopener" style="color:var(--accent-text)">cybersecurity-journey</a> repo. Right now I'm on the foundations.</p>
           <div class="radar drift" data-depth="-10" aria-hidden="true"><div class="sweep"></div><span class="blip" style="left:68%;top:32%"></span><span class="blip" style="left:30%;top:62%;animation-delay:1.6s"></span><span class="blip" style="left:58%;top:74%;animation-delay:2.7s"></span></div>
@@ -512,11 +689,35 @@
       </div>
     </section>
 
+
+    <section id="writeups" data-hue="215">
+      <div class="wrap">
+        <div class="sec-head reveal"><span class="sec-num">08.</span><h2 class="scramble drift" data-depth="10">Write-ups &amp; certifications</h2></div>
+        <div class="two-col">
+          <div class="list-box reveal">
+            <h3>// notes &amp; write-ups</h3>
+            <a class="row-item" href="https://github.com/urstrulyrammukesh/cybersecurity-journey/blob/main/notes/01-networking-basics.md" target="_blank" rel="noopener"><span><b>Networking basics</b><small>OSI, TCP/IP, IP addresses, ports, DNS, HTTP</small></span><span class="pill done">NOTES</span></a>
+            <a class="row-item" href="https://github.com/urstrulyrammukesh/cybersecurity-journey/blob/main/notes/02-linux-basics.md" target="_blank" rel="noopener"><span><b>Linux basics</b><small>Command line, files, permissions</small></span><span class="pill done">NOTES</span></a>
+            <a class="row-item" href="https://github.com/urstrulyrammukesh/cybersecurity-journey/blob/main/notes/03-owasp-top-10.md" target="_blank" rel="noopener"><span><b>OWASP Top 10</b><small>The most common web security risks</small></span><span class="pill done">NOTES</span></a>
+            <a class="row-item" href="https://github.com/urstrulyrammukesh/cybersecurity-journey/tree/main/ctf-writeups" target="_blank" rel="noopener"><span><b>CTF write-ups</b><small>Step-by-step solutions, starting with picoCTF</small></span><span class="pill soon">COMING SOON</span></a>
+          </div>
+          <div class="list-box reveal">
+            <h3>// certifications &amp; practice</h3>
+            <a class="row-item" href="https://www.isc2.org/certifications/cc" target="_blank" rel="noopener"><span><b>ISC2 Certified in Cybersecurity (CC)</b><small>Entry-level security certification</small></span><span class="pill">PLANNED 2027</span></a>
+            <a class="row-item" href="https://www.comptia.org/certifications/security" target="_blank" rel="noopener"><span><b>CompTIA Security+</b><small>Core security knowledge</small></span><span class="pill">PLANNED 2027–28</span></a>
+            <a class="row-item" href="https://ine.com" target="_blank" rel="noopener"><span><b>eJPT</b><small>Junior penetration tester, hands-on</small></span><span class="pill">PLANNED 2028</span></a>
+            <a class="row-item" href="https://www.offsec.com/courses/pen-200/" target="_blank" rel="noopener"><span><b>OSCP</b><small>The industry's practical pentest exam</small></span><span class="pill">GOAL 2029</span></a>
+            <a class="row-item" href="https://tryhackme.com" target="_blank" rel="noopener"><span><b>TryHackMe · Hack The Box · picoCTF</b><small>Practice profiles and badges will appear here</small></span><span class="pill soon">STARTING DEC 2026</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="lab" data-hue="140">
       <canvas id="matrix" aria-hidden="true"></canvas>
       <!-- psst... you found it: flag{always_read_the_source} -->
       <div class="wrap">
-        <div class="sec-head reveal"><span class="sec-num">05.</span><h2 class="scramble drift" data-depth="10">Coding Library + Practice Lab</h2></div>
+        <div class="sec-head reveal"><span class="sec-num">09.</span><h2 class="scramble drift" data-depth="10">Coding Library + Practice Lab</h2></div>
         <p class="lab-intro reveal">Study from <b>free, legal books</b>, write and run code in <b>C, C++, Python, Rust, Java, Go and JavaScript</b>, solve DSA problems with auto-checked tests, and capture flags in a beginner-safe <b>cyber lab</b>. Everything runs in your browser or in public sandboxes.</p>
 
         <div class="lab-tabs reveal" role="tablist" aria-label="Lab sections">
@@ -539,6 +740,18 @@
                 <select class="lab-select" id="cLang" aria-label="Language"></select>
                 <button type="button" class="lab-btn" id="cReset" title="Reset to the example">↺</button>
                 <button type="button" class="lab-btn go" id="cRun">▶ Run</button></div>
+              <div class="fbar">
+                <span class="fbar-label">my files</span>
+                <div class="ftabs" id="fileTabs" role="tablist" aria-label="My files"></div>
+                <div class="fbar-actions">
+                  <button type="button" class="lab-btn sm" id="fileNew" title="New file">＋ New</button>
+                  <button type="button" class="lab-btn sm" id="fileRename" title="Rename this file">✎ Rename</button>
+                  <button type="button" class="lab-btn sm" id="fileOpen" title="Open a code file from your computer">⬆ Open</button>
+                  <button type="button" class="lab-btn sm" id="fileDown" title="Download this file">⬇ Save</button>
+                  <input type="file" id="fileUpload" accept=".c,.h,.cpp,.cc,.cxx,.hpp,.py,.rs,.java,.go,.js,.mjs,text/plain" hidden />
+                </div>
+              </div>
+              <div class="fnote" id="fileNote" aria-live="polite"></div>
               <div class="ed" id="cEd"></div>
             </div>
             <div class="io">
@@ -595,7 +808,7 @@
 
     <section id="contact" class="contact" data-hue="-45">
       <div class="wrap reveal">
-        <div class="sec-head"><span class="sec-num">06.</span><h2 class="scramble drift" data-depth="10">Let's connect</h2></div>
+        <div class="sec-head"><span class="sec-num">10.</span><h2 class="scramble drift" data-depth="10">Let's connect</h2></div>
         <p>I'm open to internships, collaborations and security study groups. Email or call me directly, or connect with me on LinkedIn.</p>
         <div class="reach">
           <a class="reach-card drift" data-depth="6" id="mailCard" href="#contact" aria-label="Email Ram Mukesh Yadav">
@@ -608,10 +821,23 @@
             <span class="reach-ico">📄</span><span><small>Clinora company overview</small><b>Read the full paper (PDF, 35 pages)</b></span>
           </a>
         </div>
+
+        <form class="cform" id="cform" novalidate>
+          <div class="cform-row">
+            <label>Your name<input name="name" required maxlength="80" autocomplete="name" /></label>
+            <label>Your email<input name="email" type="email" required maxlength="120" autocomplete="email" /></label>
+          </div>
+          <label>Your address / city <span style="text-transform:none;letter-spacing:0;font-weight:400">(optional)</span><input name="addr" maxlength="160" autocomplete="street-address" /></label>
+          <label>Subject<select name="topic"><option>Internship opportunity</option><option>Collaboration</option><option>Security study group</option><option>About Clinora</option><option>Something else</option></select></label>
+          <label>Message<textarea name="msg" required rows="4" maxlength="2000" placeholder="Hi Ram, ..."></textarea></label>
+          <div class="cform-foot"><button class="btn primary" type="submit">✉️ Send message</button><small id="cformNote">Opens your email app with the message ready to send.</small></div>
+        </form>
         <div class="socials">
           <a class="btn primary drift" data-depth="8" href="https://www.linkedin.com/in/ram-mukesh-yadav-033336412/" target="_blank" rel="noopener">LinkedIn</a>
           <a class="btn drift" data-depth="10" href="https://github.com/urstrulyrammukesh" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn drift" data-depth="11" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener">LeetCode</a>
           <a class="btn drift" data-depth="12" href="https://www.instagram.com/urstrulyrammukesh" target="_blank" rel="noopener">Instagram</a>
+          <a class="btn drift" data-depth="14" href="https://www.facebook.com/urstrulyrammukesh" target="_blank" rel="noopener">Facebook</a>
           <a class="btn drift" data-depth="16" href="https://www.youtube.com/@urstrulyrammukeshz" target="_blank" rel="noopener">YouTube</a>
         </div>
       </div>
@@ -621,7 +847,7 @@
   <footer>
     <div class="wrap">
       <span>© <span id="year">2026</span> Ram Mukesh Yadav · NIT Srinagar</span>
-      <span>built with HTML, CSS &amp; JS · hosted on GitHub Pages</span>
+      <span class="foot-links"><a href="clinora.html">Clinora case study</a><a href="roadmap.html">Roadmap</a><a href="uses.html">Uses</a><a href="resume.html">Resume</a></span>
     </div>
   </footer>
 
@@ -764,8 +990,8 @@
       card.addEventListener("pointermove", e => {
         if (e.pointerType !== "mouse") return;
         const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, M = FX.motion;
-        card.style.setProperty("--ry", ((x - 0.5) * 10 * M).toFixed(2) + "deg");
-        card.style.setProperty("--rx", ((0.5 - y) * 8 * M).toFixed(2) + "deg");
+        card.style.setProperty("--ry", ((x - 0.5) * 16 * M).toFixed(2) + "deg");
+        card.style.setProperty("--rx", ((0.5 - y) * 12 * M).toFixed(2) + "deg");
         card.style.setProperty("--mx", x * 100 + "%"); card.style.setProperty("--my", y * 100 + "%");
       });
       card.addEventListener("pointerleave", () => { card.style.setProperty("--rx", "0deg"); card.style.setProperty("--ry", "0deg"); });
@@ -842,6 +1068,105 @@
       const mail = $("#mailCard"), phone = $("#phoneCard");
       mail.href = "mailto:" + email; $("#mailText").textContent = email;
       phone.href = "tel:+91" + digits; $("#phoneText").textContent = phoneShown;
+      const f = $("#cform");
+      if (f) f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        let ok = true;
+        for (const el of f.querySelectorAll("[required]")) {
+          const v = el.value.trim(), good = v && (el.type !== "email" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v));
+          el.classList.toggle("bad", !good); ok = ok && good;
+        }
+        if (!ok) { $("#cformNote").textContent = "Please fill in your name, a valid email and a message."; return; }
+        const g = (k) => f.elements.namedItem(k).value.trim(); const n = g("name"), em = g("email"), t = g("topic"), m = g("msg"), ad = g("addr");
+        const body = m + "\n\n— " + n + " (" + em + ")" + (ad ? "\nAddress: " + ad : "");
+        location.href = "mailto:" + email + "?subject=" + encodeURIComponent(t + " · from " + n) + "&body=" + encodeURIComponent(body);
+        $("#cformNote").textContent = "Your email app should open now. If it doesn't, write to " + email;
+      });
+    })();
+
+
+    /* ================= SCREENSHOTS: strong 3D tilt + click pop ================= */
+    $$(".shots img").forEach(img => {
+      img.addEventListener("pointermove", e => {
+        if (FX.motion <= 0) return;
+        const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, M = FX.motion;
+        img.style.setProperty("--sry", ((x - 0.5) * 26 * M).toFixed(2) + "deg");
+        img.style.setProperty("--srx", ((0.5 - y) * 20 * M).toFixed(2) + "deg");
+      });
+      img.addEventListener("pointerleave", () => { img.style.setProperty("--srx", "0deg"); img.style.setProperty("--sry", "0deg"); });
+      img.addEventListener("click", e => {
+        e.preventDefault(); e.stopPropagation();
+        if (FX.motion <= 0) return;
+        img.classList.remove("pop"); void img.offsetWidth; img.classList.add("pop");
+        const card = img.closest(".card"); if (card) { card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
+      });
+    });
+
+    /* ================= WORD FLIP: every text block decrypts on open, on click and when scrolled into view ================= */
+    (() => {
+      const SEL = "h1, h2, h3, h4, p, li, label, small, .chip, .btn, .nav-links a, .logo, .tag, .pill, .card-link, .ach-num, .when, .reach-card b, .stat-card a, .paper-btn, footer span, .row-item b";
+      const SKIP = "#term, #learn, .scramble, script, style, svg, input, textarea, select, option, #fxPanel, .cursor";
+      const FLIP_G = "!<>-_\\/[]{}=+*^?#01ABCDEFGHXYZ@$%&";
+      const all = $$(SEL).filter(el => !el.closest(SKIP));
+      const blocks = all.filter(el => !all.some(o => o !== el && o.contains(el)));   // outermost only, no double flips
+      const orig = new WeakMap();                                                    // text node -> real text
+
+      function textNodes(el) {
+        const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+          acceptNode: n => (!n.nodeValue.trim() || n.parentElement.closest(SKIP)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+        });
+        while (w.nextNode()) out.push(w.currentNode);
+        return out;
+      }
+      function flip(el, speed = 1) {
+        if (FX.motion <= 0 || el._flipping) return;
+        const nodes = textNodes(el); if (!nodes.length) return;
+        nodes.forEach(n => { if (!orig.has(n) || !n._busy) orig.set(n, n.nodeValue); n._busy = true; });
+        el._flipping = true; el.classList.add("flipping");
+        const total = Math.round(16 + 10 / speed); let f = 0;
+        const t = setInterval(() => {
+          f++;
+          const p = f / total;
+          for (const n of nodes) {
+            const real = orig.get(n);
+            n.nodeValue = [...real].map((ch, i) => (/\s/.test(ch) || i < p * real.length) ? ch : FLIP_G[(Math.random() * FLIP_G.length) | 0]).join("");
+          }
+          if (f >= total) {
+            clearInterval(t);
+            nodes.forEach(n => { n.nodeValue = orig.get(n); n._busy = false; });
+            el._flipping = false; el.classList.remove("flipping");
+          }
+        }, 30);
+      }
+      window.flipText = flip;
+
+      // 1) on open: everything currently on screen flips once
+      const onScreen = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+      requestAnimationFrame(() => blocks.filter(onScreen).forEach((el, i) => setTimeout(() => flip(el), Math.min(i * 25, 600))));
+
+      // 2) on scroll: a block flips every time it comes back into view
+      const seen = new WeakSet();
+      const io = new IntersectionObserver(entries => {
+        for (const e of entries) {
+          if (e.isIntersecting) { if (seen.has(e.target)) flip(e.target); }
+          else seen.add(e.target);
+        }
+      }, { threshold: 0.35 });
+      blocks.forEach(el => { if (onScreen(el)) io.observe(el); else { seen.add(el); io.observe(el); } });
+      // section headings keep their own decrypt effect: replay it on scroll-in and on click too
+      const heads = $$(".scramble"), seenH = new WeakSet();
+      const ioH = new IntersectionObserver(entries => {
+        for (const e of entries) { if (e.isIntersecting) { if (seenH.has(e.target)) scramble(e.target); } else seenH.add(e.target); }
+      }, { threshold: 0.5 });
+      heads.forEach(h => { ioH.observe(h); h.style.cursor = "pointer"; h.addEventListener("click", () => scramble(h)); });
+
+      // 3) on click: the clicked text flips again (links still work)
+      document.addEventListener("click", e => {
+        const el = e.target.closest && e.target.closest(SEL);
+        if (!el || el.closest(SKIP)) return;
+        const block = blocks.find(b => b.contains(el)) || el;
+        flip(block, 1.4);
+      });
     })();
 
     applyFX();
@@ -849,6 +1174,6 @@
     requestAnimationFrame(frame);
   })();
   </script>
-  <script src="assets/lab.js?v=3" defer></script>
+  <script src="assets/lab.js?v=4" defer></script>
 </body>
 </html>

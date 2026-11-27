@@ -150,3 +150,23 @@ html.lab-max-open, html.lab-max-open body { overflow: hidden; }
   .ide.lab-max .ed { height: 60vh; }
 }
 html.lab-max-open #lab { z-index: 1000; }
+
+/* ---- compiler: my files ---- */
+.fbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--t-line); background: #06100b; flex-wrap: wrap; }
+.fbar-label { font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ftabs { display: flex; gap: 4px; flex: 1 1 200px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.ftab { display: flex; align-items: center; flex: none; border: 1px solid var(--t-line); border-radius: 7px; background: #08130e; }
+.ftab.on { border-color: var(--t-green); background: rgba(61, 255, 143, .1); }
+.ftab .fname { font: .78rem var(--mono); color: var(--muted); background: none; border: 0; padding: 5px 4px 5px 9px; cursor: pointer; white-space: nowrap; }
+.ftab.on .fname { color: var(--t-green); }
+.ftab .fico { font: .8rem var(--mono); color: var(--muted); background: none; border: 0; padding: 4px 6px; cursor: pointer; border-radius: 5px; }
+.ftab .fico:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.ftab .fico[data-act="del"]:hover { color: var(--t-red); }
+.frename { font: .78rem var(--mono); color: var(--text); background: #050a08; border: 1px solid var(--t-green); border-radius: 5px; padding: 4px 6px; width: 150px; outline: none; margin-left: 4px; }
+.fbar-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.lab-btn.sm { padding: 4px 8px; font-size: .72rem; }
+.fnote { font: .72rem var(--mono); color: var(--t-cyan); padding: 0 12px; min-height: 0; }
+.fnote:not(:empty) { padding: 4px 12px; border-bottom: 1px solid var(--t-line); }
+.ide.lab-max .ed { height: calc(100vh - 140px); }
+.fbar-actions { margin-left: auto; }
+.ftabs { order: 3; flex: 1 1 100%; padding-bottom: 2px; }

@@ -318,17 +318,135 @@ console.log("42 in binary:", (42).toString(2));
   const cLang = $("#cLang"), cRun = $("#cRun"), cOut = $("#cOut"), cStatus = $("#cStatus"), cIn = $("#cIn");
   cLang.innerHTML = langOptions;
   const cEd = makeEditor($("#cEd"), () => compileRun());
-  function loadLang(l) {
-    cLang.value = l; store.set("lang", l);
-    cEd.value = store.get("code_" + l, HELLO[l]);
-    $("#cFile").textContent = { c: "main.c", cpp: "main.cpp", python: "main.py", rust: "main.rs", java: "Main.java", go: "main.go", js: "main.js" }[l];
+
+  /* ---- My files: many named files, saved in this browser (localStorage) ---- */
+  const EXT = { c: "c", cpp: "cpp", python: "py", rust: "rs", java: "java", go: "go", js: "js" };
+  const EXT2LANG = { c: "c", h: "c", cpp: "cpp", cc: "cpp", cxx: "cpp", hpp: "cpp", py: "python", rs: "rust", java: "java", go: "go", js: "js", mjs: "js" };
+  const MAX_FILES = 40, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$/;
+  const extOf = n => (n.match(/\.([A-Za-z0-9]+)$/) || [])[1]?.toLowerCase() || "";
+  const withExt = (n, lang) => n.replace(/\.[A-Za-z0-9]+$/, "") + "." + EXT[lang];
+  let files = store.get("files", null);
+  if (!Array.isArray(files) || !files.length) {
+    // first visit (or upgrade from the old one-file-per-language version)
+    const l0 = LANGS[store.get("lang")] ? store.get("lang") : "cpp";
+    files = [{ id: Date.now().toString(36), name: l0 === "java" ? "Main.java" : "main." + EXT[l0], lang: l0, code: store.get("code_" + l0, HELLO[l0]) }];
   }
-  cEd.onChange = () => store.set("code_" + cLang.value, cEd.value);
-  cLang.onchange = () => loadLang(cLang.value);
-  $("#cReset").onclick = () => { cEd.value = HELLO[cLang.value]; store.set("code_" + cLang.value, cEd.value); };
+  let activeId = store.get("activeFile", files[0].id);
+  if (!files.some(f => f.id === activeId)) activeId = files[0].id;
+  const active = () => files.find(f => f.id === activeId);
+  let saveT;
+  const saveFiles = (now) => { clearTimeout(saveT); const go = () => { store.set("files", files); store.set("activeFile", activeId); }; now ? go() : (saveT = setTimeout(go, 300)); };
+  const uniqueName = (base, skipId) => {
+    if (!files.some(f => f.id !== skipId && f.name.toLowerCase() === base.toLowerCase())) return base;
+    const m = base.match(/^(.*?)(\.[^.]+)?$/);
+    for (let i = 2; ; i++) { const n = `${m[1]}-${i}${m[2] || ""}`; if (!files.some(f => f.id !== skipId && f.name.toLowerCase() === n.toLowerCase())) return n; }
+  };
+  const fileTabs = $("#fileTabs"), fNote = $("#fileNote");
+  const note = (msg, bad) => { fNote.textContent = msg; fNote.style.color = bad ? "var(--t-red)" : ""; clearTimeout(note.t); note.t = setTimeout(() => (fNote.textContent = ""), 3500); };
+
+  function renderFiles() {
+    fileTabs.innerHTML = files.map(f => `<div class="ftab${f.id === activeId ? " on" : ""}" role="tab" aria-selected="${f.id === activeId}" data-id="${f.id}">
+        <button type="button" class="fname" data-act="open" title="Open ${esc(f.name)} · double-click to rename">${esc(f.name)}</button>
+        ${f.id === activeId ? `<button type="button" class="fico" data-act="rename" title="Rename" aria-label="Rename ${esc(f.name)}">✎</button>` : ""}
+        <button type="button" class="fico" data-act="del" title="Delete" aria-label="Delete ${esc(f.name)}">×</button></div>`).join("");
+    const f = active();
+    $("#cFile").textContent = f.name;
+    cLang.value = f.lang;
+  }
+  function openFile(id) {
+    const f = files.find(x => x.id === id); if (!f) return;
+    activeId = id; cEd.value = f.code; renderFiles(); saveFiles(true);
+  }
+  function newFile(lang = cLang.value, code = HELLO[lang], name) {
+    if (files.length >= MAX_FILES) { note(`You can keep up to ${MAX_FILES} files. Delete one first.`, true); return null; }
+    const f = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), lang, code,
+                name: uniqueName(name || (lang === "java" ? "Main.java" : `untitled.${EXT[lang]}`)) };
+    files.push(f); openFile(f.id);
+    return f;
+  }
+  function renameFile(id) {
+    const f = files.find(x => x.id === id); if (!f) return;
+    const tab = fileTabs.querySelector(`[data-id="${id}"]`);
+    const inp = document.createElement("input");
+    inp.className = "frename"; inp.value = f.name; inp.maxLength = 40; inp.setAttribute("aria-label", "New file name");
+    tab.querySelector(".fname").replaceWith(inp);
+    inp.focus(); inp.setSelectionRange(0, f.name.lastIndexOf(".") > 0 ? f.name.lastIndexOf(".") : f.name.length);
+    let done = false;
+    const finish = (save) => {
+      if (done) return; done = true;
+      let n = inp.value.trim();
+      if (save && n && n !== f.name) {
+        if (!extOf(n)) n += "." + EXT[f.lang];
+        if (!NAME_RE.test(n)) { note("Use letters, numbers, space, _ - . (max 40 characters).", true); }
+        else if (files.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) { note(`A file named ${n} already exists.`, true); }
+        else {
+          f.name = n;
+          const l = EXT2LANG[extOf(n)];
+          if (l && l !== f.lang) { f.lang = l; note(`Language switched to ${LANGS[l].label}.`); } else note(`Renamed to ${n}`);
+          saveFiles(true);
+        }
+      }
+      renderFiles();
+    };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); finish(true); } if (e.key === "Escape") { e.preventDefault(); finish(false); } });
+    inp.addEventListener("blur", () => finish(true));
+  }
+  function deleteFile(id) {
+    const f = files.find(x => x.id === id); if (!f) return;
+    if (!confirm(`Delete ${f.name}? This cannot be undone.`)) return;
+    files = files.filter(x => x.id !== id);
+    if (!files.length) files.push({ id: Date.now().toString(36), name: "main.cpp", lang: "cpp", code: HELLO.cpp });
+    if (activeId === id) activeId = files[Math.max(0, files.length - 1)].id;
+    openFile(activeId); note(`Deleted ${f.name}`);
+  }
+  fileTabs.addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.closest(".ftab").dataset.id;
+    if (b.dataset.act === "open") openFile(id);
+    else if (b.dataset.act === "rename") renameFile(id);
+    else if (b.dataset.act === "del") deleteFile(id);
+  });
+  fileTabs.addEventListener("dblclick", e => { const t = e.target.closest(".ftab"); if (t && !e.target.closest("input")) renameFile(t.dataset.id); });
+  $("#fileNew").onclick = () => { const f = newFile(); if (f) { renameFile(f.id); } };
+  $("#fileRename").onclick = () => renameFile(activeId);
+  $("#fileDown").onclick = () => {
+    const f = active();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([f.code], { type: "text/plain" }));
+    a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const upl = $("#fileUpload");
+  $("#fileOpen").onclick = () => upl.click();
+  upl.onchange = () => {
+    const file = upl.files && upl.files[0]; upl.value = "";
+    if (!file) return;
+    const l = EXT2LANG[extOf(file.name)];
+    if (!l) { note("Only .c .cpp .py .rs .java .go .js files can be opened.", true); return; }
+    if (file.size > MAX_CODE) { note(`That file is too big (max ${MAX_CODE / 1000} KB).`, true); return; }
+    file.text().then(t => {
+      const n = NAME_RE.test(file.name) ? file.name : withExt("imported", l);
+      if (newFile(l, t, n)) note(`Opened ${file.name}`);
+    }).catch(() => note("Could not read that file.", true));
+  };
+
+  cEd.onChange = () => { const f = active(); f.code = cEd.value; saveFiles(); };
+  cLang.onchange = () => {
+    // changing the language of the open file also fixes its extension
+    const f = active(), l = cLang.value;
+    const blank = !f.code.trim() || Object.values(HELLO).includes(f.code);
+    f.lang = l; f.name = uniqueName(l === "java" && /^main\.\w+$/i.test(f.name) ? "Main.java" : withExt(f.name, l), f.id);
+    if (blank) { f.code = HELLO[l]; cEd.value = f.code; }
+    renderFiles(); saveFiles(true);
+  };
+  $("#cReset").onclick = () => {
+    const f = active();
+    if (f.code !== HELLO[f.lang] && !confirm(`Replace the code in ${f.name} with the example?`)) return;
+    f.code = HELLO[f.lang]; cEd.value = f.code; saveFiles(true);
+  };
   cIn.value = store.get("stdin", "Ram");
   cIn.oninput = () => store.set("stdin", cIn.value);
-  loadLang(LANGS[store.get("lang", "cpp")] ? store.get("lang", "cpp") : "cpp");
+  openFile(activeId);
 
   let busy = false, lastRun = 0;
   async function compileRun() {
@@ -336,10 +454,12 @@ console.log("42 in binary:", (42).toString(2));
     const wait = 1500 - (Date.now() - lastRun);
     if (wait > 0) { cStatus.textContent = "slow down a little…"; return; }
     busy = true; lastRun = Date.now(); cRun.disabled = true;
-    cStatus.className = "lab-status busy"; cStatus.textContent = LANGS[cLang.value].local ? "running in your browser" : "compiling & running in a remote sandbox";
-    cOut.innerHTML = `<span class="s">$ run ${esc($("#cFile").textContent)}</span>\n`;
+    const f = active();
+    f.code = cEd.value; saveFiles(true);
+    cStatus.className = "lab-status busy"; cStatus.textContent = LANGS[f.lang].local ? "running in your browser" : "compiling & running in a remote sandbox";
+    cOut.innerHTML = `<span class="s">$ run ${esc(f.name)}</span>\n`;
     const t0 = performance.now();
-    const r = await run(cLang.value, cEd.value, cIn.value);
+    const r = await run(f.lang, f.code, cIn.value);
     cStatus.className = "lab-status";
     cStatus.textContent = renderResult(cOut, r, performance.now() - t0);
     busy = false; cRun.disabled = false;
@@ -598,8 +718,7 @@ console.log("42 in binary:", (42).toString(2));
   });
   $("#ctf").addEventListener("click", e => {
     if (!e.target.closest("[data-code]")) return;
-    loadLang("python");
-    cEd.value = `import hashlib
+    const code = `import hashlib
 
 target = "a388f562e286fdf28986f9253579f4d096446e01dd0c771996a51ff11b390fa2"
 
@@ -613,7 +732,8 @@ for pin in range(10000):
 else:
     print("not found")
 `;
-    store.set("code_python", cEd.value);
+    const existing = files.find(f => f.name === "crack_pin.py");
+    if (existing) { existing.code = code; openFile(existing.id); } else newFile("python", code, "crack_pin.py");
     showTab("compiler");
     $("#tab-compiler").scrollIntoView({ behavior: "smooth", block: "start" });
   });

@@ -19,7 +19,7 @@
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='monospace' font-size='34' font-weight='700' fill='%239fef00'%3E%3E_%3C/text%3E%3C/svg%3E" />
   <link rel="preload" as="image" href="assets/hero.jpg" />
-  <link rel="stylesheet" href="assets/lab.css?v=1" />
+  <link rel="stylesheet" href="assets/lab.css?v=3" />
 
   <script type="application/ld+json">
   {
@@ -533,7 +533,7 @@
         </div>
 
         <div class="lab-panel" role="tabpanel" id="tab-compiler" aria-labelledby="t-compiler" hidden>
-          <div class="ide">
+          <div class="ide" data-max>
             <div class="tw">
               <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span id="cFile">main.cpp</span><span class="grow"></span>
                 <select class="lab-select" id="cLang" aria-label="Language"></select>
@@ -551,7 +551,7 @@
         </div>
 
         <div class="lab-panel" role="tabpanel" id="tab-dsa" aria-labelledby="t-dsa" hidden>
-          <div class="dsa">
+          <div class="dsa" data-max>
             <div class="tw"><ul class="plist" id="plist" aria-label="Problems"></ul></div>
             <div class="io">
               <div class="tw pstate" id="pstate"></div>
@@ -570,7 +570,7 @@
 
         <div class="lab-panel" role="tabpanel" id="tab-cyber" aria-labelledby="t-cyber" hidden>
           <div class="cyber">
-            <div class="tw">
+            <div class="tw" data-max>
               <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span>toolbox</span></div>
               <div class="cy-tool">
                 <textarea id="cyIn" spellcheck="false" aria-label="Toolbox input" placeholder="paste text, hex, base64…"></textarea>
@@ -584,7 +584,7 @@
                 <p class="lab-hint" style="margin:0">Learn how encodings, ciphers and hashes work. Practise only on these puzzles or systems you own: never on someone else's site or account.</p>
               </div>
             </div>
-            <div class="tw">
+            <div class="tw" data-max>
               <div class="tw-bar"><span class="dots"><i></i><i></i><i></i></span><span>mini CTF</span><span class="grow"></span><span class="cy-score" id="cyScore"></span></div>
               <ul class="ctf" id="ctf"></ul>
             </div>
@@ -849,6 +849,6 @@
     requestAnimationFrame(frame);
   })();
   </script>
-  <script src="assets/lab.js?v=1" defer></script>
+  <script src="assets/lab.js?v=3" defer></script>
 </body>
 </html>

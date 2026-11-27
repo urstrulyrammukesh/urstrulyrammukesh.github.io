@@ -641,6 +641,40 @@ else:
   showTab(store.get("tab", "library"));
 
   /* ===================================================================== */
+  /*  7b. GREEN DOT = FULL SCREEN (red dot or Esc to go back)              */
+  /* ===================================================================== */
+  let maxed = null;
+  function setMax(el) {
+    if (el && maxed && maxed !== el) setMax(null);
+    if (el) { el.classList.add("lab-max"); maxed = el; el.scrollTop = 0; }
+    else if (maxed) { const back = maxed; back.classList.remove("lab-max"); maxed = null; back.scrollIntoView({ block: "nearest" }); }
+    document.documentElement.classList.toggle("lab-max-open", !!maxed);
+    $$(".max-btn", lab).forEach(b => {
+      const on = !!maxed && maxed.contains(b);
+      b.setAttribute("aria-pressed", on);
+      b.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+      b.title = on ? "Exit full screen (Esc)" : "Full screen";
+    });
+  }
+  $$(".tw-bar .dots", lab).forEach(d => {
+    const target = d.closest("[data-max]");
+    if (!target) return;
+    const [red, , green] = d.children;
+    const g = document.createElement("button");
+    g.type = "button"; g.className = "max-btn"; g.setAttribute("aria-label", "Full screen"); g.title = "Full screen";
+    g.onclick = () => setMax(maxed === target ? null : target);
+    green.replaceWith(g);
+    const r = document.createElement("button");
+    r.type = "button"; r.className = "min-btn"; r.setAttribute("aria-label", "Exit full screen"); r.title = "Exit full screen";
+    r.onclick = () => { if (maxed === target) setMax(null); };
+    red.replaceWith(r);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && maxed && !(e.target.closest && e.target.closest(".ed"))) setMax(null);
+  });
+  tabs.forEach(t => t.addEventListener("click", () => setMax(null)));
+
+  /* ===================================================================== */
   /*  8. MATRIX / BINARY RAIN (only while the section is on screen)        */
   /* ===================================================================== */
   const cv = $("#matrix"), root = document.documentElement;

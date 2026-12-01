@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>15. Scope, Lifetime and Storage · C, Clearly</title>
+  <meta name="description" content="Chapter 15 of C, Clearly: scope, linkage and storage duration; static and extern; the memory layout of a running program: text, data, bss, heap and stack." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="15">
+<main class="chapter">
+
+<header class="ch-head" data-num="15" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Building Real Programs · Chapter 15</div>
+  <h1>Scope, Lifetime and Storage</h1>
+  <p>Three separate questions decide how a variable behaves: <b>where</b> its name can be used (scope), <b>which files</b> can share it (linkage), and <b>how long</b> it exists (storage duration). Plus a map of where everything lives in memory.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>tell block scope from file scope, and spot shadowing;</li>
+    <li>use <code>static</code> and <code>extern</code> correctly at file level and inside functions;</li>
+    <li>know the four storage durations: automatic, static, allocated and thread;</li>
+    <li>draw the memory layout of a running program: text, data, bss, heap, stack;</li>
+    <li>avoid lifetime bugs, the source of most dangling pointers.</li>
+  </ul>
+</div>
+
+<h2>Three questions, three answers</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Question</th><th>Concept</th><th>Possible answers</th></tr>
+  <tr><td>Where in the source can I use this <b>name</b>?</td><td><b>Scope</b></td><td>block, file, function (labels), prototype</td></tr>
+  <tr><td>Do two declarations in different files mean the <b>same</b> object?</td><td><b>Linkage</b></td><td>external, internal, none</td></tr>
+  <tr><td>When is the <b>memory</b> created and destroyed?</td><td><b>Storage duration</b></td><td>automatic, static, allocated, thread</td></tr>
+</table></div>
+<p>They are independent: a <code>static</code> local variable has <b>block</b> scope (only its function sees the name) but <b>static</b> duration (it lives for the whole program).</p>
+
+<h2>Scope</h2>
+<p>A name declared inside <code>{ … }</code> has <b>block scope</b>: it is visible from its declaration to the end of that block, including nested blocks. A name declared outside every function has <b>file scope</b>: visible from its declaration to the end of the file. An inner declaration with the same name <b>shadows</b> the outer one.</p>
+<figure class="code" data-file="scopes.c" data-flags="-Wno-shadow"><script type="text/x-c">
+#include <stdio.h>
+
+int level = 0;                         // file scope
+
+void show(void)
+{
+    printf("show sees level = %d\n", level);   // the file-scope one
+}
+
+int main(void)
+{
+    printf("start: level = %d\n", level);
+    int level = 1;                     // block scope: shadows the global
+    {
+        int level = 2;                 // shadows again
+        printf("inner block: level = %d\n", level);
+    }
+    printf("main block: level = %d\n", level);
+    show();
+    for (int i = 0; i < 2; i++) {      // i exists only inside the loop
+        int twice = i * 2;
+        printf("i=%d twice=%d\n", i, twice);
+    }
+    // printf("%d", i);                // error: i is out of scope here
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>start: level = 0
+inner block: level = 2
+main block: level = 1
+show sees level = 0
+i=0 twice=0
+i=1 twice=2</pre></figure>
+<div class="box tip"><b>Good habit</b><p>Shadowing is legal but confusing. Compile with <code>-Wshadow</code> to get a warning whenever an inner name hides an outer one, and give variables distinct, descriptive names.</p></div>
+
+<h2>Linkage: static and extern at file level</h2>
+<p>Functions and file-scope variables have <b>external linkage</b> by default: any other file in the program can refer to them by name. Marking them <code>static</code> gives them <b>internal linkage</b>: they become private to their file. <code>extern</code> <b>declares</b> something that is defined in another file, without creating it.</p>
+
+<figure class="code" data-file="counter.h"><script type="text/x-c">
+#ifndef COUNTER_H
+#define COUNTER_H
+
+extern int total_events;        // declaration: defined in counter.c
+
+void record(const char *what);
+int unique_kinds(void);
+
+#endif
+</script></figure>
+<figure class="code" data-file="counter.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+#include "counter.h"
+
+int total_events = 0;               // the one definition (external linkage)
+
+static char seen[8][16];            // private to this file (internal linkage)
+static int kinds = 0;
+
+static int find(const char *what)   // private helper
+{
+    for (int i = 0; i < kinds; i++) {
+        if (strcmp(seen[i], what) == 0) return i;
+    }
+    return -1;
+}
+
+void record(const char *what)
+{
+    total_events++;
+    if (find(what) < 0 && kinds < 8) {
+        snprintf(seen[kinds++], sizeof seen[0], "%s", what);
+    }
+}
+
+int unique_kinds(void)
+{
+    return kinds;
+}
+</script></figure>
+<figure class="code" data-file="events_main.c" data-with="counter.c"><script type="text/x-c">
+#include <stdio.h>
+#include "counter.h"
+
+int main(void)
+{
+    const char *log[] = {"login", "upload", "login", "logout", "login"};
+    for (int i = 0; i < 5; i++) {
+        record(log[i]);
+    }
+    printf("%d events, %d kinds\n", total_events, unique_kinds());
+    // kinds = 0;   // error: 'kinds' is static in counter.c, invisible here
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output (cc events_main.c counter.c)</figcaption><pre>5 events, 3 kinds</pre></figure>
+<div class="box warn"><b>The two meanings of static</b><p>At <b>file level</b>, <code>static</code> means “private to this file” (internal linkage). On a <b>local</b> variable, <code>static</code> means “keep the value between calls” (static storage duration, Chapter 5). Same keyword, two different jobs.</p></div>
+
+<h2>Storage duration</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Duration</th><th>Who has it</th><th>Created</th><th>Destroyed</th><th>Initial value</th></tr>
+  <tr><td><b>automatic</b></td><td>ordinary locals and parameters</td><td>on entry to the block</td><td>on leaving the block</td><td>garbage unless initialised</td></tr>
+  <tr><td><b>static</b></td><td>file-scope variables, <code>static</code> locals, string literals</td><td>before <code>main</code> starts</td><td>when the program ends</td><td><b>zero</b> unless initialised</td></tr>
+  <tr><td><b>allocated</b></td><td>memory from <code>malloc</code> & co.</td><td>at <code>malloc</code></td><td>at <code>free</code></td><td>garbage (<code>calloc</code>: zero)</td></tr>
+  <tr><td><b>thread</b></td><td><code>thread_local</code> variables</td><td>when a thread starts</td><td>when it ends</td><td>zero unless initialised</td></tr>
+</table></div>
+
+<figure class="code" data-file="lifetimes.c"><script type="text/x-c">
+#include <stdio.h>
+
+int global_counter;                 // static duration: starts at 0
+
+int call_count(void)
+{
+    static int calls;               // static duration, block scope: starts at 0
+    int temp = 100;                 // automatic: new every call
+    calls++;
+    temp++;
+    return calls * 1000 + temp;
+}
+
+int main(void)
+{
+    printf("global starts at %d\n", global_counter);
+    for (int i = 0; i < 3; i++) {
+        printf("call %d -> %d\n", i, call_count());
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>global starts at 0
+call 0 -> 1101
+call 1 -> 2101
+call 2 -> 3101</pre></figure>
+
+<h2>The memory layout of a running program</h2>
+<p>When the operating system loads your program, it gives it an address space divided into regions. The exact addresses differ between systems, but the picture is the same everywhere:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 380" role="img" aria-labelledby="m15a">
+  <title id="m15a">Memory layout: text, rodata, data, bss, heap growing up, stack growing down</title>
+  <defs><marker id="m15m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <text x="70" y="22" font-size="12" fill="#7a8396" font-family="monospace">high addresses</text>
+  <rect x="70" y="30" width="230" height="58" rx="8" fill="#3a86ff"/>
+  <text x="185" y="56" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">stack</text>
+  <text x="185" y="76" text-anchor="middle" fill="#fff" font-size="11.5">locals, parameters, return addresses</text>
+  <path d="M185 92 V130" stroke="#3a86ff" stroke-width="3" marker-end="url(#m15m)"/>
+  <rect x="70" y="134" width="230" height="44" rx="8" fill="#e9e4d8"/>
+  <text x="185" y="161" text-anchor="middle" fill="#7a8396" font-size="12.5">free space</text>
+  <path d="M185 220 V184" stroke="#06a77d" stroke-width="3" marker-end="url(#m15m)"/>
+  <rect x="70" y="222" width="230" height="44" rx="8" fill="#06a77d"/>
+  <text x="185" y="242" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">heap</text>
+  <text x="185" y="258" text-anchor="middle" fill="#fff" font-size="11.5">malloc / calloc / realloc</text>
+  <rect x="70" y="270" width="230" height="26" rx="6" fill="#ff9f1c"/>
+  <text x="185" y="288" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">.bss — zero-initialised statics</text>
+  <rect x="70" y="299" width="230" height="26" rx="6" fill="#ff7a5f"/>
+  <text x="185" y="317" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">.data — initialised statics</text>
+  <rect x="70" y="328" width="230" height="26" rx="6" fill="#8338ec"/>
+  <text x="185" y="346" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">.text + .rodata — code, literals</text>
+  <text x="70" y="372" font-size="12" fill="#7a8396" font-family="monospace">low addresses</text>
+  <g font-size="13" font-family="monospace" class="svg-ink2" fill="#4a5468">
+    <text x="330" y="60">int local = 5;        → stack</text>
+    <text x="330" y="246">p = malloc(100);      → heap</text>
+    <text x="330" y="288">int counter;          → .bss</text>
+    <text x="330" y="317">int limit = 60;       → .data</text>
+    <text x="330" y="346">"hello", main()       → .rodata/.text</text>
+    <text x="330" y="140" font-family="sans-serif" fill="#7a8396">The stack grows down and the heap</text>
+    <text x="330" y="160" font-family="sans-serif" fill="#7a8396">grows up into the free space.</text>
+  </g>
+</svg>
+<figcaption><b>Figure 15.1</b> A classic process layout. Code and literals are read-only, which is why writing to a string literal crashes.</figcaption>
+</figure>
+
+<figure class="code" data-file="layout.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+int initialised = 60;       // .data
+int zeroed;                 // .bss
+
+int main(void)
+{
+    int local = 5;                                  // stack
+    int *heap = malloc(sizeof *heap);               // heap
+    const char *literal = "hello";                  // .rodata
+
+    printf("text    %p  (main)\n", (void *)main);
+    printf("rodata  %p  (\"hello\")\n", (void *)literal);
+    printf("data    %p  (initialised)\n", (void *)&initialised);
+    printf("bss     %p  (zeroed)\n", (void *)&zeroed);
+    printf("heap    %p\n", (void *)heap);
+    printf("stack   %p  (local)\n", (void *)&local);
+    free(heap);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output on 64-bit Linux (addresses vary per run)</figcaption><pre>text    0x55d3c8a2d189  (main)
+rodata  0x55d3c8a2e004  ("hello")
+data    0x55d3c8a30010  (initialised)
+bss     0x55d3c8a30018  (zeroed)
+heap    0x55d3c9b6b2a0
+stack   0x7ffd5b1c1e4c  (local)</pre></figure>
+<p>(Printing a function pointer with <code>%p</code> after a cast to <code>void *</code> works on all common systems, although strict ISO C does not guarantee it.)</p>
+
+<div class="box desi"><b>Exam corner</b><p>“Where are these stored?” — <b>local variables</b>: stack; <b>global and static variables</b>: data segment if initialised to non-zero, BSS if zero or uninitialised; <b>dynamically allocated memory</b>: heap; <b>string literals and code</b>: read-only text/rodata segment. A <b>stack overflow</b> happens when deep recursion or huge local arrays exhaust the stack (often 8 MB).</p></div>
+
+<h2>Lifetime bugs</h2>
+<p>Most pointer disasters are lifetime bugs: a pointer outlives the object it points to.</p>
+<ul>
+  <li><b>Returning the address of a local</b> (automatic object dies at return). Fix: return the value, use a caller-provided buffer, or allocate.</li>
+  <li><b>Using memory after <code>free</code></b> (allocated object died). Fix: set the pointer to <code>NULL</code>; be clear about ownership.</li>
+  <li><b>Keeping a pointer into a <code>realloc</code>'d block</b>: the block may have moved. Fix: store indexes instead of pointers into growable arrays.</li>
+  <li><b>Pointing into a block that has ended</b>: <code>int *p; { int x = 1; p = &amp;x; } *p = 2;</code> — x's lifetime ended at <code>}</code>.</li>
+</ul>
+<figure class="code" data-file="caller_buffer.c"><script type="text/x-c">
+#include <stdio.h>
+
+// The caller provides the memory, so lifetime is the caller's business.
+const char *format_roll(int year, int number, char *buf, size_t size)
+{
+    snprintf(buf, size, "%02dBCS%03d", year % 100, number);
+    return buf;
+}
+
+int main(void)
+{
+    char a[16], b[16];
+    printf("%s and %s\n", format_roll(2025, 42, a, sizeof a), format_roll(2025, 7, b, sizeof b));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>25BCS042 and 25BCS007</pre></figure>
+<p>Note that it would be a bug to use a single <code>static char buf[16]</code> inside the function and return it: both calls in that <code>printf</code> would return the same buffer, so the output would show one roll number twice.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> For each, give scope, linkage and storage duration: a file-level <code>int count;</code>, a file-level <code>static int count;</code>, a local <code>int count;</code>, a local <code>static int count;</code>.
+    <details class="ans"><summary>Show answer</summary><p>file / external / static · file / internal / static · block / none / automatic · block / none / static.</p></details></li>
+  <li><span class="lvl e">EASY</span> What does a file-level <code>int scores[100];</code> contain before you assign anything, and a local <code>int scores[100];</code>?
+    <details class="ans"><summary>Show answer</summary><p>The file-level array is all zeros (static storage). The local one holds garbage (automatic storage).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why is it a bad idea to define a large array like <code>int grid[2000][2000];</code> inside <code>main</code>? Give two fixes.
+    <details class="ans"><summary>Show answer</summary><p>It needs 16 MB of stack, more than the usual 8 MB limit: the program crashes with a stack overflow. Fixes: make it <code>static</code> (or file-level), so it goes in .bss; or allocate it with <code>malloc</code>/<code>calloc</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Explain what goes wrong with this “ID generator” used from two files, each containing <code>static int next_id = 1; int new_id(void) { return next_id++; }</code> in a shared header.
+    <details class="ans"><summary>Show answer</summary><p>Every <code>.c</code> file that includes the header gets its <b>own</b> private copy of <code>next_id</code> and <code>new_id</code>, so both files hand out 1, 2, 3… and IDs collide. Put the definitions in one <code>.c</code> file and only the prototype in the header.</p></details></li>
+  <li><span class="lvl h">HARD</span> <code>char *a = "text";</code> and <code>char b[] = "text";</code> both appear inside a function. Which region holds the characters in each case, and what is the lifetime of each?
+    <details class="ans"><summary>Show answer</summary><p><code>a</code> (a pointer, on the stack) points to a literal in read-only .rodata with static lifetime. <code>b</code> is a 5-byte array on the stack, initialised by copying the literal; it dies when the function returns.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Scope = where a name is visible; linkage = whether files share it; duration = how long the memory lives.</li>
+    <li>File-level <code>static</code> makes things private to a file; <code>extern</code> declares things defined elsewhere.</li>
+    <li>Automatic objects die at the end of their block; static ones live all program long and start at zero; allocated ones live until <code>free</code>.</li>
+    <li>Layout: text/rodata, data, bss, heap (grows up), stack (grows down).</li>
+    <li>Never let a pointer outlive its object.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

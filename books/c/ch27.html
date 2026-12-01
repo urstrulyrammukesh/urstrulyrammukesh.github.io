@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>27. Threads and Atomics · C, Clearly</title>
+  <meta name="description" content="Chapter 27 of C, Clearly: processes and threads, creating and joining threads, splitting work, data races, mutexes, atomics, condition variables and a producer-consumer queue, with pthreads and C11 threads.h." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="27">
+<main class="chapter">
+
+<header class="ch-head" data-num="27" style="--c1:#ff9f1c;--c2:#ff5a5f">
+  <div class="part">Part V · Modern and Systems C · Chapter 27</div>
+  <h1>Threads and Atomics</h1>
+  <p>Your laptop has several CPU cores. Threads let one program use them all at once. They also introduce a new kind of bug: two threads touching the same data at the same moment. This chapter shows both the speed and the safety.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand processes, threads and what threads share;</li>
+    <li>create and join threads and split work between them;</li>
+    <li>see a data race happen, and fix it with a mutex or an atomic;</li>
+    <li>coordinate threads with a condition variable in a producer-consumer queue;</li>
+    <li>know the C11 <code>&lt;threads.h&gt;</code> names for the same ideas.</li>
+  </ul>
+</div>
+
+<h2>Processes and threads</h2>
+<p>A <b>process</b> is a running program with its own memory. A <b>thread</b> is one path of execution inside a process. All threads of a process <b>share</b> its code, globals and heap, but each has its own <b>stack</b> (its own local variables) and registers. The operating system schedules threads onto cores, so they can truly run at the same time.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="t27a">
+  <title id="t27a">One process with shared code, globals and heap, and three threads each with its own stack</title>
+  <rect x="10" y="10" width="620" height="230" rx="16" fill="#fff4e0" stroke="#ff9f1c" stroke-width="2"/>
+  <text x="26" y="34" font-size="14" font-weight="800" fill="#b86a00">one process</text>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="30" y="50" width="580" height="44" rx="10" fill="#8338ec"/><text x="320" y="77">SHARED by all threads: code · global variables · heap (malloc)</text>
+    <rect x="40" y="120" width="170" height="100" rx="12" fill="#3a86ff"/><text x="125" y="146">thread 1</text>
+    <rect x="235" y="120" width="170" height="100" rx="12" fill="#3a86ff"/><text x="320" y="146">thread 2</text>
+    <rect x="430" y="120" width="170" height="100" rx="12" fill="#3a86ff"/><text x="515" y="146">thread 3</text>
+  </g>
+  <g font-size="12" fill="#fff" text-anchor="middle">
+    <text x="125" y="172">own stack</text><text x="125" y="190">(local variables)</text><text x="125" y="208">own registers</text>
+    <text x="320" y="172">own stack</text><text x="320" y="190">(local variables)</text><text x="320" y="208">own registers</text>
+    <text x="515" y="172">own stack</text><text x="515" y="190">(local variables)</text><text x="515" y="208">own registers</text>
+  </g>
+</svg>
+<figcaption><b>Figure 27.1</b> Sharing memory makes threads fast to communicate, and dangerous when they write the same data.</figcaption>
+</figure>
+
+<p>We use <b>POSIX threads</b> (<code>&lt;pthread.h&gt;</code>), available on Linux and macOS (and on Windows through MinGW/WSL). Compile with <code>-pthread</code>. C11 also defines <code>&lt;threads.h&gt;</code> with the same concepts; it is available in glibc on Linux but not on macOS, so the table at the end maps the names.</p>
+
+<h2>Creating and joining threads</h2>
+<p><code>pthread_create</code> starts a new thread running a function of type <code>void *fn(void *arg)</code>; <code>pthread_join</code> waits for it to finish and collects its result. Here four threads each sum a quarter of a big array:</p>
+<figure class="code" data-file="parallel_sum.c" data-flags="-pthread"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+
+#define N 10000000
+#define THREADS 4
+
+typedef struct {
+    const int *data;
+    size_t begin, end;      // this thread's slice [begin, end)
+    long long sum;          // result, written only by this thread
+} Job;
+
+static void *sum_slice(void *arg)
+{
+    Job *job = arg;
+    long long s = 0;
+    for (size_t i = job->begin; i < job->end; i++) s += job->data[i];
+    job->sum = s;
+    return NULL;
+}
+
+int main(void)
+{
+    int *data = malloc(N * sizeof *data);
+    if (!data) return 1;
+    for (size_t i = 0; i < N; i++) data[i] = (int)(i % 100);
+
+    pthread_t tid[THREADS];
+    Job jobs[THREADS];
+    for (int t = 0; t < THREADS; t++) {
+        jobs[t] = (Job){data, (size_t)t * N / THREADS, (size_t)(t + 1) * N / THREADS, 0};
+        if (pthread_create(&tid[t], NULL, sum_slice, &jobs[t]) != 0) return 1;
+    }
+    long long total = 0;
+    for (int t = 0; t < THREADS; t++) {
+        pthread_join(tid[t], NULL);            // wait, then it is safe to read jobs[t].sum
+        printf("thread %d summed [%zu, %zu): %lld\n", t, jobs[t].begin, jobs[t].end, jobs[t].sum);
+        total += jobs[t].sum;
+    }
+    printf("total = %lld\n", total);
+    free(data);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>thread 0 summed [0, 2500000): 123750000
+thread 1 summed [2500000, 5000000): 123750000
+thread 2 summed [5000000, 7500000): 123750000
+thread 3 summed [7500000, 10000000): 123750000
+total = 495000000</pre></figure>
+<p>This design needs no locking at all: every thread reads shared data but <b>writes only its own</b> <code>Job</code>, and the main thread reads the results only <b>after</b> <code>pthread_join</code>. Giving each thread its own piece of the output is the simplest and fastest way to use threads.</p>
+
+<h2>A data race</h2>
+<p>Now let the threads update one shared counter. <code>counter++</code> looks like one step, but the CPU does three: load the value, add one, store it back. If two threads interleave those steps, one update is lost.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="t27b">
+  <title id="t27b">Two threads both read 41, both add one, both write 42: one increment is lost</title>
+  <g font-size="13" font-weight="800" text-anchor="middle"><text x="160" y="24" fill="#3a86ff">thread A</text><text x="480" y="24" fill="#ff5a5f">thread B</text><text x="320" y="24" fill="#7a8396">counter</text></g>
+  <g font-family="monospace" font-size="12.5" font-weight="700" fill="#fff">
+    <rect x="70" y="40" width="180" height="30" rx="6" fill="#3a86ff"/><text x="80" y="60">load  r = 41</text>
+    <rect x="390" y="80" width="180" height="30" rx="6" fill="#ff5a5f"/><text x="400" y="100">load  r = 41</text>
+    <rect x="70" y="120" width="180" height="30" rx="6" fill="#3a86ff"/><text x="80" y="140">add   r = 42</text>
+    <rect x="390" y="120" width="180" height="30" rx="6" fill="#ff5a5f"/><text x="400" y="140">add   r = 42</text>
+    <rect x="70" y="160" width="180" height="30" rx="6" fill="#3a86ff"/><text x="80" y="180">store 42</text>
+    <rect x="390" y="190" width="180" height="30" rx="6" fill="#ff5a5f"/><text x="400" y="210">store 42</text>
+  </g>
+  <g font-family="monospace" font-size="15" font-weight="800" text-anchor="middle" class="svg-ink" fill="#1d2330"><text x="320" y="60">41</text><text x="320" y="180">42</text><text x="320" y="210">42 ✗</text></g>
+  <text x="320" y="110" text-anchor="middle" font-size="11.5" fill="#7a8396">time ↓</text>
+</svg>
+<figcaption><b>Figure 27.2</b> Two increments, but the counter only went up by one. That lost update is a <b>data race</b>.</figcaption>
+</figure>
+
+<figure class="code" data-file="race.c" data-flags="-pthread"><script type="text/x-c">
+#include <stdio.h>
+#include <pthread.h>
+
+#define ROUNDS 1000000
+
+static long counter = 0;              // shared, unprotected
+
+static void *work(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < ROUNDS; i++) counter++;    // DATA RACE: undefined behaviour
+    return NULL;
+}
+
+int main(void)
+{
+    pthread_t a, b;
+    pthread_create(&a, NULL, work, NULL);
+    pthread_create(&b, NULL, work, NULL);
+    pthread_join(a, NULL);
+    pthread_join(b, NULL);
+    printf("expected %d, got %ld\n", 2 * ROUNDS, counter);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output (different on every run)</figcaption><pre>expected 2000000, got 1019806</pre></figure>
+<div class="box danger"><b>Danger</b><p>A data race (two threads accessing the same variable at the same time, at least one writing, without synchronisation) is <b>undefined behaviour</b> in C. It may lose updates, as here, or do stranger things, and it may hide for months. Build with <code>-fsanitize=thread</code> (ThreadSanitizer) while developing: it reports races with the two conflicting lines.</p></div>
+
+<h2>Mutexes: one thread at a time</h2>
+<p>A <b>mutex</b> (mutual exclusion lock) protects a <b>critical section</b>: only the thread holding the lock can run it; others wait at <code>pthread_mutex_lock</code>.</p>
+<figure class="code" data-file="mutex.c" data-flags="-pthread"><script type="text/x-c">
+#include <stdio.h>
+#include <pthread.h>
+
+#define ROUNDS 1000000
+
+static long counter = 0;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void *work(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < ROUNDS; i++) {
+        pthread_mutex_lock(&lock);
+        counter++;                      // critical section
+        pthread_mutex_unlock(&lock);
+    }
+    return NULL;
+}
+
+int main(void)
+{
+    pthread_t a, b;
+    pthread_create(&a, NULL, work, NULL);
+    pthread_create(&b, NULL, work, NULL);
+    pthread_join(a, NULL);
+    pthread_join(b, NULL);
+    printf("expected %d, got %ld\n", 2 * ROUNDS, counter);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>expected 2000000, got 2000000</pre></figure>
+<p>Correct, but locking a million times is slow. In real code, lock <b>less often</b>: let each thread count in a local variable and add it to the shared total once, under the lock, at the end. Keep critical sections short, and never call slow things (I/O, sleeping) while holding a lock.</p>
+<div class="box warn"><b>Watch out: deadlock</b><p>If thread A holds lock 1 and waits for lock 2, while thread B holds lock 2 and waits for lock 1, both wait forever: a <b>deadlock</b>. The standard rule: whenever code needs several locks, always take them in the same global order.</p></div>
+
+<h2>Atomics</h2>
+<p>For a single counter or flag, C11's <code>&lt;stdatomic.h&gt;</code> is simpler and faster than a mutex: operations on an <code>_Atomic</code> variable are indivisible, using special CPU instructions.</p>
+<figure class="code" data-file="atomic.c" data-flags="-pthread"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include <pthread.h>
+#include <stdatomic.h>
+
+#define ROUNDS 1000000
+#define THREADS 4
+
+static atomic_long counter = 0;
+static atomic_bool stop_requested = false;
+
+static void *work(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < ROUNDS && !atomic_load(&stop_requested); i++) {
+        atomic_fetch_add(&counter, 1);       // one indivisible read-modify-write
+    }
+    return NULL;
+}
+
+int main(void)
+{
+    pthread_t t[THREADS];
+    for (int i = 0; i < THREADS; i++) pthread_create(&t[i], NULL, work, NULL);
+    for (int i = 0; i < THREADS; i++) pthread_join(t[i], NULL);
+    printf("expected %d, got %ld\n", THREADS * ROUNDS, atomic_load(&counter));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>expected 4000000, got 4000000</pre></figure>
+<p>Atomics are perfect for counters, flags (“please stop”) and simple statistics. For updating <b>several</b> values together (a balance and a transaction log, a queue's head and count), use a mutex.</p>
+
+<h2>Condition variables: waiting for something to happen</h2>
+<p>Often one thread must wait until another has produced something. Busy-waiting in a loop wastes a whole core. A <b>condition variable</b> lets a thread sleep until it is signalled. The classic pattern is the <b>producer-consumer</b> queue: producers add work, consumers take it, using the circular buffer from Chapter 20 protected by a mutex.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="t27c">
+  <title id="t27c">A producer puts items into a bounded queue and a consumer takes them; both wait on condition variables when full or empty</title>
+  <defs><marker id="t27m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <rect x="20" y="60" width="140" height="60" rx="12" fill="#06a77d"/><text x="90" y="95" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">producer</text>
+  <rect x="480" y="60" width="140" height="60" rx="12" fill="#3a86ff"/><text x="550" y="95" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">consumer</text>
+  <g font-family="monospace" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="220" y="68" width="46" height="44" rx="6" fill="#ff9f1c"/><text x="243" y="95">3</text>
+    <rect x="270" y="68" width="46" height="44" rx="6" fill="#ff9f1c"/><text x="293" y="95">2</text>
+    <rect x="320" y="68" width="46" height="44" rx="6" fill="#ff9f1c"/><text x="343" y="95">1</text>
+    <rect x="370" y="68" width="46" height="44" rx="6" fill="#e9e4d8"/>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#t27m)"><path d="M162 90 H216"/><path d="M420 90 H476"/></g>
+  <text x="320" y="56" text-anchor="middle" font-size="12" font-weight="800" fill="#b86a00">bounded queue + mutex</text>
+  <g font-size="12" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="150">full? wait on "not_full"</text>
+    <text x="20" y="168">after put: signal "not_empty"</text>
+    <text x="420" y="150">empty? wait on "not_empty"</text>
+    <text x="420" y="168">after take: signal "not_full"</text>
+  </g>
+</svg>
+<figcaption><b>Figure 27.3</b> Each side sleeps when it cannot proceed and wakes the other when it changes the queue.</figcaption>
+</figure>
+
+<figure class="code" data-file="prodcons.c" data-flags="-pthread"><script type="text/x-c">
+#include <stdio.h>
+#include <pthread.h>
+#include <stdbool.h>
+
+#define CAP 4
+#define ITEMS 10
+
+static int buf[CAP];
+static int head = 0, count = 0;
+static bool done = false;
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t not_full = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t not_empty = PTHREAD_COND_INITIALIZER;
+
+static void *producer(void *arg)
+{
+    (void)arg;
+    for (int i = 1; i <= ITEMS; i++) {
+        pthread_mutex_lock(&m);
+        while (count == CAP) pthread_cond_wait(&not_full, &m);   // releases m while sleeping
+        buf[(head + count) % CAP] = i * i;
+        count++;
+        pthread_cond_signal(&not_empty);
+        pthread_mutex_unlock(&m);
+    }
+    pthread_mutex_lock(&m);
+    done = true;
+    pthread_cond_broadcast(&not_empty);
+    pthread_mutex_unlock(&m);
+    return NULL;
+}
+
+static void *consumer(void *arg)
+{
+    long *total = arg;
+    for (;;) {
+        pthread_mutex_lock(&m);
+        while (count == 0 && !done) pthread_cond_wait(&not_empty, &m);
+        if (count == 0 && done) { pthread_mutex_unlock(&m); break; }
+        int item = buf[head];
+        head = (head + 1) % CAP;
+        count--;
+        pthread_cond_signal(&not_full);
+        pthread_mutex_unlock(&m);
+
+        printf("consumed %d\n", item);        // do the slow work OUTSIDE the lock
+        *total += item;
+    }
+    return NULL;
+}
+
+int main(void)
+{
+    pthread_t p, c;
+    long total = 0;
+    pthread_create(&p, NULL, producer, NULL);
+    pthread_create(&c, NULL, consumer, &total);
+    pthread_join(p, NULL);
+    pthread_join(c, NULL);
+    printf("total %ld\n", total);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>consumed 1
+consumed 4
+consumed 9
+consumed 16
+consumed 25
+consumed 36
+consumed 49
+consumed 64
+consumed 81
+consumed 100
+total 385</pre></figure>
+<div class="box note"><b>Why while, not if?</b><p>Always wait in a <code>while</code> loop that re-checks the condition. A thread can wake up without its condition being true (a “spurious wakeup”), or another thread may have taken the item first. The loop makes the code correct in every case.</p></div>
+
+<h2>pthreads and C11 threads side by side</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Concept</th><th>POSIX <code>&lt;pthread.h&gt;</code></th><th>C11 <code>&lt;threads.h&gt;</code></th></tr>
+  <tr><td>thread type / start</td><td><code>pthread_t</code>, <code>pthread_create</code></td><td><code>thrd_t</code>, <code>thrd_create</code> (function returns <code>int</code>)</td></tr>
+  <tr><td>wait for a thread</td><td><code>pthread_join</code></td><td><code>thrd_join</code></td></tr>
+  <tr><td>mutex</td><td><code>pthread_mutex_t</code>, <code>_lock</code>/<code>_unlock</code></td><td><code>mtx_t</code>, <code>mtx_init</code>, <code>mtx_lock</code>/<code>mtx_unlock</code></td></tr>
+  <tr><td>condition variable</td><td><code>pthread_cond_t</code>, <code>_wait</code>/<code>_signal</code></td><td><code>cnd_t</code>, <code>cnd_wait</code>/<code>cnd_signal</code></td></tr>
+  <tr><td>thread-local variable</td><td><code>__thread</code> / <code>pthread_key_t</code></td><td><code>thread_local</code> (a C23 keyword)</td></tr>
+  <tr><td>atomics</td><td colspan="2"><code>&lt;stdatomic.h&gt;</code> for both</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What do threads of one process share, and what does each have for itself?
+    <details class="ans"><summary>Show answer</summary><p>Shared: code, global/static variables, the heap, open files. Private: the stack (local variables), registers including the program counter, and thread-local variables.</p></details></li>
+  <li><span class="lvl e">EASY</span> In <code>parallel_sum.c</code>, why is it fine that all threads read <code>data</code> without any lock?
+    <details class="ans"><summary>Show answer</summary><p>A data race needs at least one <b>write</b>. Concurrent reads of data that nobody modifies are safe. Each thread writes only its own <code>Job</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Make the mutex version fast: each thread counts locally and locks only once. How many lock operations remain?
+    <details class="ans"><summary>Show answer</summary><p>Inside <code>work</code>: <code>long local = 0; for (…) local++;</code> then lock, <code>counter += local;</code>, unlock. Just one lock per thread (2 in total instead of 2 million).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Run <code>race.c</code> with <code>-fsanitize=thread</code>. What does ThreadSanitizer report?
+    <details class="ans"><summary>Show answer</summary><p>“WARNING: ThreadSanitizer: data race”, with the two conflicting accesses (a write by one thread and a read or write by the other) both pointing at the <code>counter++</code> line, plus where each thread was created.</p></details></li>
+  <li><span class="lvl h">HARD</span> Extend the producer-consumer program to 2 producers and 3 consumers. What must change for the program to finish correctly?
+    <details class="ans"><summary>Show answer</summary><p><code>done</code> may only become true after <b>all</b> producers finish: count finished producers under the mutex and set <code>done</code> (with a broadcast) when the count reaches 2. Consumers already exit when the queue is empty and <code>done</code> is set; the broadcast wakes all of them. The order of “consumed” lines will no longer be deterministic, but the total stays the same.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Threads share code, globals and heap; each has its own stack. Compile with <code>-pthread</code>.</li>
+    <li><code>pthread_create</code> starts work, <code>pthread_join</code> waits; giving each thread its own output avoids locking.</li>
+    <li>A data race (concurrent access, one writer, no sync) is undefined behaviour; ThreadSanitizer finds them.</li>
+    <li>Mutexes protect critical sections (keep them short, lock in one order); atomics handle single counters and flags.</li>
+    <li>Condition variables let threads sleep until signalled; always wait in a <code>while</code> loop.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

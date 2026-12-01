@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Vectors and Matrices · Math for Programmers, Clearly</title>
+  <meta name="description" content="Chapter 5 of Math for Programmers, Clearly: vectors, length, dot product and angle, matrices, matrix multiplication, transpose, rotations, a neural-network layer as a matrix, and Fibonacci by matrix power, in Python and NumPy." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#3a86ff;--c2:#ff9f1c">
+  <div class="part">Part II · Math for Machine Learning · Chapter 5</div>
+  <h1>Vectors and Matrices</h1>
+  <p>Linear algebra is the language of machine learning: an image, a word embedding and a student's marks are all vectors, and a neural-network layer is a matrix. It is also a DSA trick: some recurrences become fast with matrix powers.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>add, scale and measure vectors, and compute dot products and angles;</li>
+    <li>multiply matrices by hand in Python and understand the shape rule;</li>
+    <li>see rotations and neural-network layers as matrices;</li>
+    <li>compute Fibonacci numbers in O(log n) with matrix powers, and meet NumPy.</li>
+  </ul>
+</div>
+
+<h2>Vectors</h2>
+<p>A vector is a list of numbers, read as an arrow from the origin or as a point. Adding vectors adds component by component; scaling multiplies every component. The <b>dot product</b> a · b = a₁b₁ + a₂b₂ + … measures how much two vectors point the same way: a · b = |a| |b| cos θ.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="m5a">
+  <title id="m5a">Vectors a = (3, 1) and b = (1, 2) drawn as arrows, with their sum a + b = (4, 3) completing a parallelogram</title>
+  <defs><marker id="m5m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g stroke="#c9ced8" stroke-width="1"><path d="M60 200 H360 M60 160 H360 M60 120 H360 M60 80 H360 M60 40 H360"/><path d="M60 40 V200 M120 40 V200 M180 40 V200 M240 40 V200 M300 40 V200 M360 40 V200"/></g>
+  <g stroke-width="3" fill="none">
+    <path d="M60 200 L240 160" stroke="#3a86ff" marker-end="url(#m5m)"/>
+    <path d="M60 200 L120 120" stroke="#ff9f1c" marker-end="url(#m5m)"/>
+    <path d="M60 200 L300 80" stroke="#06a77d" marker-end="url(#m5m)"/>
+    <path d="M240 160 L300 80" stroke="#ff9f1c" stroke-dasharray="5 4"/>
+    <path d="M120 120 L300 80" stroke="#3a86ff" stroke-dasharray="5 4"/>
+  </g>
+  <g font-size="14" font-weight="800"><text x="200" y="190" fill="#3a86ff">a = (3, 1)</text><text x="70" y="112" fill="#ff9f1c">b = (1, 2)</text><text x="306" y="76" fill="#06a77d">a + b = (4, 3)</text></g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468"><text x="400" y="80">|a| = √(3² + 1²) ≈ 3.16</text><text x="400" y="104">a · b = 3·1 + 1·2 = 5</text><text x="400" y="128">cos θ = 5 / (3.16 × 2.24) ≈ 0.71</text><text x="400" y="152">θ ≈ 45°</text></g>
+</svg>
+<figcaption><b>Figure 5.1</b> Each grid square is one unit; the sum is the diagonal of the parallelogram.</figcaption>
+</figure>
+<figure class="code" data-file="vectors.py"><script type="text/x-python">
+import math
+
+def add(a, b): return [x + y for x, y in zip(a, b)]
+def scale(k, a): return [k * x for x in a]
+def dot(a, b): return sum(x * y for x, y in zip(a, b))
+def norm(a): return math.sqrt(dot(a, a))
+
+a, b = [3, 1], [1, 2]
+print("a + b =", add(a, b), " 2a =", scale(2, a))
+print("|a| =", round(norm(a), 2), " a.b =", dot(a, b))
+angle = math.degrees(math.acos(dot(a, b) / (norm(a) * norm(b))))
+print(f"angle = {angle:.1f} degrees")
+print("perpendicular?", dot([1, 0], [0, 5]) == 0)
+
+# A student's marks as a vector; a weighted total is a dot product
+marks = [78, 85, 92]          # theory, lab, project
+weights = [0.5, 0.3, 0.2]
+print("weighted total:", round(dot(marks, weights), 2))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>a + b = [4, 3]  2a = [6, 2]
+|a| = 3.16  a.b = 5
+angle = 45.0 degrees
+perpendicular? True
+weighted total: 82.9</pre></figure>
+
+<h2>Matrices and multiplication</h2>
+<p>A matrix is a grid of numbers with <i>m</i> rows and <i>n</i> columns. The product C = AB is defined when A's columns equal B's rows: (m × n)(n × p) gives m × p, and each entry C[i][j] is the dot product of row i of A with column j of B. Order matters: usually AB ≠ BA.</p>
+<figure class="code" data-file="matrices.py"><script type="text/x-python">
+import math
+
+def matmul(A, B):
+    assert len(A[0]) == len(B), "shapes do not match"
+    return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))]
+            for i in range(len(A))]
+
+def transpose(A):
+    return [list(row) for row in zip(*A)]
+
+A = [[1, 2, 3],
+     [4, 5, 6]]          # 2 x 3
+B = [[7, 8],
+     [9, 10],
+     [11, 12]]           # 3 x 2
+print("AB =", matmul(A, B))          # 2 x 2
+print("BA =", matmul(B, A))          # 3 x 3: a different shape entirely
+print("A^T =", transpose(A))
+
+# Rotation by 90 degrees anticlockwise as a matrix acting on a column vector
+t = math.radians(90)
+R = [[math.cos(t), -math.sin(t)],
+     [math.sin(t),  math.cos(t)]]
+p = [[3], [1]]
+print("rotated (3, 1):", [round(row[0], 6) + 0.0 for row in matmul(R, p)])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>AB = [[58, 64], [139, 154]]
+BA = [[39, 54, 69], [49, 68, 87], [59, 82, 105]]
+A^T = [[1, 4], [2, 5], [3, 6]]
+rotated (3, 1): [-1.0, 3.0]</pre></figure>
+
+<h2>A neural-network layer is a matrix</h2>
+<p>In Chapter 3 of the AI track, each neuron computed a weighted sum. A whole layer of neurons is one matrix–vector product: <b>y = Wx + b</b>, where row i of W holds the weights of neuron i. GPUs are fast at exactly this operation, which is why deep learning runs on them.</p>
+<figure class="code" data-file="layer.py"><script type="text/x-python">
+def matvec(W, x):
+    return [sum(w * xi for w, xi in zip(row, x)) for row in W]
+
+def relu(v):
+    return [max(0.0, z) for z in v]
+
+x = [1.0, 2.0, -1.0]                 # 3 inputs
+W = [[0.2, -0.5, 1.0],               # 2 neurons, 3 weights each: a 2 x 3 matrix
+     [0.7, 0.1, -0.3]]
+b = [0.1, -0.2]
+z = [zi + bi for zi, bi in zip(matvec(W, x), b)]
+print("z =", [round(v, 2) for v in z])
+print("relu(z) =", [round(v, 2) for v in relu(z)])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>z = [-1.7, 1.0]
+relu(z) = [0.0, 1.0]</pre></figure>
+
+<h2>Fibonacci in O(log n) with matrix powers</h2>
+<p>The step (F<sub>n+1</sub>, F<sub>n</sub>) → (F<sub>n+2</sub>, F<sub>n+1</sub>) is multiplication by M = [[1, 1], [1, 0]]. So Mⁿ = [[F<sub>n+1</sub>, F<sub>n</sub>], [F<sub>n</sub>, F<sub>n−1</sub>]], and Mⁿ can be computed by squaring, exactly like fast power in Chapter 2.</p>
+<figure class="code" data-file="fib_matrix.py"><script type="text/x-python">
+MOD = 10**9 + 7
+
+def mat_mult(A, B):
+    return [[(A[0][0] * B[0][0] + A[0][1] * B[1][0]) % MOD, (A[0][0] * B[0][1] + A[0][1] * B[1][1]) % MOD],
+            [(A[1][0] * B[0][0] + A[1][1] * B[1][0]) % MOD, (A[1][0] * B[0][1] + A[1][1] * B[1][1]) % MOD]]
+
+def mat_pow(M, n):
+    R = [[1, 0], [0, 1]]               # identity matrix
+    while n:
+        if n & 1:
+            R = mat_mult(R, M)
+        M = mat_mult(M, M)
+        n >>= 1
+    return R
+
+def fib(n):
+    return mat_pow([[1, 1], [1, 0]], n)[0][1]
+
+print([fib(n) for n in range(11)])
+print(fib(10**18))                     # about 60 squarings
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+209783453</pre></figure>
+
+<h2>The same with NumPy</h2>
+<p>In practice you use <b>NumPy</b> (<code>pip install numpy</code>; it is preinstalled on Kaggle and Colab). Its arrays run these operations in fast compiled code: <code>@</code> is matrix multiplication.</p>
+<figure class="code" data-file="numpy_demo.py" data-check="none"><script type="text/x-python">
+import numpy as np
+
+a, b = np.array([3, 1]), np.array([1, 2])
+print(a + b, 2 * a, a @ b, np.linalg.norm(a))   # [4 3] [6 2] 5 3.162...
+
+A = np.array([[1, 2, 3], [4, 5, 6]])
+B = np.array([[7, 8], [9, 10], [11, 12]])
+print(A @ B)              # [[ 58  64] [139 154]]
+print(A.T.shape)          # (3, 2)
+
+# Solve the system 2x + y = 5, x - y = 1
+M = np.array([[2, 1], [1, -1]])
+print(np.linalg.solve(M, np.array([5, 1])))     # [2. 1.]
+</script></figure>
+<div class="box tip"><b>Go deeper</b><p>Watch 3Blue1Brown's <a href="https://www.3blue1brown.com/topics/linear-algebra" target="_blank" rel="noopener">Essence of Linear Algebra</a> for the geometric picture, and use the free book <a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> (Deisenroth, Faisal, Ong) when you need the full theory.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Compute (1, 2, 3) · (4, −5, 6) by hand.
+    <details class="ans"><summary>Show answer</summary><p>4 − 10 + 18 = 12.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> What shapes can be multiplied: (2 × 3)(2 × 3)? (3 × 1)(1 × 4)? What is the result's shape?
+    <details class="ans"><summary>Show answer</summary><p>The first cannot (3 ≠ 2). The second gives a 3 × 4 matrix (an “outer product”).</p></details></li>
+  <li><span class="lvl h">HARD</span> The recurrence T(n) = T(n−1) + T(n−2) + T(n−3) (tribonacci). Write its 3 × 3 matrix.
+    <details class="ans"><summary>Show answer</summary><p>[[1, 1, 1], [1, 0, 0], [0, 1, 0]] maps (Tₙ, Tₙ₋₁, Tₙ₋₂) to (Tₙ₊₁, Tₙ, Tₙ₋₁).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Vectors add and scale component-wise; a · b = Σ aᵢbᵢ = |a||b| cos θ; zero means perpendicular.</li>
+    <li>(m × n)(n × p) = m × p; each entry is a row-column dot product; AB ≠ BA in general.</li>
+    <li>A neural layer is y = Wx + b; rotations and many transformations are matrices.</li>
+    <li>Linear recurrences in O(log n) by matrix fast power; use NumPy (<code>@</code>) in practice.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

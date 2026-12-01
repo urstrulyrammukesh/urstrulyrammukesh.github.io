@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Dictionaries and Sets · Python, Clearly</title>
+  <meta name="description" content="Chapter 7 of Python, Clearly: dictionaries for key-value lookups, get and setdefault, iterating, Counter and defaultdict, nested data, sets and set algebra, and why lookups are O(1)." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#ffb400;--c2:#ff5a5f">
+  <div class="part">Part II · Working with Data · Chapter 7</div>
+  <h1>Dictionaries and Sets</h1>
+  <p>Looking things up by name, counting, grouping and removing duplicates: dictionaries and sets do all of these in O(1) average time, because they are hash tables underneath.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>create dictionaries, read with <code>[]</code> and <code>get</code>, add, update and delete;</li>
+    <li>loop over keys, values and items;</li>
+    <li>count with <code>Counter</code> and group with <code>defaultdict</code>;</li>
+    <li>use sets for membership, deduplication and set algebra;</li>
+    <li>know why these lookups are fast, and which keys are allowed.</li>
+  </ul>
+</div>
+
+<h2>Dictionaries</h2>
+<p>A <b>dictionary</b> maps <b>keys</b> to <b>values</b>. Keys must be unique and immutable (strings, numbers, tuples); values can be anything.</p>
+<figure class="code" data-file="dicts.py"><script type="text/x-python">
+student = {"name": "Ram", "roll": 21, "branch": "CSE"}
+print(student["name"], len(student))
+
+student["cgpa"] = 8.6                     # add a new key
+student["roll"] = 22                      # update an existing key
+del student["branch"]                     # delete
+print(student)
+
+print(student.get("hostel"), student.get("hostel", "day scholar"))   # no KeyError
+print("cgpa" in student, list(student.keys()))
+
+for key, value in student.items():
+    print(f"{key:>5}: {value}")
+
+marks = {"C": 88, "Maths": 74, "Physics": 91}
+best = max(marks, key=marks.get)          # key with the largest value
+print(best, sum(marks.values()) / len(marks))
+squares = {n: n * n for n in range(1, 6)} # dict comprehension
+print(squares)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram 3
+{'name': 'Ram', 'roll': 22, 'cgpa': 8.6}
+None day scholar
+True ['name', 'roll', 'cgpa']
+ name: Ram
+ roll: 22
+ cgpa: 8.6
+Physics 84.33333333333333
+{1: 1, 2: 4, 3: 9, 4: 16, 5: 25}</pre></figure>
+<div class="box note"><b>Why lookups are O(1)</b><p>A dictionary is a <b>hash table</b> (see <i>C, Clearly</i> Chapter 22): <code>hash(key)</code> picks a slot, so finding a key does not scan the whole collection. That is also why keys must be immutable: if a key changed after insertion, its hash would change and it could never be found again. Since Python 3.7, dictionaries also remember the order in which keys were inserted.</p></div>
+
+<h2>Counting and grouping</h2>
+<p>Two tools from <code>collections</code> make the most common dictionary jobs one-liners:</p>
+<figure class="code" data-file="counting.py"><script type="text/x-python">
+from collections import Counter, defaultdict
+
+text = "to be or not to be that is the question"
+counts = Counter(text.split())
+print(counts.most_common(3))
+print(counts["be"], counts["xyz"])        # missing keys count as 0
+
+letters = Counter(c for c in text if c.isalpha())
+print(letters.most_common(2))
+
+students = [("Aman", "CSE"), ("Zoya", "ECE"), ("Ram", "CSE"), ("Bilal", "ME"), ("Divya", "ECE")]
+by_branch = defaultdict(list)             # missing keys start as an empty list
+for name, branch in students:
+    by_branch[branch].append(name)
+print(dict(by_branch))
+
+# the same counting by hand, to see what Counter does
+freq = {}
+for word in text.split():
+    freq[word] = freq.get(word, 0) + 1
+print(freq["to"], freq["question"])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[('to', 2), ('be', 2), ('or', 1)]
+2 0
+[('t', 7), ('o', 5)]
+{'CSE': ['Aman', 'Ram'], 'ECE': ['Zoya', 'Divya'], 'ME': ['Bilal']}
+2 1</pre></figure>
+
+<h2>Nested data</h2>
+<p>Real data is often dictionaries of lists of dictionaries: exactly the shape of JSON (Chapter 8). Access it step by step.</p>
+<figure class="code" data-file="nested.py"><script type="text/x-python">
+college = {
+    "name": "NIT Srinagar",
+    "departments": {
+        "CSE": {"hod": "Dr. A", "students": [{"name": "Ram", "cgpa": 8.6}, {"name": "Aman", "cgpa": 9.2}]},
+        "ECE": {"hod": "Dr. B", "students": [{"name": "Zoya", "cgpa": 8.9}]},
+    },
+}
+for dept, info in college["departments"].items():
+    top = max(info["students"], key=lambda s: s["cgpa"])
+    print(f"{dept}: {len(info['students'])} student(s), topper {top['name']} ({top['cgpa']})")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>CSE: 2 student(s), topper Aman (9.2)
+ECE: 1 student(s), topper Zoya (8.9)</pre></figure>
+
+<h2>Sets</h2>
+<p>A <b>set</b> is an unordered collection of <b>unique</b> items with O(1) membership tests. Use it to remove duplicates, test “have I seen this?”, and compare groups.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="py7a">
+  <title id="py7a">Venn diagram of students in the coding club and the robotics club</title>
+  <circle cx="250" cy="115" r="95" fill="#3776ab" opacity=".35"/>
+  <circle cx="390" cy="115" r="95" fill="#ff5a5f" opacity=".35"/>
+  <g font-size="14" font-weight="800" text-anchor="middle">
+    <text x="210" y="30" fill="#3776ab">coding</text><text x="430" y="30" fill="#ff5a5f">robotics</text>
+    <text x="200" y="110" class="svg-ink" fill="#1d2330">Ram</text><text x="200" y="132" class="svg-ink" fill="#1d2330">Aman</text>
+    <text x="320" y="110" class="svg-ink" fill="#1d2330">Zoya</text><text x="320" y="132" class="svg-ink" fill="#1d2330">Divya</text>
+    <text x="440" y="120" class="svg-ink" fill="#1d2330">Bilal</text>
+  </g>
+  <g font-size="12" font-family="monospace" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="222">a &amp; b: both   a | b: either   a - b: only coding   a ^ b: exactly one</text>
+  </g>
+</svg>
+<figcaption><b>Figure 7.1</b> Set algebra: intersection, union, difference and symmetric difference.</figcaption>
+</figure>
+
+<figure class="code" data-file="sets.py"><script type="text/x-python">
+coding = {"Ram", "Aman", "Zoya", "Divya"}
+robotics = {"Zoya", "Divya", "Bilal"}
+
+print(sorted(coding & robotics))     # both clubs
+print(sorted(coding | robotics))     # at least one
+print(sorted(coding - robotics))     # coding only
+print(sorted(coding ^ robotics))     # exactly one
+print("Bilal" in coding, len(coding | robotics))
+
+rolls = [21, 7, 21, 42, 7, 7]
+print(sorted(set(rolls)), len(set(rolls)) != len(rolls))   # has duplicates?
+
+seen = set()
+first_repeat = next(r for r in rolls if r in seen or seen.add(r))
+print("first repeated roll:", first_repeat)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>['Divya', 'Zoya']
+['Aman', 'Bilal', 'Divya', 'Ram', 'Zoya']
+['Aman', 'Ram']
+['Aman', 'Bilal', 'Ram']
+False 5
+[7, 21, 42] True
+first repeated roll: 21</pre></figure>
+<p>Sets are printed through <code>sorted</code> here because their iteration order is not guaranteed. (<code>seen.add(r)</code> returns <code>None</code>, which is falsy, so that generator records each roll and yields the first one already seen; clever, but a plain loop is easier to read.)</p>
+
+<h2>Choosing the right collection</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Need</th><th>Use</th><th>Lookup</th></tr>
+  <tr><td>ordered items, by position, may repeat</td><td><code>list</code></td><td>O(n) by value, O(1) by index</td></tr>
+  <tr><td>a fixed record, or a dictionary key made of several values</td><td><code>tuple</code></td><td>O(n) by value</td></tr>
+  <tr><td>find a value by a key</td><td><code>dict</code></td><td>O(1) average</td></tr>
+  <tr><td>unique items, membership tests, set algebra</td><td><code>set</code> (<code>frozenset</code> if it must be immutable)</td><td>O(1) average</td></tr>
+  <tr><td>counting</td><td><code>Counter</code></td><td>O(1) average</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Invert <code>{"a": 1, "b": 2}</code> into <code>{1: "a", 2: "b"}</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>{v: k for k, v in d.items()}</code></p></details></li>
+  <li><span class="lvl e">EASY</span> Why does <code>{[1, 2]: "x"}</code> raise <code>TypeError: unhashable type: 'list'</code>?
+    <details class="ans"><summary>Show answer</summary><p>Lists are mutable, so they cannot be hashed. Use a tuple: <code>{(1, 2): "x"}</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Two Sum (LeetCode 1): return indexes i &lt; j with <code>nums[i] + nums[j] == target</code> in one pass.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="two_sum.py"><script type="text/x-python">
+def two_sum(nums, target):
+    index_of = {}
+    for i, x in enumerate(nums):
+        if target - x in index_of:
+            return index_of[target - x], i
+        index_of[x] = i
+    return None
+
+print(two_sum([2, 7, 11, 15], 9), two_sum([3, 2, 4], 6))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>(0, 1) (1, 2)</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Group words that are anagrams of each other: <code>["eat", "tea", "tan", "ate", "nat", "bat"]</code>.
+    <details class="ans"><summary>Show answer</summary><p>Use a <code>defaultdict(list)</code> keyed by <code>"".join(sorted(word))</code>; the groups are <code>[eat, tea, ate]</code>, <code>[tan, nat]</code>, <code>[bat]</code> (LeetCode 49).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Dictionaries map unique, immutable keys to values with O(1) average lookups; they keep insertion order.</li>
+    <li><code>d.get(k, default)</code> avoids <code>KeyError</code>; loop with <code>.items()</code>.</li>
+    <li><code>Counter</code> counts; <code>defaultdict(list)</code> groups.</li>
+    <li>Sets hold unique items: fast membership and <code>&amp; | - ^</code> algebra.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. The STL: Containers and Algorithms · C++, Clearly</title>
+  <meta name="description" content="Chapter 6 of C++, Clearly: map, unordered_map, set, deque, stack, queue and priority_queue, the algorithms library, and choosing the right container by complexity." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#8338ec;--c2:#00599c">
+  <div class="part">Part II · Modern C++ · Chapter 6</div>
+  <h1>The STL: Containers and Algorithms</h1>
+  <p>The Standard Template Library gives you, ready-made and tested, every data structure from <i>C, Clearly</i> Part III: hash tables, balanced trees, heaps, queues and stacks, plus a hundred algorithms that work on all of them.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>count and look up with <code>map</code> and <code>unordered_map</code>;</li>
+    <li>use <code>set</code>, <code>deque</code>, <code>stack</code>, <code>queue</code> and <code>priority_queue</code>;</li>
+    <li>sort, search, transform and permute with <code>&lt;algorithm&gt;</code>;</li>
+    <li>choose a container from its complexities.</li>
+  </ul>
+</div>
+
+<h2>Maps: key → value</h2>
+<figure class="code" data-file="maps.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+
+int main() {
+    std::string text = "the cat and the dog and the bird";
+    std::map<std::string, int> freq;               // a balanced tree: keys kept sorted
+    std::istringstream in(text);
+    for (std::string w; in >> w; ) ++freq[w];      // [] inserts a missing key with value 0
+    for (const auto& [word, n] : freq) std::cout << word << '=' << n << ' ';
+    std::cout << '\n';
+
+    std::unordered_map<std::string, int> roll{{"Ram", 101}, {"Zoya", 102}};   // a hash table
+    roll["Kabir"] = 103;
+    std::cout << roll.at("Zoya") << ' ' << roll.count("Aarav") << ' ' << roll.size() << '\n';
+    if (auto it = roll.find("Ram"); it != roll.end())
+        std::cout << it->first << " -> " << it->second << '\n';
+    std::cout << freq.begin()->first << ' ' << freq.rbegin()->first << '\n';   // smallest, largest key
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>and=2 bird=1 cat=1 dog=1 the=3
+102 0 3
+Ram -> 101
+and the</pre></figure>
+<div class="box warn"><b>Watch out: [] inserts</b><p><code>if (m["x"] == 0)</code> silently adds the key <code>"x"</code>. To only ask, use <code>m.count(k)</code>, <code>m.contains(k)</code> (C++20) or <code>m.find(k)</code>. <code>m.at(k)</code> throws if the key is missing.</p></div>
+
+<h2>Sets, deques, stacks, queues and heaps</h2>
+<figure class="code" data-file="containers.cpp"><script type="text/x-cpp">
+#include <deque>
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <set>
+#include <stack>
+#include <string>
+#include <vector>
+
+int main() {
+    std::set<int> s{5, 1, 4, 1, 5, 9, 2, 6};        // sorted, duplicates dropped
+    for (int x : s) std::cout << x << ' ';
+    std::cout << "| size " << s.size() << '\n';
+    auto it = s.lower_bound(3);                     // first element >= 3, O(log n)
+    std::cout << "first >= 3: " << *it << ", contains 9? " << s.contains(9) << '\n';
+
+    std::deque<int> d{2, 3};                        // fast at both ends
+    d.push_front(1);
+    d.push_back(4);
+    std::cout << d.front() << ' ' << d.back() << ' ' << d.size() << '\n';
+
+    std::stack<char> st;                            // LIFO
+    for (char c : std::string("abc")) st.push(c);
+    while (!st.empty()) { std::cout << st.top(); st.pop(); }
+    std::cout << '\n';
+
+    std::priority_queue<int> maxh;                                         // largest on top
+    std::priority_queue<int, std::vector<int>, std::greater<int>> minh;   // smallest on top
+    for (int x : {7, 2, 9, 4}) { maxh.push(x); minh.push(x); }
+    std::cout << maxh.top() << ' ' << minh.top() << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 2 4 5 6 9 | size 6
+first >= 3: 4, contains 9? 1
+1 4 4
+cba
+9 2</pre></figure>
+
+<h2>Choosing a container</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="cp6a">
+  <title id="cp6a">Decision guide: need lookup by key, sorted order, priority, or a plain sequence</title>
+  <g font-size="13" font-weight="800" text-anchor="middle">
+    <rect x="230" y="12" width="180" height="36" rx="18" fill="#8338ec"/><text x="320" y="35" fill="#fff">What do you need?</text>
+    <rect x="10" y="100" width="140" height="44" rx="10" fill="#00599c"/><text x="80" y="119" fill="#fff">lookup by key</text><text x="80" y="136" fill="#fff" font-size="11">fast, any order</text>
+    <rect x="165" y="100" width="140" height="44" rx="10" fill="#2ec4b6"/><text x="235" y="119" fill="#fff">sorted keys</text><text x="235" y="136" fill="#fff" font-size="11">ranges, min/max</text>
+    <rect x="320" y="100" width="140" height="44" rx="10" fill="#ff5a5f"/><text x="390" y="119" fill="#fff">always the best</text><text x="390" y="136" fill="#fff" font-size="11">next item</text>
+    <rect x="475" y="100" width="150" height="44" rx="10" fill="#ff9f1c"/><text x="550" y="119" fill="#fff">a sequence</text><text x="550" y="136" fill="#fff" font-size="11">by position</text>
+  </g>
+  <g font-family="monospace" font-size="12.5" font-weight="700" text-anchor="middle" class="svg-ink" fill="#1a2233">
+    <text x="80" y="172">unordered_map</text><text x="80" y="190">unordered_set</text>
+    <text x="235" y="172">map / set</text><text x="235" y="190">multiset</text>
+    <text x="390" y="172">priority_queue</text>
+    <text x="550" y="172">vector (default)</text><text x="550" y="190">deque, stack, queue</text>
+  </g>
+  <g stroke="#8338ec" stroke-width="2" fill="none"><path d="M320 48 V74 H80 V98"/><path d="M235 74 V98"/><path d="M390 74 V98"/><path d="M320 74 H550 V98"/></g>
+</svg>
+<figcaption><b>Figure 6.1</b> When in doubt, start with <code>vector</code>; switch only when an operation you need is too slow.</figcaption>
+</figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Container</th><th>Insert</th><th>Find</th><th>Notes</th></tr>
+  <tr><td><code>vector</code></td><td>O(1)* at end, O(n) elsewhere</td><td>O(n), O(log n) if sorted</td><td>contiguous, cache-friendly, index O(1)</td></tr>
+  <tr><td><code>deque</code></td><td>O(1) at both ends</td><td>O(n)</td><td>index O(1)</td></tr>
+  <tr><td><code>map</code> / <code>set</code></td><td>O(log n)</td><td>O(log n)</td><td>sorted; <code>lower_bound</code>, ordered iteration</td></tr>
+  <tr><td><code>unordered_map</code> / <code>_set</code></td><td>O(1) average</td><td>O(1) average</td><td>no order; worst case O(n)</td></tr>
+  <tr><td><code>priority_queue</code></td><td>O(log n)</td><td>top O(1)</td><td>a binary heap; pop O(log n)</td></tr>
+</table></div>
+
+<h2>The algorithms library</h2>
+<p>Algorithms work on <b>iterator ranges</b> <code>[begin, end)</code>, so the same <code>sort</code> or <code>count_if</code> works on vectors, arrays, deques and strings.</p>
+<figure class="code" data-file="algorithms.cpp"><script type="text/x-cpp">
+#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+int main() {
+    std::vector<int> v{8, 3, 5, 1, 9, 2, 7};
+    std::sort(v.begin(), v.end());
+    bool has5 = std::binary_search(v.begin(), v.end(), 5);
+    auto pos = std::lower_bound(v.begin(), v.end(), 6) - v.begin();   // index of first >= 6
+    std::cout << has5 << ' ' << pos << '\n';
+
+    std::vector<int> sq(v.size());
+    std::transform(v.begin(), v.end(), sq.begin(), [](int x) { return x * x; });
+    std::cout << std::accumulate(sq.begin(), sq.end(), 0) << '\n';
+
+    std::reverse(v.begin(), v.end());
+    std::cout << *std::max_element(v.begin(), v.end()) << ' '
+              << std::count_if(v.begin(), v.end(), [](int x) { return x % 2 != 0; }) << '\n';
+
+    std::vector<int> p{1, 2, 3};
+    do {
+        for (int x : p) std::cout << x;
+        std::cout << ' ';
+    } while (std::next_permutation(p.begin(), p.end()));
+    std::cout << '\n';
+
+    std::vector<int> w{3, 1, 3, 2, 1, 3};
+    std::sort(w.begin(), w.end());
+    w.erase(std::unique(w.begin(), w.end()), w.end());     // remove adjacent duplicates
+    for (int x : w) std::cout << x << ' ';
+    std::cout << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 4
+233
+9 5
+123 132 213 231 312 321
+1 2 3</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Two Sum: return indexes of two numbers adding to a target in O(n) with <code>unordered_map</code>.
+    <details class="ans"><summary>Show answer</summary><p>For each <code>i</code>: if <code>seen.count(target - v[i])</code> return <code>{seen[target - v[i]], i}</code>; else <code>seen[v[i]] = i</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Find the k largest numbers of a stream in O(n log k).
+    <details class="ans"><summary>Show answer</summary><p>Keep a min-heap of size k: push each number, and pop when the size exceeds k. The heap holds the k largest; its top is the k-th largest.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Group words that are anagrams of each other.
+    <details class="ans"><summary>Show answer</summary><p>Key = the word with its letters sorted: <code>std::map&lt;std::string, std::vector&lt;std::string&gt;&gt; g; auto k = w; std::sort(k.begin(), k.end()); g[k].push_back(w);</code></p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>map</code>/<code>set</code>: sorted trees, O(log n); <code>unordered_*</code>: hash tables, O(1) average.</li>
+    <li><code>deque</code>, <code>stack</code>, <code>queue</code>, <code>priority_queue</code> cover the classic ADTs.</li>
+    <li>Algorithms act on <code>[begin, end)</code>: sort, binary_search, lower_bound, transform, accumulate, next_permutation, unique.</li>
+    <li>Default to <code>vector</code>; choose others by the operations you need.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

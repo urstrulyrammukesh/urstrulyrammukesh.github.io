@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Using LLMs Well · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 7 of AI and LLMs, Clearly: how chat models are trained, writing good prompts, retrieval-augmented generation (RAG) built in plain Python, limits and hallucinations, honest use in college, and free resources to learn next." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#ff5a5f;--c2:#2ec4b6">
+  <div class="part">Part II · Language Models · Chapter 7</div>
+  <h1>Using LLMs Well</h1>
+  <p>You now know what is inside an LLM. This chapter is about using one: how chat models are made, how to ask so you get good answers, how to give a model your own documents (RAG), where models fail, and how to use them honestly while you learn.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>know the stages that turn a next-token predictor into an assistant;</li>
+    <li>write clear prompts with context, examples and a format;</li>
+    <li>build a miniature retrieval-augmented generation (RAG) pipeline;</li>
+    <li>recognise hallucinations and other limits, and plan your next steps.</li>
+  </ul>
+</div>
+
+<h2>From predictor to assistant</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 150" role="img" aria-labelledby="ai7a">
+  <title id="ai7a">Three stages: pre-training on huge text, instruction tuning on example conversations, then tuning from human or AI feedback</title>
+  <defs><marker id="ai7m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="10" y="30" width="180" height="70" rx="12" fill="#8338ec"/><text x="100" y="58">1. Pre-training</text><text x="100" y="80" font-size="11">predict the next token on</text><text x="100" y="94" font-size="11">a huge amount of text</text>
+    <rect x="230" y="30" width="180" height="70" rx="12" fill="#ff5a5f"/><text x="320" y="58">2. Instruction tuning</text><text x="320" y="80" font-size="11">learn from example</text><text x="320" y="94" font-size="11">questions and good answers</text>
+    <rect x="450" y="30" width="180" height="70" rx="12" fill="#2ec4b6"/><text x="540" y="58">3. Feedback tuning</text><text x="540" y="80" font-size="11">prefer answers rated helpful,</text><text x="540" y="94" font-size="11">honest and harmless</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2"><path d="M192 65 H226" marker-end="url(#ai7m)"/><path d="M412 65 H446" marker-end="url(#ai7m)"/></g>
+  <text x="320" y="135" text-anchor="middle" font-size="12" font-weight="700" class="svg-ink2" fill="#4a5468">Stage 1 gives knowledge of language and facts; stages 2–3 give the helpful assistant behaviour.</text>
+</svg>
+<figcaption><b>Figure 7.1</b> The same next-token loop of Chapter 6 runs in all three stages; only the training data and goal change.</figcaption>
+</figure>
+
+<h2>Prompting: say what you would tell a smart new teammate</h2>
+<p>A model knows nothing about you, your course or your code unless you tell it. Good prompts have the same parts as a good request to a person:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Part</th><th>Weak</th><th>Strong</th></tr>
+  <tr><td>Context</td><td>“fix my code”</td><td>“I'm a first-year student; this C function should reverse a linked list but crashes on an empty list.”</td></tr>
+  <tr><td>Task</td><td>“explain recursion”</td><td>“Explain recursion with one real-life analogy and one Python example of factorial, then a common bug.”</td></tr>
+  <tr><td>Examples</td><td>none</td><td>“Format each answer like this: <i>Q: … / Idea: … / Code: …</i>”</td></tr>
+  <tr><td>Format / limits</td><td>none</td><td>“Under 150 words, as a bulleted list, no code.”</td></tr>
+  <tr><td>Checking</td><td>trust the first answer</td><td>“List any assumptions you made. Which part are you least sure about?”</td></tr>
+</table></div>
+<div class="box tip"><b>The learner's prompt</b><p>When studying, ask for <b>hints, not answers</b>: “Don't give me the solution. Ask me one question that would lead me to the next step.” Then ask it to quiz you on what you just learned. You keep the struggle that makes learning stick, with a patient tutor beside you.</p></div>
+
+<h2>RAG: giving a model your own documents</h2>
+<p>A model cannot know your college's notice board or last week's lab sheet. <b>Retrieval-augmented generation</b> fixes this: find the most relevant pieces of your documents first, paste them into the prompt, and ask the model to answer <i>only</i> from them. Real systems use learned embeddings (Chapter 4) and a vector database; the idea fits in a page of plain Python with word-count vectors.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="ai7b">
+  <title id="ai7b">RAG pipeline: question, embed, find most similar document chunks, build a prompt with them, LLM answers with sources</title>
+  <defs><marker id="ai7n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="12.5" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="10" y="45" width="100" height="44" rx="10" fill="#1a2233"/><text x="60" y="72">question</text>
+    <rect x="140" y="45" width="110" height="44" rx="10" fill="#8338ec"/><text x="195" y="66">embed &amp;</text><text x="195" y="82">compare</text>
+    <rect x="280" y="45" width="110" height="44" rx="10" fill="#ff9f1c"/><text x="335" y="66">top-k</text><text x="335" y="82">chunks</text>
+    <rect x="420" y="45" width="90" height="44" rx="10" fill="#ff5a5f"/><text x="465" y="72">prompt</text>
+    <rect x="540" y="45" width="90" height="44" rx="10" fill="#2ec4b6"/><text x="585" y="66">LLM</text><text x="585" y="82">answer</text>
+  </g>
+  <rect x="140" y="105" width="250" height="28" rx="8" fill="#8338ec" opacity=".18" stroke="#8338ec"/>
+  <text x="265" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#8338ec">your documents, split into chunks</text>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M112 67 H136" marker-end="url(#ai7n)"/><path d="M252 67 H276" marker-end="url(#ai7n)"/><path d="M392 67 H416" marker-end="url(#ai7n)"/><path d="M512 67 H536" marker-end="url(#ai7n)"/><path d="M265 103 V93"/></g>
+</svg>
+<figcaption><b>Figure 7.2</b> Retrieval narrows the model's attention to text you trust, and lets it cite where an answer came from.</figcaption>
+</figure>
+<figure class="code" data-file="mini_rag.py"><script type="text/x-python">
+import math
+import re
+from collections import Counter
+
+docs = {
+    "library": "The central library is open from 9 am to 9 pm on weekdays and 10 am to 5 pm on Saturday.",
+    "hostel": "Hostel gates close at 10 pm. Late entry needs a written request to the warden.",
+    "exam": "Mid-semester exams start on 6 October. Bring your ID card and a blue pen.",
+    "lab": "The programming lab has 60 computers with Python, GCC and Java installed.",
+}
+STOP = {"the", "a", "an", "is", "are", "at", "to", "on", "and", "of", "with", "what", "when", "do", "does", "i", "my"}
+
+def words(text):
+    return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP]
+
+def vec(text):
+    return Counter(words(text))
+
+def cosine(a, b):
+    dot = sum(a[w] * b[w] for w in a)
+    na = math.sqrt(sum(v * v for v in a.values()))
+    nb = math.sqrt(sum(v * v for v in b.values()))
+    return dot / (na * nb) if na and nb else 0.0
+
+def retrieve(question, k=2):
+    q = vec(question)
+    ranked = sorted(((cosine(q, vec(t)), name) for name, t in docs.items()), reverse=True)
+    return ranked[:k]
+
+question = "When does the library open on Saturday?"
+hits = retrieve(question)
+for score, name in hits:
+    print(f"{name:8} {score:.2f}")
+
+context = "\n".join(f"[{name}] {docs[name]}" for _, name in hits)
+prompt = f"""Answer using ONLY the sources below. Cite the source name.
+If the answer is not in them, say "I don't know".
+
+{context}
+
+Question: {question}"""
+print("---- prompt sent to the model ----")
+print(prompt)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>library  0.39
+lab      0.00
+---- prompt sent to the model ----
+Answer using ONLY the sources below. Cite the source name.
+If the answer is not in them, say "I don't know".
+
+[library] The central library is open from 9 am to 9 pm on weekdays and 10 am to 5 pm on Saturday.
+[lab] The programming lab has 60 computers with Python, GCC and Java installed.
+
+Question: When does the library open on Saturday?</pre></figure>
+<p>The model then answers from the library source and can cite <code>[library]</code>. The “say I don't know” instruction matters: without it, a model asked about something missing from the sources may invent an answer.</p>
+
+<h2>Limits you must know</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Limit</th><th>What it means</th><th>What to do</th></tr>
+  <tr><td><b>Hallucination</b></td><td>fluent, confident, wrong: invented facts, citations, functions or APIs</td><td>check facts against sources; run the code; ask for sources and open them</td></tr>
+  <tr><td><b>Knowledge cutoff</b></td><td>training data ends at some date</td><td>give current information in the prompt, or use a tool that searches</td></tr>
+  <tr><td><b>Context window</b></td><td>it reads only a limited number of tokens at once</td><td>send the relevant parts, not everything; summarise long material</td></tr>
+  <tr><td><b>Arithmetic and exact logic</b></td><td>can slip on long calculations or edge cases</td><td>ask it to write code that computes the answer, then run that code</td></tr>
+  <tr><td><b>Privacy</b></td><td>what you paste may be stored by the service</td><td>never paste passwords, keys, others' personal data or exam papers</td></tr>
+</table></div>
+<div class="box danger"><b>Honest use in college</b><p>Follow your instructor's rules for each assignment. Submitting AI-written work as your own where it is not allowed is academic dishonesty, and it also cheats you of the practice. A good rule: use AI to <b>explain, quiz and review</b>; write the solution yourself; and be ready to explain every line you submit.</p></div>
+
+<h2>Where to learn next (all free)</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Resource</th><th>What you get</th></tr>
+  <tr><td><a href="https://course.fast.ai/" target="_blank" rel="noopener">fast.ai: Practical Deep Learning for Coders</a></td><td>hands-on deep learning with PyTorch, top-down; the main course for this track</td></tr>
+  <tr><td><a href="https://github.com/fastai/fastbook" target="_blank" rel="noopener">fastbook (GitHub)</a></td><td>the course's companion book as free notebooks</td></tr>
+  <tr><td><a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Karpathy: Neural Networks: Zero to Hero</a></td><td>build backprop, a bigram model and a GPT from scratch, on video</td></tr>
+  <tr><td><a href="https://huggingface.co/learn/llm-course" target="_blank" rel="noopener">Hugging Face LLM Course</a></td><td>using and fine-tuning real transformer models with the transformers library</td></tr>
+  <tr><td><a href="https://d2l.ai/" target="_blank" rel="noopener">Dive into Deep Learning (d2l.ai)</a></td><td>a free interactive textbook with math, code and exercises</td></tr>
+  <tr><td><a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank" rel="noopener">3Blue1Brown: Neural networks</a></td><td>beautiful visual intuition for networks, backprop and transformers</td></tr>
+  <tr><td><a href="https://www.kaggle.com/learn" target="_blank" rel="noopener">Kaggle Learn</a></td><td>short practical courses, free GPU notebooks and competitions</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> In <code>mini_rag.py</code>, ask “What should I bring to the exam?” Which source ranks first?
+    <details class="ans"><summary>Show answer</summary><p>The <code>exam</code> source, because it shares the word “exam” (and “bring”) with the question.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Ask “When is the library open late?” The word “late” also appears in the hostel text. What ranks first, and how do real embeddings help with such cases?
+    <details class="ans"><summary>Show answer</summary><p>Run it and see the scores. Word counts only match exact words; learned embeddings capture meaning (“open”, “hours”, “timings” are close), so they rank by topic rather than by shared words.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Rewrite a weak prompt you used recently using the five parts in the table. Compare the answers.
+    <details class="ans"><summary>Show answer</summary><p>Usually the strong prompt gives an answer that fits your level, format and actual problem on the first try, with fewer wrong guesses.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Assistants = pre-trained next-token models + instruction tuning + feedback tuning.</li>
+    <li>Good prompts give context, task, examples, format and a way to check.</li>
+    <li>RAG retrieves trusted text and asks the model to answer only from it, with citations.</li>
+    <li>Verify facts and code, protect private data, follow your course's rules, and keep learning with the free resources above.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

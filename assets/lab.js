@@ -20,20 +20,25 @@
   /*  1. LIBRARY                                                           */
   /* ===================================================================== */
   const BOOKS = [
+    ["C", "C, Clearly (my book)", "Ram Mukesh Yadav", "My own colourful C book: 28 chapters + 4 appendices, diagrams, runnable examples and exercises.", "Free · original", "books/c/index.html"],
     ["C", "Beej's Guide to C Programming", "Brian “Beej” Hall", "Friendly, practical C from zero: pointers, memory, files, the standard library.", "Free online + PDF · CC BY-NC-ND", "https://beej.us/guide/bgc/"],
     ["C", "Modern C", "Jens Gustedt", "C the modern way (C17/C23). The author offers a free PDF edition.", "Free PDF from the author", "https://gustedt.gitlabpages.inria.fr/modern-c/"],
     ["C", "C Programming (Wikibooks)", "Wikibooks contributors", "Open textbook covering the whole language with examples.", "CC BY-SA", "https://en.wikibooks.org/wiki/C_Programming"],
+    ["C++", "C++, Clearly (my book)", "Ram Mukesh Yadav", "My modern C++20 book: references, RAII, STL, lambdas, templates, smart pointers and competitive programming.", "Free · original", "books/cpp/index.html"],
     ["C++", "LearnCpp.com", "Alex & contributors", "The best free step-by-step C++ course on the web, kept up to date.", "Free online", "https://www.learncpp.com/"],
     ["C++", "C++ Core Guidelines", "Stroustrup & Sutter (eds.)", "How to write safe, modern C++. Great once you know the basics.", "Open · MIT-style licence", "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines"],
+    ["Python", "Python, Clearly (my book)", "Ram Mukesh Yadav", "My Python book: 10 chapters from first program to classes and interview DSA patterns.", "Free · original", "books/python/index.html"],
     ["Python", "Think Python, 3rd ed.", "Allen B. Downey", "Learn to think like a programmer, using Python. Short chapters, many exercises.", "CC BY-NC-SA 4.0", "https://allendowney.github.io/ThinkPython/"],
     ["Python", "Automate the Boring Stuff with Python", "Al Sweigart", "Practical Python: files, web scraping, Excel, PDFs, automation.", "Free online · CC BY-NC-SA", "https://automatetheboringstuff.com/"],
     ["Python", "The Python Tutorial", "Python Software Foundation", "The official tutorial from python.org.", "PSF licence", "https://docs.python.org/3/tutorial/"],
     ["Rust", "The Rust Programming Language", "Klabnik, Nichols & community", "“The Book”: the official guide to Rust, ownership and borrowing.", "MIT / Apache-2.0", "https://doc.rust-lang.org/book/"],
     ["Rust", "Rust by Example", "Rust community", "Learn Rust through runnable examples.", "MIT / Apache-2.0", "https://doc.rust-lang.org/rust-by-example/"],
     ["Rust", "Rustlings", "Rust community", "Small exercises that get you reading and writing Rust.", "MIT", "https://github.com/rust-lang/rustlings"],
+    ["JavaScript", "JavaScript, Clearly (my book)", "Ram Mukesh Yadav", "My JavaScript book: functions, objects, closures, classes, promises and async/await.", "Free · original", "books/js/index.html"],
     ["JavaScript", "Eloquent JavaScript, 4th ed.", "Marijn Haverbeke", "Modern JavaScript and programming in general, with an in-page sandbox.", "Free online · CC BY-NC 3.0", "https://eloquentjavascript.net/"],
     ["JavaScript", "MDN JavaScript Guide", "Mozilla & contributors", "The reference guide every web developer uses.", "CC BY-SA 2.5", "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"],
     ["JavaScript", "You Don't Know JS Yet", "Kyle Simpson", "Deep dive into how JavaScript really works.", "Free on GitHub · CC BY-NC-ND", "https://github.com/getify/You-Dont-Know-JS"],
+    ["Java", "Java, Clearly (my book)", "Ram Mukesh Yadav", "My Java book: classes, interfaces, collections, generics, streams and DSA.", "Free · original", "books/java/index.html"],
     ["Java", "Think Java, 2nd ed.", "Downey & Mayfield", "Beginner-friendly Java, the same style as Think Python.", "CC BY-NC-SA 4.0", "https://greenteapress.com/wp/think-java-2e/"],
     ["Java", "Introduction to Programming Using Java", "David J. Eck", "A full university-level Java textbook.", "CC BY-NC-SA 4.0", "https://math.hws.edu/javanotes/"],
     ["Go", "A Tour of Go", "The Go team", "The official interactive Go tutorial.", "BSD-style licence", "https://go.dev/tour/"],
@@ -134,10 +139,22 @@
       const lines = stdin.split("\\n"); let li = 0;
       const readline = () => (li < lines.length ? lines[li++] : null);
       let exit = 0;
-      try { const r = new Function("console", "input", "readline", "prompt", code)(con, stdin, readline, readline);
+      // Track timers so async programs (setTimeout, promises that wait on timers) finish before we report.
+      const realST = self.setTimeout.bind(self), realCT = self.clearTimeout.bind(self);
+      const realSI = self.setInterval.bind(self), realCI = self.clearInterval.bind(self);
+      const pending = new Set();
+      const guard = (fn, args) => { try { fn(...args); } catch (err) { push("e", [String(err)]); exit = 1; } };
+      const st = (fn, ms, ...args) => { const id = realST(() => { pending.delete(id); guard(fn, args); }, ms); pending.add(id); return id; };
+      const ct = (id) => { pending.delete(id); realCT(id); };
+      const si = (fn, ms, ...args) => { const id = realSI(() => guard(fn, args), ms); pending.add(id); return id; };
+      const ci = (id) => { pending.delete(id); realCI(id); };
+      self.onunhandledrejection = (ev) => { push("e", ["Uncaught (in promise) " + String(ev.reason)]); exit = 1; };
+      try { const r = new Function("console", "input", "readline", "prompt", "setTimeout", "clearTimeout", "setInterval", "clearInterval", code)
+                    (con, stdin, readline, readline, st, ct, si, ci);
             if (r && typeof r.then === "function") r.catch((err) => { push("e", [String(err)]); exit = 1; }); }
       catch (err) { push("e", [String(err)]); exit = 1; }
-      setTimeout(() => self.postMessage({ out, exit }), 50);
+      const finish = () => { if (pending.size === 0) self.postMessage({ out, exit }); else realST(finish, 10); };
+      realST(finish, 0);                      // microtasks run first, then we wait for pending timers
     };`;
   let jsWorkerURL = null;
   function runLocalJS(code, stdin) {

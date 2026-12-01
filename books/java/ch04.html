@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Arrays and Strings · Java, Clearly</title>
+  <meta name="description" content="Chapter 4 of Java, Clearly: arrays and their bounds checks, the Arrays utility class, 2-D arrays, String methods, string immutability, StringBuilder and character processing." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#e76f00;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 4</div>
+  <h1>Arrays and Strings</h1>
+  <p>Java arrays know their own length and check every index, so the silent out-of-bounds bugs of C become clear exceptions. Strings are immutable objects with a rich set of methods, and <code>StringBuilder</code> builds them efficiently.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>create, fill, copy, sort and search arrays with the <code>Arrays</code> class;</li>
+    <li>use 2-D arrays and see that they are arrays of arrays;</li>
+    <li>work with <code>String</code> methods and understand immutability;</li>
+    <li>build strings efficiently with <code>StringBuilder</code>.</li>
+  </ul>
+</div>
+
+<h2>Arrays</h2>
+<figure class="code" data-file="Arrays1.java"><script type="text/x-java">
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] marks = {72, 88, 95, 61, 79};
+        int[] zeros = new int[4];                 // new arrays are zero-filled
+        System.out.println(marks.length + " " + Arrays.toString(zeros));
+
+        int sum = 0, max = marks[0];
+        for (int m : marks) { sum += m; max = Math.max(max, m); }
+        System.out.printf("sum %d, average %.1f, max %d%n", sum, (double) sum / marks.length, max);
+
+        int[] copy = Arrays.copyOf(marks, marks.length);
+        Arrays.sort(copy);
+        System.out.println(Arrays.toString(copy) + " " + Arrays.toString(marks));
+        System.out.println("88 at index " + Arrays.binarySearch(copy, 88));
+        int[] alias = marks;                      // NOT a copy: same array
+        alias[0] = 0;
+        System.out.println(marks[0] + " " + Arrays.equals(marks, alias));
+
+        try {
+            System.out.println(marks[5]);
+        } catch (ArrayIndexOutOfBoundsException e) {
+            System.out.println("caught: " + e.getMessage());
+        }
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5 [0, 0, 0, 0]
+sum 395, average 79.0, max 95
+[61, 72, 79, 88, 95] [72, 88, 95, 61, 79]
+88 at index 3
+0 true
+caught: Index 5 out of bounds for length 5</pre></figure>
+
+<h3>2-D arrays</h3>
+<p>A 2-D array in Java is an <b>array of references to row arrays</b>. Rows can even have different lengths (“jagged” arrays).</p>
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="j4a">
+  <title id="j4a">A 2-D array: an outer array of three references, each pointing to its own row array</title>
+  <defs><marker id="j4m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e76f00"/></marker></defs>
+  <text x="40" y="22" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">int[][] grid</text>
+  <g font-family="monospace" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="40" y="34" width="70" height="40" rx="6" fill="#5382a1"/><text x="75" y="59">[0] →</text>
+    <rect x="40" y="80" width="70" height="40" rx="6" fill="#5382a1"/><text x="75" y="105">[1] →</text>
+    <rect x="40" y="126" width="70" height="40" rx="6" fill="#5382a1"/><text x="75" y="151">[2] →</text>
+    <rect x="200" y="34" width="50" height="40" rx="6" fill="#e76f00"/><text x="225" y="59">1</text>
+    <rect x="254" y="34" width="50" height="40" rx="6" fill="#e76f00"/><text x="279" y="59">2</text>
+    <rect x="308" y="34" width="50" height="40" rx="6" fill="#e76f00"/><text x="333" y="59">3</text>
+    <rect x="200" y="80" width="50" height="40" rx="6" fill="#e76f00"/><text x="225" y="105">4</text>
+    <rect x="254" y="80" width="50" height="40" rx="6" fill="#e76f00"/><text x="279" y="105">5</text>
+    <rect x="200" y="126" width="50" height="40" rx="6" fill="#e76f00"/><text x="225" y="151">6</text>
+    <rect x="254" y="126" width="50" height="40" rx="6" fill="#e76f00"/><text x="279" y="151">7</text>
+    <rect x="308" y="126" width="50" height="40" rx="6" fill="#e76f00"/><text x="333" y="151">8</text>
+    <rect x="362" y="126" width="50" height="40" rx="6" fill="#e76f00"/><text x="387" y="151">9</text>
+  </g>
+  <g stroke="#e76f00" stroke-width="2" marker-end="url(#j4m)"><path d="M112 54 H196"/><path d="M112 100 H196"/><path d="M112 146 H196"/></g>
+  <text x="440" y="90" font-size="12.5" class="svg-ink2" fill="#4a5468">grid[2][3] = 9</text>
+  <text x="440" y="110" font-size="12.5" class="svg-ink2" fill="#4a5468">grid[1].length = 2 (jagged)</text>
+</svg>
+<figcaption><b>Figure 4.1</b> Each row is a separate array object. (C's 2-D arrays, by contrast, are one contiguous block.)</figcaption>
+</figure>
+<figure class="code" data-file="Grid.java"><script type="text/x-java">
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[][] grid = {{1, 2, 3}, {4, 5}, {6, 7, 8, 9}};
+        for (int[] row : grid) System.out.println(Arrays.toString(row));
+
+        int[][] table = new int[3][4];                 // 3 rows of 4 zeros
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 4; c++)
+                table[r][c] = (r + 1) * (c + 1);
+        System.out.println(Arrays.deepToString(table));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[1, 2, 3]
+[4, 5]
+[6, 7, 8, 9]
+[[1, 2, 3, 4], [2, 4, 6, 8], [3, 6, 9, 12]]</pre></figure>
+
+<h2>Strings</h2>
+<p>A <code>String</code> is an <b>immutable</b> object: methods like <code>toUpperCase</code> return a new string and leave the original unchanged.</p>
+<figure class="code" data-file="Strings.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        String s = "  Ram Mukesh Yadav  ";
+        String t = s.trim();
+        System.out.println("[" + t + "] " + t.length());
+        System.out.println(t.toLowerCase() + " | " + t.replace(" ", "_") + " | " + t.substring(4, 10));
+        System.out.println(t.startsWith("Ram") + " " + t.contains("Yadav") + " " + t.indexOf('M'));
+
+        String[] parts = "C,Java,Python".split(",");
+        System.out.println(parts.length + " " + String.join(" | ", parts));
+
+        String a = "hello", b = new String("hello");
+        System.out.println((a == b) + " " + a.equals(b) + " " + "Hello".equalsIgnoreCase(a));
+        System.out.println("apple".compareTo("banana") < 0);   // dictionary order
+
+        int vowels = 0;
+        for (char c : t.toLowerCase().toCharArray())
+            if ("aeiou".indexOf(c) >= 0) vowels++;
+        System.out.println("vowels: " + vowels);
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[Ram Mukesh Yadav] 16
+ram mukesh yadav | Ram_Mukesh_Yadav | Mukesh
+true true 4
+3 C | Java | Python
+false true true
+true
+vowels: 5</pre></figure>
+
+<h2>StringBuilder</h2>
+<p>Because strings are immutable, <code>s += x</code> in a loop creates a new string every time: O(n²) for n pieces. <code>StringBuilder</code> is a growable character buffer: append in O(1) amortised, then convert once.</p>
+<figure class="code" data-file="Builder.java"><script type="text/x-java">
+public class Main {
+    static boolean isPalindrome(String s) {
+        String clean = s.replaceAll("[^A-Za-z0-9]", "").toLowerCase();
+        return new StringBuilder(clean).reverse().toString().equals(clean);
+    }
+
+    public static void main(String[] args) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i <= 5; i++) {
+            sb.append(i).append(i < 5 ? "," : "");
+        }
+        System.out.println(sb + " (" + sb.length() + " chars)");
+        sb.insert(0, "[").append("]").reverse();
+        System.out.println(sb);
+        System.out.println(isPalindrome("Never odd or even") + " " + isPalindrome("Srinagar"));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1,2,3,4,5 (9 chars)
+]5,4,3,2,1[
+true false</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Reverse an <code>int[]</code> in place with two indexes.
+    <details class="ans"><summary>Show answer</summary><p><code>for (int i = 0, j = a.length - 1; i &lt; j; i++, j--) { int t = a[i]; a[i] = a[j]; a[j] = t; }</code></p></details></li>
+  <li><span class="lvl e">EASY</span> Count the words in a sentence with <code>split("\\s+")</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>s.trim().split("\\s+").length</code> (check for an empty string first, which would give 1).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Check whether two strings are anagrams using an <code>int[26]</code> count array.
+    <details class="ans"><summary>Show answer</summary><p>For each char of the first string <code>count[c - 'a']++</code>, for the second <code>count[c - 'a']--</code>; they are anagrams if all counts are zero.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Arrays have a fixed <code>length</code>, are zero-filled, and throw <code>ArrayIndexOutOfBoundsException</code> on bad indexes.</li>
+    <li><code>Arrays.toString/sort/binarySearch/copyOf/equals/fill</code>; assignment copies the reference, not the array.</li>
+    <li>2-D arrays are arrays of row arrays; rows may differ in length.</li>
+    <li>Strings are immutable; compare with <code>equals</code>; build with <code>StringBuilder</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

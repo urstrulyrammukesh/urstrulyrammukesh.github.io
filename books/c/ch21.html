@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>21. Trees and Binary Search Trees · C, Clearly</title>
+  <meta name="description" content="Chapter 21 of C, Clearly: tree terminology, binary trees in C, preorder, inorder, postorder and level-order traversals, height, binary search trees: insert, search, delete, and balance." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="21">
+<main class="chapter">
+
+<header class="ch-head" data-num="21" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 21</div>
+  <h1>Trees and Binary Search Trees</h1>
+  <p>Folders on your disk, the HTML of a web page, a family tree, the syntax of a C program: all trees. A binary search tree adds one rule and gives you fast searching, inserting and sorted order at the same time.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>learn tree vocabulary: root, child, leaf, height, subtree;</li>
+    <li>build binary trees with structs and pointers;</li>
+    <li>traverse them in preorder, inorder, postorder and level order;</li>
+    <li>insert, search and delete in a binary search tree;</li>
+    <li>see why balance matters and what balanced trees guarantee.</li>
+  </ul>
+</div>
+
+<h2>Tree vocabulary</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 270" role="img" aria-labelledby="t21a">
+  <title id="t21a">A binary tree with root 50, children 30 and 70, and leaves 20, 40, 60, 80, labelled with tree terms</title>
+  <g stroke="#4a5468" stroke-width="2.4">
+    <path d="M300 50 L190 120"/><path d="M300 50 L410 120"/>
+    <path d="M190 120 L130 200"/><path d="M190 120 L250 200"/><path d="M410 120 L350 200"/><path d="M410 120 L470 200"/>
+  </g>
+  <g font-family="monospace" font-size="17" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="300" cy="50" r="26" fill="#ff5a5f"/><text x="300" y="56">50</text>
+    <circle cx="190" cy="120" r="26" fill="#3a86ff"/><text x="190" y="126">30</text>
+    <circle cx="410" cy="120" r="26" fill="#3a86ff"/><text x="410" y="126">70</text>
+    <circle cx="130" cy="200" r="26" fill="#06a77d"/><text x="130" y="206">20</text>
+    <circle cx="250" cy="200" r="26" fill="#06a77d"/><text x="250" y="206">40</text>
+    <circle cx="350" cy="200" r="26" fill="#06a77d"/><text x="350" y="206">60</text>
+    <circle cx="470" cy="200" r="26" fill="#06a77d"/><text x="470" y="206">80</text>
+  </g>
+  <rect x="100" y="80" width="180" height="150" rx="16" fill="none" stroke="#8338ec" stroke-width="2" stroke-dasharray="6 5"/>
+  <g font-size="12.5" font-weight="800">
+    <text x="340" y="30" fill="#ff5a5f">root (no parent)</text>
+    <text x="40" y="118" fill="#3a86ff">internal node</text>
+    <text x="80" y="250" fill="#06a77d">leaves (no children)</text>
+    <text x="104" y="74" fill="#8338ec">left subtree of 50</text>
+  </g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="510" y="56">depth 0</text><text x="510" y="126">depth 1</text><text x="510" y="206">depth 2</text>
+    <text x="510" y="250">height = 2</text>
+  </g>
+</svg>
+<figcaption><b>Figure 21.1</b> 30 is the <b>parent</b> of 20 and 40, its <b>children</b>. Every node is the root of its own <b>subtree</b>.</figcaption>
+</figure>
+<p>A <b>tree</b> is nodes connected by edges with no cycles, and one node chosen as the <b>root</b>. In a <b>binary tree</b> each node has at most two children, called <b>left</b> and <b>right</b>. The <b>height</b> is the number of edges on the longest path from the root down to a leaf.</p>
+
+<h2>Binary trees in C</h2>
+<p>A node holds a value and two pointers; <code>NULL</code> means “no child here”. Because every subtree is itself a tree, most tree functions are naturally <b>recursive</b>: handle the empty tree (base case), then recurse into the left and right subtrees.</p>
+
+<h3>The four traversals</h3>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Traversal</th><th>Order</th><th>On Figure 21.1</th><th>Typical use</th></tr>
+  <tr><td><b>Preorder</b></td><td>node, left, right</td><td>50 30 20 40 70 60 80</td><td>copying a tree, printing folder structures</td></tr>
+  <tr><td><b>Inorder</b></td><td>left, node, right</td><td>20 30 40 50 60 70 80</td><td>sorted output of a BST</td></tr>
+  <tr><td><b>Postorder</b></td><td>left, right, node</td><td>20 40 30 60 80 70 50</td><td>freeing a tree, computing folder sizes</td></tr>
+  <tr><td><b>Level order</b></td><td>level by level, left to right</td><td>50 30 70 20 40 60 80</td><td>shortest paths, printing by level (uses a queue)</td></tr>
+</table></div>
+
+<h2>Binary search trees</h2>
+<p>A <b>binary search tree</b> (BST) is a binary tree with one rule: for every node, all values in its <b>left</b> subtree are smaller and all values in its <b>right</b> subtree are larger. The tree in Figure 21.1 is a BST. The rule means a search only ever goes down one path, like binary search on an array.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="t21b">
+  <title id="t21b">Searching for 60: 60 is greater than 50 go right, less than 70 go left, found</title>
+  <defs><marker id="t21m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff9f1c"/></marker></defs>
+  <g stroke="#cfc8b8" stroke-width="2.2">
+    <path d="M260 40 L160 100"/><path d="M260 40 L360 100"/>
+    <path d="M160 100 L110 170"/><path d="M160 100 L210 170"/><path d="M360 100 L310 170"/><path d="M360 100 L410 170"/>
+  </g>
+  <g stroke="#ff9f1c" stroke-width="5" fill="none"><path d="M260 40 L360 100"/><path d="M360 100 L310 170"/></g>
+  <g font-family="monospace" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="260" cy="40" r="22" fill="#ff9f1c"/><text x="260" y="46">50</text>
+    <circle cx="160" cy="100" r="22" fill="#7a8396"/><text x="160" y="106">30</text>
+    <circle cx="360" cy="100" r="22" fill="#ff9f1c"/><text x="360" y="106">70</text>
+    <circle cx="110" cy="170" r="22" fill="#7a8396"/><text x="110" y="176">20</text>
+    <circle cx="210" cy="170" r="22" fill="#7a8396"/><text x="210" y="176">40</text>
+    <circle cx="310" cy="170" r="22" fill="#06a77d"/><text x="310" y="176">60</text>
+    <circle cx="410" cy="170" r="22" fill="#7a8396"/><text x="410" y="176">80</text>
+  </g>
+  <g font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="460" y="44">search(60):</text>
+    <text x="460" y="68">60 &gt; 50 → go right</text>
+    <text x="460" y="92">60 &lt; 70 → go left</text>
+    <text x="460" y="116">60 == 60 → found!</text>
+    <text x="460" y="150">3 comparisons instead</text>
+    <text x="460" y="170">of up to 7.</text>
+  </g>
+  <text x="320" y="218" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">Each comparison discards a whole subtree. In a balanced tree of n nodes that is about log₂ n steps.</text>
+</svg>
+<figcaption><b>Figure 21.2</b> A BST search follows one path from the root.</figcaption>
+</figure>
+
+<figure class="code" data-file="bst.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct Tree {
+    int key;
+    struct Tree *left, *right;
+} Tree;
+
+Tree *insert(Tree *t, int key)                 // returns the (possibly new) root
+{
+    if (t == NULL) {
+        Tree *n = malloc(sizeof *n);
+        if (!n) exit(1);
+        *n = (Tree){key, NULL, NULL};
+        return n;
+    }
+    if (key < t->key) t->left = insert(t->left, key);
+    else if (key > t->key) t->right = insert(t->right, key);
+    return t;                                  // duplicates are ignored
+}
+
+bool contains(const Tree *t, int key)          // iterative: no recursion needed
+{
+    while (t != NULL) {
+        if (key == t->key) return true;
+        t = key < t->key ? t->left : t->right;
+    }
+    return false;
+}
+
+void preorder(const Tree *t)  { if (!t) return; printf("%d ", t->key); preorder(t->left); preorder(t->right); }
+void inorder(const Tree *t)   { if (!t) return; inorder(t->left); printf("%d ", t->key); inorder(t->right); }
+void postorder(const Tree *t) { if (!t) return; postorder(t->left); postorder(t->right); printf("%d ", t->key); }
+
+void level_order(Tree *t)
+{
+    Tree *queue[64];                           // a simple array queue (Chapter 20)
+    int head = 0, tail = 0;
+    if (t) queue[tail++] = t;
+    while (head < tail) {
+        Tree *n = queue[head++];
+        printf("%d ", n->key);
+        if (n->left)  queue[tail++] = n->left;
+        if (n->right) queue[tail++] = n->right;
+    }
+}
+
+int height(const Tree *t)                      // edges; the empty tree has height -1
+{
+    if (!t) return -1;
+    int hl = height(t->left), hr = height(t->right);
+    return 1 + (hl > hr ? hl : hr);
+}
+
+int count(const Tree *t) { return t ? 1 + count(t->left) + count(t->right) : 0; }
+
+void free_tree(Tree *t)                        // postorder: children before the parent
+{
+    if (!t) return;
+    free_tree(t->left);
+    free_tree(t->right);
+    free(t);
+}
+
+int main(void)
+{
+    int keys[] = {50, 30, 70, 20, 40, 60, 80};
+    Tree *root = NULL;
+    for (int i = 0; i < 7; i++) root = insert(root, keys[i]);
+
+    printf("preorder:    "); preorder(root);    printf("\n");
+    printf("inorder:     "); inorder(root);     printf("\n");
+    printf("postorder:   "); postorder(root);   printf("\n");
+    printf("level order: "); level_order(root); printf("\n");
+    printf("nodes %d, height %d\n", count(root), height(root));
+    printf("contains 60? %d, contains 65? %d\n", contains(root, 60), contains(root, 65));
+    free_tree(root);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>preorder:    50 30 20 40 70 60 80
+inorder:     20 30 40 50 60 70 80
+postorder:   20 40 30 60 80 70 50
+level order: 50 30 70 20 40 60 80
+nodes 7, height 2
+contains 60? 1, contains 65? 0</pre></figure>
+<div class="box note"><b>Why insert returns the root</b><p><code>root = insert(root, key)</code> handles the empty tree neatly: when the tree is <code>NULL</code>, the new node becomes the root, and the assignment stores it. Inside, <code>t-&gt;left = insert(t-&gt;left, key)</code> reconnects each subtree. (A <code>Tree **</code> version, like the linked-list <code>Node **link</code>, works just as well.)</p></div>
+
+<h3>Deleting a node</h3>
+<p>Deletion has three cases:</p>
+<ol>
+  <li><b>A leaf</b>: just remove it.</li>
+  <li><b>One child</b>: replace the node by its child.</li>
+  <li><b>Two children</b>: copy in the <b>inorder successor</b> (the smallest key in the right subtree), then delete that successor from the right subtree; it has at most one child, so this falls into case 1 or 2.</li>
+</ol>
+<figure class="code" data-file="bst_delete.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Tree { int key; struct Tree *left, *right; } Tree;
+
+Tree *insert(Tree *t, int key)
+{
+    if (!t) {
+        t = malloc(sizeof *t);
+        if (!t) exit(1);
+        *t = (Tree){key, NULL, NULL};
+    } else if (key < t->key) t->left = insert(t->left, key);
+    else if (key > t->key) t->right = insert(t->right, key);
+    return t;
+}
+
+Tree *remove_key(Tree *t, int key)
+{
+    if (!t) return NULL;                              // not found
+    if (key < t->key) { t->left = remove_key(t->left, key); return t; }
+    if (key > t->key) { t->right = remove_key(t->right, key); return t; }
+
+    if (!t->left || !t->right) {                      // cases 1 and 2
+        Tree *child = t->left ? t->left : t->right;
+        free(t);
+        return child;
+    }
+    Tree *succ = t->right;                            // case 3: smallest in right subtree
+    while (succ->left) succ = succ->left;
+    t->key = succ->key;
+    t->right = remove_key(t->right, succ->key);
+    return t;
+}
+
+void inorder(const Tree *t) { if (t) { inorder(t->left); printf("%d ", t->key); inorder(t->right); } }
+void free_tree(Tree *t) { if (t) { free_tree(t->left); free_tree(t->right); free(t); } }
+
+int main(void)
+{
+    int keys[] = {50, 30, 70, 20, 40, 60, 80, 65};
+    Tree *root = NULL;
+    for (int i = 0; i < 8; i++) root = insert(root, keys[i]);
+
+    root = remove_key(root, 20);   printf("remove leaf 20:      "); inorder(root); printf("\n");
+    root = remove_key(root, 60);   printf("remove 60 (1 child): "); inorder(root); printf("\n");
+    root = remove_key(root, 50);   printf("remove root 50:      "); inorder(root); printf("\n");
+    printf("new root: %d\n", root->key);
+    free_tree(root);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>remove leaf 20:      30 40 50 60 65 70 80
+remove 60 (1 child): 30 40 50 65 70 80
+remove root 50:      30 40 65 70 80
+new root: 65</pre></figure>
+
+<h2>Balance matters</h2>
+<p>A BST is only fast when it is <b>balanced</b>, with height close to log₂ n. Inserting keys in sorted order (1, 2, 3, 4, …) makes every new key the right child of the previous one: the tree degenerates into a linked list and every operation becomes O(n).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="t21c">
+  <title id="t21c">Balanced tree of height 2 versus a degenerate chain of height 6 built from sorted input</title>
+  <g stroke="#4a5468" stroke-width="2"><path d="M140 40 L80 100"/><path d="M140 40 L200 100"/><path d="M80 100 L50 160"/><path d="M80 100 L110 160"/><path d="M200 100 L170 160"/><path d="M200 100 L230 160"/></g>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="140" cy="40" r="18" fill="#06a77d"/><text x="140" y="45">4</text>
+    <circle cx="80" cy="100" r="18" fill="#06a77d"/><text x="80" y="105">2</text><circle cx="200" cy="100" r="18" fill="#06a77d"/><text x="200" y="105">6</text>
+    <circle cx="50" cy="160" r="18" fill="#06a77d"/><text x="50" y="165">1</text><circle cx="110" cy="160" r="18" fill="#06a77d"/><text x="110" y="165">3</text>
+    <circle cx="170" cy="160" r="18" fill="#06a77d"/><text x="170" y="165">5</text><circle cx="230" cy="160" r="18" fill="#06a77d"/><text x="230" y="165">7</text>
+  </g>
+  <text x="140" y="212" text-anchor="middle" font-size="13" font-weight="800" fill="#06a77d">insert 4 2 6 1 3 5 7 → height 2</text>
+  <g stroke="#4a5468" stroke-width="2"><path d="M340 26 L370 54"/><path d="M370 54 L400 82"/><path d="M400 82 L430 110"/><path d="M430 110 L460 138"/><path d="M460 138 L490 166"/><path d="M490 166 L520 194"/></g>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="340" cy="26" r="15" fill="#ff5a5f"/><text x="340" y="31">1</text><circle cx="370" cy="54" r="15" fill="#ff5a5f"/><text x="370" y="59">2</text>
+    <circle cx="400" cy="82" r="15" fill="#ff5a5f"/><text x="400" y="87">3</text><circle cx="430" cy="110" r="15" fill="#ff5a5f"/><text x="430" y="115">4</text>
+    <circle cx="460" cy="138" r="15" fill="#ff5a5f"/><text x="460" y="143">5</text><circle cx="490" cy="166" r="15" fill="#ff5a5f"/><text x="490" y="171">6</text>
+    <circle cx="520" cy="194" r="15" fill="#ff5a5f"/><text x="520" y="199">7</text>
+  </g>
+  <text x="560" y="80" font-size="13" font-weight="800" fill="#ff5a5f">insert 1..7</text>
+  <text x="560" y="100" font-size="13" font-weight="800" fill="#ff5a5f">in order</text>
+  <text x="560" y="120" font-size="13" font-weight="800" fill="#ff5a5f">→ height 6</text>
+</svg>
+<figcaption><b>Figure 21.3</b> Same keys, different insertion order. Searching for 7 takes 3 steps on the left and 7 on the right.</figcaption>
+</figure>
+<p><b>Self-balancing</b> trees fix this by rotating nodes after inserts and deletes so the height stays O(log n) no matter the input: <b>AVL trees</b> (strict balance, fastest lookups) and <b>red-black trees</b> (looser balance, cheaper updates; used inside the Linux kernel's scheduler and memory manager). They are a standard second-year DSA topic; the BST code here is the foundation they build on.</p>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Operation</th><th>Balanced BST</th><th>Degenerate BST</th><th>Sorted array</th></tr>
+  <tr><td>search</td><td>O(log n)</td><td>O(n)</td><td>O(log n)</td></tr>
+  <tr><td>insert / delete</td><td>O(log n)</td><td>O(n)</td><td>O(n) (shifting)</td></tr>
+  <tr><td>all keys in order</td><td>O(n) inorder</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>min / max</td><td>O(log n)</td><td>O(n)</td><td>O(1)</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Draw the BST produced by inserting 8, 3, 10, 1, 6, 14, 4, 7, 13, and write its inorder and preorder traversals.
+    <details class="ans"><summary>Show answer</summary><p>Inorder: 1 3 4 6 7 8 10 13 14. Preorder: 8 3 1 6 4 7 10 14 13.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write <code>int min_key(const Tree *t)</code> and <code>int max_key(const Tree *t)</code> for a non-empty BST.
+    <details class="ans"><summary>Show answer</summary><p>Keep going left (for the minimum) or right (for the maximum) until the child is <code>NULL</code>; return that node's key.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>bool is_bst(const Tree *t)</code> that checks the BST rule for <b>whole</b> subtrees, not just parent and child.
+    <details class="ans"><summary>Show answer</summary><p>Pass an allowed range down: <code>bool ok(const Tree *t, long lo, long hi) { if (!t) return true; if (t-&gt;key &lt;= lo || t-&gt;key &gt;= hi) return false; return ok(t-&gt;left, lo, t-&gt;key) &amp;&amp; ok(t-&gt;right, t-&gt;key, hi); }</code>, called as <code>ok(t, LONG_MIN, LONG_MAX)</code>. Comparing only with the direct children misses a deep node on the wrong side.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the leaves of a binary tree, and compute its diameter (longest path between any two nodes).
+    <details class="ans"><summary>Show answer</summary><p>Leaves: return 1 when both children are <code>NULL</code>, else the sum over the children. Diameter: during a height computation, at every node update <code>best = max(best, height(left) + height(right) + 2)</code> (in edges). One postorder pass, O(n).</p></details></li>
+  <li><span class="lvl h">HARD</span> Build a balanced BST from a sorted array.
+    <details class="ans"><summary>Show answer</summary><p>Make the middle element the root, then build the left subtree from the left half and the right subtree from the right half, recursively. Height is ⌊log₂ n⌋ and the work is O(n) (LeetCode 108).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A binary tree node has a key and left/right pointers; <code>NULL</code> is the empty tree; most functions are recursive.</li>
+    <li>Preorder, inorder, postorder (recursion) and level order (queue).</li>
+    <li>BST rule: left smaller, right larger. Search/insert follow one path; inorder gives sorted output.</li>
+    <li>Delete: leaf, one child, or two children (use the inorder successor).</li>
+    <li>Operations cost O(height): balanced O(log n), degenerate O(n). AVL and red-black trees keep balance.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

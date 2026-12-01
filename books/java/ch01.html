@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Hello, Java · Java, Clearly</title>
+  <meta name="description" content="Chapter 1 of Java, Clearly: what Java and the JVM are, compiling and running, the structure of a Java program, printing with println and printf, and reading input with Scanner." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#e76f00;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 1</div>
+  <h1>Hello, Java</h1>
+  <p>Java runs Android apps, bank servers, big-data systems and most university OOP courses. Its slogan was “write once, run anywhere”, and the Java Virtual Machine is how it keeps that promise.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand the JDK, the compiler <code>javac</code>, bytecode and the JVM;</li>
+    <li>read every part of a Java program's skeleton;</li>
+    <li>print with <code>println</code>, <code>print</code> and <code>printf</code>;</li>
+    <li>read input with <code>Scanner</code>;</li>
+    <li>know Java's naming rules and conventions.</li>
+  </ul>
+</div>
+
+<h2>How Java runs</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="j1a">
+  <title id="j1a">Main.java compiled by javac into Main.class bytecode, run by the JVM on any operating system</title>
+  <defs><marker id="j1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="10" y="70" width="110" height="50" rx="10" fill="#ff9f1c"/><text x="65" y="100">Main.java</text>
+    <rect x="160" y="70" width="100" height="50" rx="10" fill="#e76f00"/><text x="210" y="100">javac</text>
+    <rect x="300" y="70" width="120" height="50" rx="10" fill="#5382a1"/><text x="360" y="94">Main.class</text><text x="360" y="111" font-weight="400" font-size="11">bytecode</text>
+    <rect x="470" y="10" width="160" height="40" rx="10" fill="#8338ec"/><text x="550" y="35">JVM on Windows</text>
+    <rect x="470" y="75" width="160" height="40" rx="10" fill="#8338ec"/><text x="550" y="100">JVM on Linux</text>
+    <rect x="470" y="140" width="160" height="40" rx="10" fill="#8338ec"/><text x="550" y="165">JVM on Android/Mac</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#j1m)"><path d="M122 95 H156"/><path d="M262 95 H296"/><path d="M422 90 C440 60 450 35 466 32"/><path d="M422 95 H466"/><path d="M422 100 C440 130 450 158 466 160"/></g>
+  <text x="320" y="204" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">The same .class file runs on every JVM. The JVM's JIT compiler turns hot bytecode into fast machine code while running.</text>
+</svg>
+<figcaption><b>Figure 1.1</b> Java is compiled to <b>bytecode</b>, which the <b>Java Virtual Machine</b> runs. Install a JDK (for example Temurin or Oracle JDK 21) to get both.</figcaption>
+</figure>
+<p>On your own computer: save the file as <code>Main.java</code>, compile with <code>javac Main.java</code>, run with <code>java Main</code>. Since Java 11 you can also run a single file directly: <code>java Main.java</code>. In the Lab on this site, just press <b>▶ Run in Lab</b>.</p>
+
+<h2>Your first program</h2>
+<figure class="code" data-file="Main.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, Java!");
+        System.out.println("Welcome to NIT Srinagar");
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Hello, Java!
+Welcome to NIT Srinagar</pre></figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td><code>public class Main</code></td><td>Every piece of Java code lives inside a <b>class</b>. A public class must be in a file with the same name: <code>Main.java</code>.</td></tr>
+  <tr><td><code>public static void main(String[] args)</code></td><td>The entry point the JVM calls. <code>public</code>: callable from outside; <code>static</code>: no object needed; <code>void</code>: returns nothing; <code>args</code>: command-line arguments.</td></tr>
+  <tr><td><code>System.out.println(...)</code></td><td>Print a line: the <code>out</code> stream of the <code>System</code> class.</td></tr>
+  <tr><td><code>{ }</code> and <code>;</code></td><td>Braces group code, statements end with semicolons, just like C.</td></tr>
+</table></div>
+
+<h2>Printing</h2>
+<figure class="code" data-file="Printing.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        String name = "Ram";
+        int year = 1;
+        double cgpa = 8.567;
+
+        System.out.print("no newline, ");
+        System.out.println("then a newline");
+        System.out.println("Name: " + name + ", year " + year);   // + joins strings
+        System.out.printf("CGPA %.2f%n", cgpa);                    // like C's printf; %n = newline
+        System.out.println(String.format("[%-6s|%6d]", name, 42));
+        System.out.println(1 + 2 + " is three, but " + 1 + 2 + " is not");
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>no newline, then a newline
+Name: Ram, year 1
+CGPA 8.57
+[Ram   |    42]
+3 is three, but 12 is not</pre></figure>
+<div class="box warn"><b>Watch out: + with strings</b><p><code>+</code> is evaluated left to right. Once one side is a <code>String</code>, the rest becomes string concatenation: <code>1 + 2 + " x"</code> is <code>"3 x"</code> but <code>" x" + 1 + 2</code> is <code>" x12"</code>. Use parentheses: <code>" x" + (1 + 2)</code>.</p></div>
+
+<h2>Reading input with Scanner</h2>
+<figure class="code" data-file="Input.java" data-stdin="Zoya\n19 8.75\n"><script type="text/x-java">
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        String name = in.nextLine();      // a whole line
+        int age = in.nextInt();           // the next whole number
+        double cgpa = in.nextDouble();    // the next decimal number
+        System.out.println(name + " is " + age + " with CGPA " + cgpa);
+        System.out.println("Next year: " + (age + 1));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Zoya is 19 with CGPA 8.75
+Next year: 20</pre></figure>
+<p><code>import java.util.Scanner;</code> makes the <code>Scanner</code> class available. For large inputs (competitive programming), <code>BufferedReader</code> is much faster; Chapter 8 shows it.</p>
+
+<h2>Names and conventions</h2>
+<ul>
+  <li>Classes use <code>PascalCase</code> (<code>BankAccount</code>), methods and variables <code>camelCase</code> (<code>totalMarks</code>), constants <code>UPPER_SNAKE_CASE</code> (<code>MAX_SIZE</code>).</li>
+  <li>Java is case-sensitive and strongly, statically typed: every variable's type is fixed at compile time.</li>
+  <li>Comments: <code>// line</code>, <code>/* block */</code>, and <code>/** Javadoc */</code> for documentation.</li>
+</ul>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print a three-line card with your name, branch and college using <code>printf</code> and <code>%n</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>System.out.printf("%s%n%s%n%s%n", "Ram Mukesh Yadav", "B.Tech CSE", "NIT Srinagar");</code></p></details></li>
+  <li><span class="lvl e">EASY</span> What does <code>System.out.println("" + 7 + 3);</code> print? And <code>System.out.println(7 + 3 + "");</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>73</code> and <code>10</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Read two integers and print their sum, difference, product, integer quotient and remainder.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="Arith.java" data-stdin="17 5\n"><script type="text/x-java">
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int a = in.nextInt(), b = in.nextInt();
+        System.out.println((a + b) + " " + (a - b) + " " + (a * b) + " " + (a / b) + " " + (a % b));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>22 12 85 3 2</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>javac</code> compiles <code>.java</code> to <code>.class</code> bytecode; the JVM runs it anywhere.</li>
+    <li>Code lives in classes; execution starts at <code>public static void main(String[] args)</code>.</li>
+    <li><code>System.out.println/print/printf</code> print; <code>+</code> concatenates once a String is involved.</li>
+    <li><code>Scanner</code> reads input with <code>nextLine</code>, <code>nextInt</code>, <code>nextDouble</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

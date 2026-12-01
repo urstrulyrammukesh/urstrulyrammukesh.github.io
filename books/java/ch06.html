@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. Inheritance, Interfaces and Polymorphism · Java, Clearly</title>
+  <meta name="description" content="Chapter 6 of Java, Clearly: extends and super, method overriding, abstract classes, interfaces with default methods, polymorphism and dynamic dispatch, sealed types and access modifiers." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#5382a1;--c2:#8338ec">
+  <div class="part">Part II · Objects and Beyond · Chapter 6</div>
+  <h1>Inheritance, Interfaces and Polymorphism</h1>
+  <p>The “four pillars” of OOP are encapsulation, inheritance, abstraction and polymorphism. You met the first in Chapter 5; this chapter covers the other three, with the vocabulary every OOP exam and interview uses.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>extend classes, call <code>super</code>, and override methods with <code>@Override</code>;</li>
+    <li>write abstract classes and interfaces, and know when to use which;</li>
+    <li>see polymorphism and dynamic dispatch in action;</li>
+    <li>use access modifiers and <code>sealed</code> hierarchies.</li>
+  </ul>
+</div>
+
+<h2>A class hierarchy</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="j6a">
+  <title id="j6a">Interface Payable; abstract class Employee implements it; FullTime and Intern extend Employee</title>
+  <defs><marker id="j6m" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L12 6L0 12z" fill="#fff" stroke="#4a5468" stroke-width="1.5"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle">
+    <rect x="240" y="10" width="160" height="50" rx="10" fill="#8338ec"/><text x="320" y="32" fill="#fff">«interface»</text><text x="320" y="50" fill="#fff">Payable</text>
+    <rect x="230" y="96" width="180" height="50" rx="10" fill="#5382a1"/><text x="320" y="118" fill="#fff" font-style="italic">abstract</text><text x="320" y="136" fill="#fff">Employee</text>
+    <rect x="80" y="176" width="180" height="44" rx="10" fill="#e76f00"/><text x="170" y="203" fill="#fff">FullTime</text>
+    <rect x="380" y="176" width="180" height="44" rx="10" fill="#e76f00"/><text x="470" y="203" fill="#fff">Intern</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none">
+    <path d="M320 94 V64" stroke-dasharray="6 4" marker-end="url(#j6m)"/>
+    <path d="M170 174 V160 H320 V150" marker-end="url(#j6m)"/><path d="M470 174 V160 H320"/>
+  </g>
+  <g font-size="12" class="svg-ink2" fill="#4a5468"><text x="420" y="80">implements (dashed)</text><text x="440" y="150">extends (solid)</text></g>
+</svg>
+<figcaption><b>Figure 6.1</b> A UML-style class diagram: arrows point from the subtype to the supertype.</figcaption>
+</figure>
+
+<figure class="code" data-file="Payroll.java"><script type="text/x-java">
+import java.util.List;
+
+public class Main {
+    interface Payable {
+        long monthlyPay();                                   // abstract by default
+        default String payslip() {                           // default method with a body
+            return String.format("%-8s Rs %,d", name(), monthlyPay());
+        }
+        String name();
+    }
+
+    static abstract class Employee implements Payable {
+        private final String name;
+        protected final int id;                              // visible to subclasses
+        Employee(String name, int id) { this.name = name; this.id = id; }
+        public String name() { return name; }
+        public abstract String role();                       // subclasses MUST implement
+    }
+
+    static class FullTime extends Employee {
+        private final long salary;
+        FullTime(String name, int id, long salary) { super(name, id); this.salary = salary; }
+        @Override public long monthlyPay() { return salary / 12; }
+        @Override public String role() { return "full-time"; }
+    }
+
+    static class Intern extends Employee {
+        private final long stipend;
+        Intern(String name, int id, long stipend) { super(name, id); this.stipend = stipend; }
+        @Override public long monthlyPay() { return stipend; }
+        @Override public String role() { return "intern"; }
+        @Override public String payslip() { return super.payslip() + " (stipend)"; }   // extend, not replace
+    }
+
+    public static void main(String[] args) {
+        List<Employee> staff = List.of(new FullTime("Aditi", 1, 1_200_000), new Intern("Ram", 2, 25_000),
+                                       new FullTime("Bilal", 3, 900_000));
+        long total = 0;
+        for (Employee e : staff) {                           // one loop, many types: polymorphism
+            System.out.println(e.payslip() + " [" + e.role() + "]");
+            total += e.monthlyPay();
+        }
+        System.out.printf("total Rs %,d per month%n", total);
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Aditi    Rs 100,000 [full-time]
+Ram      Rs 25,000 (stipend) [intern]
+Bilal    Rs 75,000 [full-time]
+total Rs 200,000 per month</pre></figure>
+
+<h2>The ideas, precisely</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Term</th><th>Meaning in the example</th></tr>
+  <tr><td><b>Inheritance</b></td><td><code>Intern extends Employee</code> reuses <code>name()</code> and <code>id</code>.</td></tr>
+  <tr><td><b>super</b></td><td><code>super(name, id)</code> runs the parent constructor; <code>super.payslip()</code> calls the parent's version.</td></tr>
+  <tr><td><b>Overriding</b></td><td>A subclass provides its own body for an inherited method with the same signature; <code>@Override</code> makes the compiler check it really overrides.</td></tr>
+  <tr><td><b>Abstraction</b></td><td>An <code>abstract</code> class cannot be instantiated and may leave methods without bodies (<code>role()</code>); an <b>interface</b> describes a capability (<code>Payable</code>) any class can promise.</td></tr>
+  <tr><td><b>Polymorphism</b></td><td>A variable of type <code>Employee</code> can hold a <code>FullTime</code> or an <code>Intern</code>; <code>e.monthlyPay()</code> runs the right version.</td></tr>
+  <tr><td><b>Dynamic dispatch</b></td><td>Which method runs is decided at <b>run time</b> by the object's real class, not by the variable's declared type.</td></tr>
+  <tr><td><b>Overloading vs overriding</b></td><td>Overloading = same name, different parameters, chosen at compile time (Chapter 3). Overriding = same signature in a subclass, chosen at run time.</td></tr>
+</table></div>
+
+<h3>Abstract class or interface?</h3>
+<ul>
+  <li>A class can <b>extend only one</b> class but <b>implement many</b> interfaces.</li>
+  <li>Use an <b>interface</b> for a capability shared by unrelated classes (<code>Comparable</code>, <code>Runnable</code>, <code>Payable</code>).</li>
+  <li>Use an <b>abstract class</b> when subclasses share state (fields) and code, and form a true “is-a” family.</li>
+</ul>
+
+<h2>Access modifiers</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Modifier</th><th>Same class</th><th>Same package</th><th>Subclass</th><th>Everywhere</th></tr>
+  <tr><td><code>private</code></td><td>✓</td><td></td><td></td><td></td></tr>
+  <tr><td>(none, “package-private”)</td><td>✓</td><td>✓</td><td></td><td></td></tr>
+  <tr><td><code>protected</code></td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
+  <tr><td><code>public</code></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+</table></div>
+
+<h2>Sealed interfaces and records with switch</h2>
+<p>Modern Java (17+) lets you list exactly which classes may implement an interface. Combined with <b>records</b> (compact data classes, Chapter 8) and pattern-matching <code>switch</code>, the compiler can check you handled every case:</p>
+<figure class="code" data-file="Shapes.java"><script type="text/x-java">
+public class Main {
+    sealed interface Shape permits Circle, Rect, Tri {}
+    record Circle(double r) implements Shape {}
+    record Rect(double w, double h) implements Shape {}
+    record Tri(double base, double height) implements Shape {}
+
+    static double area(Shape s) {
+        return switch (s) {                                  // exhaustive: no default needed
+            case Circle c -> Math.PI * c.r() * c.r();
+            case Rect r -> r.w() * r.h();
+            case Tri t -> 0.5 * t.base() * t.height();
+        };
+    }
+
+    public static void main(String[] args) {
+        Shape[] shapes = {new Circle(1.5), new Rect(3, 4), new Tri(6, 2.5)};
+        for (Shape s : shapes) System.out.printf("%-35s area %.2f%n", s, area(s));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Circle[r=1.5]                       area 7.07
+Rect[w=3.0, h=4.0]                  area 12.00
+Tri[base=6.0, height=2.5]           area 7.50</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Can you write <code>new Employee("x", 9)</code>? Why or why not?
+    <details class="ans"><summary>Show answer</summary><p>No: <code>Employee</code> is abstract (it has an unimplemented <code>role()</code>), so it cannot be instantiated. Only concrete subclasses can.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add a <code>Contractor</code> that implements <code>Payable</code> directly (not an <code>Employee</code>) and is paid per hour. Can it go in the <code>List&lt;Employee&gt;</code>? In a <code>List&lt;Payable&gt;</code>?
+    <details class="ans"><summary>Show answer</summary><p>Not in <code>List&lt;Employee&gt;</code> (it is not an Employee), but yes in <code>List&lt;Payable&gt;</code>: programming to the interface makes code accept more types.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Explain the output: <code>class A { void hi() { print("A"); } } class B extends A { void hi() { print("B"); } } A x = new B(); x.hi();</code>
+    <details class="ans"><summary>Show answer</summary><p>Prints <code>B</code>: the variable's type is <code>A</code>, but dynamic dispatch uses the object's real class, <code>B</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>extends</code> inherits (one parent); <code>implements</code> promises interfaces (many); <code>super</code> reaches the parent.</li>
+    <li>Override with the same signature and <code>@Override</code>; overloading is a different thing.</li>
+    <li>Abstract classes share state and code; interfaces describe capabilities and may have <code>default</code> methods.</li>
+    <li>Polymorphism + dynamic dispatch: the object's real class decides which method runs.</li>
+    <li><code>sealed</code> + records + pattern <code>switch</code> give exhaustive, compiler-checked hierarchies.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

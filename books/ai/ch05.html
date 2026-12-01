@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Attention and Transformers · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 5 of AI and LLMs, Clearly: why context matters, queries, keys and values, softmax, scaled dot-product attention with a causal mask, multi-head attention and the transformer block." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#ff5a5f;--c2:#2ec4b6">
+  <div class="part">Part II · Language Models · Chapter 5</div>
+  <h1>Attention and Transformers</h1>
+  <p>The word “bank” means different things in “river bank” and “bank account”. A token's vector must be updated by the tokens around it. <b>Attention</b> is the mechanism that does this, and the <b>transformer</b>, the architecture behind every modern LLM, is built from it.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand queries, keys and values with a simple analogy;</li>
+    <li>compute softmax and scaled dot-product attention by hand in Python;</li>
+    <li>see why a causal mask stops a model from reading the future;</li>
+    <li>know the parts of a transformer block.</li>
+  </ul>
+</div>
+
+<h2>Queries, keys and values</h2>
+<p>Think of a library. You walk in with a <b>query</b> (“books about trees”). Every book has a <b>key</b> on its spine (its topic). You compare your query with each key, and take <b>values</b> (the contents) mostly from the books that match best. In attention, every token produces all three vectors from its embedding, using three learned weight matrices.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="ai5a">
+  <title id="ai5a">The query of "sat" is compared with the keys of the, cat and sat; softmax turns the scores into weights; the output is the weighted sum of values, mostly from cat</title>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="95" width="100" height="40" rx="10" fill="#ff5a5f"/><text x="70" y="120">Q("sat")</text>
+    <rect x="190" y="30" width="90" height="34" rx="8" fill="#8338ec"/><text x="235" y="52">K("the")</text>
+    <rect x="190" y="98" width="90" height="34" rx="8" fill="#8338ec"/><text x="235" y="120">K("cat")</text>
+    <rect x="190" y="166" width="90" height="34" rx="8" fill="#8338ec"/><text x="235" y="188">K("sat")</text>
+    <rect x="330" y="30" width="60" height="34" rx="8" fill="#ff9f1c" opacity=".45"/><text x="360" y="52">0.16</text>
+    <rect x="330" y="98" width="60" height="34" rx="8" fill="#ff9f1c"/><text x="360" y="120">0.64</text>
+    <rect x="330" y="166" width="60" height="34" rx="8" fill="#ff9f1c" opacity=".55"/><text x="360" y="188">0.21</text>
+    <rect x="450" y="95" width="170" height="40" rx="10" fill="#2ec4b6"/><text x="535" y="120">Σ weight × V</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="1.8" fill="none"><path d="M122 115 L188 47"/><path d="M122 115 H188"/><path d="M122 115 L188 183"/><path d="M282 47 H328"/><path d="M282 115 H328"/><path d="M282 183 H328"/><path d="M392 47 L448 110"/><path d="M392 115 H448"/><path d="M392 183 L448 120"/></g>
+  <g font-size="11.5" font-weight="700" text-anchor="middle" class="svg-ink2" fill="#4a5468"><text x="225" y="222">Q·K scores</text><text x="360" y="222">softmax → weights</text><text x="535" y="160">new vector for "sat",</text><text x="535" y="176">now knowing who sat</text></g>
+</svg>
+<figcaption><b>Figure 5.1</b> One query against all visible keys. These are the weights the program below computes.</figcaption>
+</figure>
+
+<h2>Softmax</h2>
+<p>Softmax turns any list of scores into positive weights that add up to 1: exponentiate each, then divide by the total. Bigger scores get much bigger shares.</p>
+<p style="text-align:center;font-family:var(--mono)">softmax(s)<sub>i</sub> = e<sup>s<sub>i</sub></sup> / Σ<sub>j</sub> e<sup>s<sub>j</sub></sup> &nbsp;&nbsp;&nbsp; Attention(Q, K, V) = softmax(QKᵀ / √d) V</p>
+
+<h2>Attention by hand</h2>
+<figure class="code" data-file="attention.py"><script type="text/x-python">
+import math
+
+def softmax(xs):
+    m = max(xs)                                   # subtract the max for numerical safety
+    exps = [math.exp(x - m) for x in xs]
+    total = sum(exps)
+    return [e / total for e in exps]
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+tokens = ["the", "cat", "sat", "down"]
+# Normally Q = x·Wq, K = x·Wk, V = x·Wv with learned matrices; here they are chosen by hand.
+Q = {"the": [0, 1], "cat": [0, 2], "sat": [2, 0], "down": [1, 1]}
+K = {"the": [0, 1], "cat": [1, 0], "sat": [0.2, 0.2], "down": [0.1, 0.3]}
+V = {"the": [1, 0, 0, 0], "cat": [0, 1, 0, 0], "sat": [0, 0, 1, 0], "down": [0, 0, 0, 1]}
+d = 2
+
+for i, t in enumerate(tokens):
+    visible = tokens[: i + 1]                     # causal mask: only this token and earlier ones
+    scores = [dot(Q[t], K[u]) / math.sqrt(d) for u in visible]
+    weights = softmax(scores)
+    out = [sum(w * V[u][k] for w, u in zip(weights, visible)) for k in range(4)]
+    shown = ", ".join(f"{u} {w:.2f}" for u, w in zip(visible, weights))
+    print(f"{t:>4} attends to: {shown}")
+    print(f"{'':>4}   output = [{', '.join(f'{x:.2f}' for x in out)}]")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre> the attends to: the 1.00
+       output = [1.00, 0.00, 0.00, 0.00]
+ cat attends to: the 0.80, cat 0.20
+       output = [0.80, 0.20, 0.00, 0.00]
+ sat attends to: the 0.16, cat 0.64, sat 0.21
+       output = [0.16, 0.64, 0.21, 0.00]
+down attends to: the 0.30, cat 0.30, sat 0.20, down 0.20
+       output = [0.30, 0.30, 0.20, 0.20]</pre></figure>
+<p>Because the values here are one-hot, the output simply shows how much of each earlier token was mixed in. “sat” draws mostly on “cat” (its query matches the key of the do-er), so its new vector carries the information “a cat did this”. In a real model, nobody chooses these vectors: training finds Q, K and V matrices that make next-token prediction work.</p>
+<div class="box note"><b>Why divide by √d?</b><p>With long vectors (d = 128 per head is common), dot products grow large, softmax becomes almost one-hot, and gradients vanish. Dividing by √d keeps scores in a reasonable range.</p></div>
+<div class="box warn"><b>Why the causal mask?</b><p>A language model is trained to predict each next token. If position 3 could attend to position 4, it could simply copy the answer. The mask hides the future, so the model must actually learn language.</p></div>
+
+<h2>The transformer block</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 270" role="img" aria-labelledby="ai5b">
+  <title id="ai5b">A transformer: token embeddings plus positions, then N repeated blocks of attention and a feed-forward network with residual connections, then a final layer giving next-token probabilities</title>
+  <defs><marker id="ai5m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="200" y="226" width="240" height="34" rx="10" fill="#1a2233"/><text x="320" y="248">token embeddings + positions</text>
+    <rect x="170" y="70" width="300" height="140" rx="16" fill="#ff5a5f" opacity=".14" stroke="#ff5a5f"/>
+    <rect x="200" y="160" width="240" height="34" rx="10" fill="#ff5a5f"/><text x="320" y="182">multi-head self-attention</text>
+    <rect x="200" y="90" width="240" height="34" rx="10" fill="#8338ec"/><text x="320" y="112">feed-forward network</text>
+    <rect x="200" y="10" width="240" height="34" rx="10" fill="#2ec4b6"/><text x="320" y="32">probabilities of next token</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M320 224 V198" marker-end="url(#ai5m)"/><path d="M320 158 V128" marker-end="url(#ai5m)"/><path d="M320 88 V48" marker-end="url(#ai5m)"/>
+    <path d="M444 210 H460 V144 H444" stroke="#ff9f1c" stroke-dasharray="4 3" marker-end="url(#ai5m)"/><path d="M444 142 H460 V80 H444" stroke="#ff9f1c" stroke-dasharray="4 3" marker-end="url(#ai5m)"/></g>
+  <g font-size="12" font-weight="700"><text x="480" y="140" fill="#ff9f1c">+ residual</text><text x="480" y="156" fill="#ff9f1c">(add the input back)</text><text x="70" y="145" fill="#ff5a5f">× N blocks</text><text x="40" y="163" class="svg-ink2" fill="#4a5468">(dozens in big models)</text></g>
+</svg>
+<figcaption><b>Figure 5.2</b> Attention lets tokens exchange information; the feed-forward network then processes each token on its own. Layer normalisation (not drawn) keeps numbers stable.</figcaption>
+</figure>
+<ul>
+  <li><b>Multi-head</b>: several attention computations run side by side with different Q/K/V matrices, so one head can track grammar while another tracks names or meaning.</li>
+  <li><b>Positions</b>: attention itself ignores word order, so position information is added to the embeddings (or built into the attention scores).</li>
+  <li><b>Residual connections</b>: each sub-layer adds its result to its input, which makes very deep stacks trainable.</li>
+  <li>The final layer gives a score for every token in the vocabulary; softmax turns them into next-token probabilities (Chapter 6).</li>
+</ul>
+<div class="box tip"><b>See it move</b><p>The paper that introduced the transformer is “Attention Is All You Need” (Vaswani et al., 2017). For visual explanations, watch 3Blue1Brown's neural-network series on <a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank" rel="noopener">3blue1brown.com</a>, which includes chapters on transformers and attention.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Compute <code>softmax([1, 2, 3])</code> by hand (e ≈ 2.718) and check with the program's function.
+    <details class="ans"><summary>Show answer</summary><p>e¹, e², e³ ≈ 2.72, 7.39, 20.09, total 30.19, giving about 0.09, 0.24, 0.67.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Remove the causal mask (let every token see all four). How do the weights for “the” change?
+    <details class="ans"><summary>Show answer</summary><p>Set <code>visible = tokens</code>. “the” now also scores “cat”, “sat” and “down”; with its query [0, 1] it favours keys with a large second component, so it stops attending only to itself.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Multiply every score by 10 before softmax. What happens to the weights, and how does this relate to √d?
+    <details class="ans"><summary>Show answer</summary><p>They become almost one-hot (nearly all weight on the top score). Large scores make softmax “hard”; scaling by 1/√d prevents this.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Each token makes a query, key and value; attention weights = softmax(Q·K / √d); output = weighted sum of values.</li>
+    <li>The causal mask hides future tokens during training and generation.</li>
+    <li>A transformer = embeddings + positions, then N blocks of multi-head attention and feed-forward with residuals.</li>
+    <li>Everything is learned by the same gradient descent as Chapter 2, at enormous scale.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Types, Variables and Operators · Java, Clearly</title>
+  <meta name="description" content="Chapter 2 of Java, Clearly: the eight primitive types, var, casting and widening, integer overflow, Math methods, wrapper classes and String basics." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#e76f00;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 2</div>
+  <h1>Types, Variables and Operators</h1>
+  <p>Java has eight <b>primitive</b> types stored directly, and <b>reference</b> types (objects) reached through references. Unlike C, every size is fixed on every machine.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use the eight primitive types and know their exact sizes;</li>
+    <li>declare variables with explicit types and with <code>var</code>;</li>
+    <li>convert with widening and casting, and see integer overflow;</li>
+    <li>use operators, <code>Math</code>, wrapper classes and basic <code>String</code> operations.</li>
+  </ul>
+</div>
+
+<h2>The primitive types</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>Size</th><th>Range / values</th><th>Literal</th></tr>
+  <tr><td><code>byte</code></td><td>8 bits</td><td>−128 … 127</td><td><code>(byte) 5</code></td></tr>
+  <tr><td><code>short</code></td><td>16 bits</td><td>−32 768 … 32 767</td><td><code>(short) 5</code></td></tr>
+  <tr><td><code>int</code></td><td>32 bits</td><td>about ±2.1 × 10<sup>9</sup></td><td><code>42</code>, <code>1_000_000</code>, <code>0b1010</code>, <code>0xFF</code></td></tr>
+  <tr><td><code>long</code></td><td>64 bits</td><td>about ±9.2 × 10<sup>18</sup></td><td><code>42L</code></td></tr>
+  <tr><td><code>float</code></td><td>32 bits</td><td>~7 significant digits</td><td><code>3.14f</code></td></tr>
+  <tr><td><code>double</code></td><td>64 bits</td><td>~15–16 significant digits</td><td><code>3.14</code>, <code>1e-9</code></td></tr>
+  <tr><td><code>char</code></td><td>16 bits</td><td>a UTF-16 code unit, 0 … 65 535</td><td><code>'A'</code>, <code>'\n'</code></td></tr>
+  <tr><td><code>boolean</code></td><td>—</td><td><code>true</code> / <code>false</code> only (not 0/1)</td><td><code>true</code></td></tr>
+</table></div>
+<p>Everything else, including <code>String</code>, arrays and your own classes, is a <b>reference type</b>: the variable holds a reference to an object on the heap (Chapter 5 draws this).</p>
+
+<figure class="code" data-file="Types.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        int students = 62;
+        long population = 8_100_000_000L;        // underscores make big numbers readable
+        double cgpa = 8.75;
+        char grade = 'A';
+        boolean passed = students > 0;
+        var city = "Srinagar";                   // var: type inferred (String) from the right side
+
+        System.out.println(students + " " + population + " " + cgpa + " " + grade + " " + passed + " " + city);
+        System.out.println(Integer.MAX_VALUE + " " + Long.MAX_VALUE);
+        System.out.println((int) grade + " " + (char) (grade + 1));   // char is a number underneath
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>62 8100000000 8.75 A true Srinagar
+2147483647 9223372036854775807
+65 B</pre></figure>
+
+<h2>Conversions and overflow</h2>
+<p><b>Widening</b> conversions (to a type that can hold every value, like <code>int → long → double</code>) happen automatically. <b>Narrowing</b> needs an explicit <b>cast</b> and may lose information. Integer arithmetic in Java <b>wraps around</b> silently on overflow (it is defined, unlike signed overflow in C).</p>
+<figure class="code" data-file="Convert.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        int total = 455, count = 6;
+        System.out.println(total / count + " " + (double) total / count);   // integer vs real division
+
+        double price = 99.99;
+        int rupees = (int) price;               // narrowing: fraction dropped
+        System.out.println(rupees + " " + Math.round(price));
+
+        int big = Integer.MAX_VALUE;
+        System.out.println(big + 1);            // wraps to Integer.MIN_VALUE
+        long safe = (long) big + 1;             // widen BEFORE adding
+        System.out.println(safe);
+        try {
+            Math.addExact(big, 1);              // or ask Java to check for you
+        } catch (ArithmeticException e) {
+            System.out.println("overflow detected: " + e.getMessage());
+        }
+        System.out.println(-7 / 2 + " " + -7 % 2 + " " + Math.floorMod(-7, 2));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>75 75.83333333333333
+99 100
+-2147483648
+2147483648
+overflow detected: integer overflow
+-3 -1 1</pre></figure>
+<div class="box desi"><b>Exam corner: overflow in DSA</b><p>Sums of large arrays, products like <code>a * b</code> and factorials overflow <code>int</code> quickly. In Java (and in LeetCode solutions), use <code>long</code> for anything that can exceed about 2 × 10<sup>9</sup>, and cast <b>before</b> the operation: <code>(long) a * b</code>, not <code>(long) (a * b)</code>.</p></div>
+
+<h2>Operators and Math</h2>
+<p>Java's operators match C's: arithmetic, comparison, <code>&amp;&amp; || !</code> (short-circuit), bitwise <code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code> plus <code>&gt;&gt;&gt;</code> (unsigned right shift), <code>++ --</code>, compound assignment and <code>?:</code>. The <code>Math</code> class has the usual functions.</p>
+<figure class="code" data-file="MathDemo.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(Math.max(3, 9) + " " + Math.abs(-4.5) + " " + Math.pow(2, 10));
+        System.out.println(Math.sqrt(144) + " " + Math.ceil(4.1) + " " + Math.floor(-4.1));
+        System.out.println(Math.hypot(3, 4) + " " + (int) (Math.PI * 1000) / 1000.0);
+        int x = 13;
+        System.out.println((x & 1) == 1 ? "odd" : "even");
+        System.out.println(-16 >> 2);           // arithmetic shift keeps the sign
+        System.out.println(-16 >>> 28);         // unsigned shift fills with zeros
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>9 4.5 1024.0
+12.0 5.0 -5.0
+5.0 3.141
+odd
+-4
+15</pre></figure>
+
+<h2>Wrapper classes and Strings</h2>
+<p>Each primitive has a <b>wrapper class</b> (<code>Integer</code>, <code>Double</code>, <code>Character</code>, <code>Boolean</code>…) used where objects are required, such as collections (Chapter 7). Java converts automatically (“autoboxing”). Wrappers also hold handy methods:</p>
+<figure class="code" data-file="Wrappers.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        int n = Integer.parseInt("2026");
+        double d = Double.parseDouble("8.75");
+        System.out.println(n + 1 + " " + (d * 2));
+        System.out.println(Integer.toBinaryString(42) + " " + Integer.toHexString(255) + " " + Integer.bitCount(255));
+        System.out.println(Character.isDigit('7') + " " + Character.toUpperCase('q'));
+
+        String s = "NIT Srinagar";
+        System.out.println(s.length() + " " + s.charAt(4) + " " + s.toUpperCase() + " " + s.indexOf("Sri"));
+        Integer a = 1000, b = 1000;
+        System.out.println(a.equals(b) + " " + (a == b));   // compare objects with equals!
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2027 17.5
+101010 ff 8
+true Q
+12 S NIT SRINAGAR 4
+true false</pre></figure>
+<div class="box danger"><b>Danger: == on objects</b><p><code>==</code> on reference types compares <b>references</b> (“the same object?”), not contents. Two <code>Integer</code> objects holding 1000, or two equal <code>String</code>s built at run time, can be <code>!=</code>. Always compare objects with <code>.equals()</code>. (Small <code>Integer</code> values from −128 to 127 are cached, which makes the bug appear only sometimes.)</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Which compile without a cast? <code>long l = 5;</code> <code>int i = 5L;</code> <code>double d = 3;</code> <code>float f = 3.0;</code>
+    <details class="ans"><summary>Show answer</summary><p><code>long l = 5;</code> and <code>double d = 3;</code> (widening). <code>int i = 5L;</code> and <code>float f = 3.0;</code> are narrowing and need casts (or <code>3.0f</code>).</p></details></li>
+  <li><span class="lvl e">EASY</span> Print the number of bits set in 1023 and its binary form.
+    <details class="ans"><summary>Show answer</summary><p><code>Integer.bitCount(1023)</code> is 10; <code>Integer.toBinaryString(1023)</code> is <code>1111111111</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Compute 20! in a <code>long</code> and 25! with <code>java.math.BigInteger</code>.
+    <details class="ans"><summary>Show answer</summary><p>20! = 2432902008176640000 fits in a <code>long</code>. For 25!: <code>BigInteger f = BigInteger.ONE; for (int i = 2; i &lt;= 25; i++) f = f.multiply(BigInteger.valueOf(i));</code> gives 15511210043330985984000000.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Eight primitives with fixed sizes on every platform; everything else is a reference type.</li>
+    <li>Widening is automatic, narrowing needs a cast; integer overflow wraps silently (use <code>long</code>, <code>Math.addExact</code>).</li>
+    <li><code>var</code> infers local variable types; <code>Math</code> and wrapper classes provide utilities and parsing.</li>
+    <li>Compare objects with <code>.equals()</code>, never <code>==</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

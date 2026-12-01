@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>20. Stacks and Queues · C, Clearly</title>
+  <meta name="description" content="Chapter 20 of C, Clearly: stack and queue abstract data types, array and linked implementations, the circular buffer, bracket matching, postfix evaluation and real-world uses." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="20">
+<main class="chapter">
+
+<header class="ch-head" data-num="20" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 20</div>
+  <h1>Stacks and Queues</h1>
+  <p>Two of the simplest data structures, and two of the most used. A stack serves the newest item first; a queue serves the oldest. Your browser's back button, your compiler and your operating system all depend on them.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand abstract data types: what operations mean, separate from how they are stored;</li>
+    <li>implement a stack with an array and use it to match brackets and evaluate expressions;</li>
+    <li>implement a queue as a circular buffer, and as a linked list;</li>
+    <li>pick the right one for undo, scheduling, BFS and more.</li>
+  </ul>
+</div>
+
+<h2>Abstract data types</h2>
+<p>A <b>stack</b> and a <b>queue</b> are defined by their <b>operations</b>, not by their memory layout. That separation, an <b>abstract data type</b> (ADT), lets you change the implementation (array, linked list) without touching the code that uses it.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="s20a">
+  <title id="s20a">A stack adds and removes at the top; a queue adds at the back and removes at the front</title>
+  <defs><marker id="s20m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <text x="130" y="22" text-anchor="middle" font-size="14" font-weight="800" fill="#06a77d">STACK — last in, first out (LIFO)</text>
+  <g font-family="monospace" font-weight="800" font-size="15" fill="#fff" text-anchor="middle">
+    <rect x="80" y="180" width="100" height="36" rx="6" fill="#2ec4b6"/><text x="130" y="203">10</text>
+    <rect x="80" y="140" width="100" height="36" rx="6" fill="#2ec4b6"/><text x="130" y="163">20</text>
+    <rect x="80" y="100" width="100" height="36" rx="6" fill="#06a77d"/><text x="130" y="123">30 ← top</text>
+  </g>
+  <path d="M70 216 V96 M190 216 V96 M70 218 H190" stroke="#4a5468" stroke-width="2" fill="none"/>
+  <path d="M110 46 V92" stroke="#06a77d" stroke-width="2.5" marker-end="url(#s20m)"/><text x="104" y="58" text-anchor="end" font-size="12" font-weight="800" fill="#06a77d">push</text>
+  <path d="M150 92 V46" stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#s20m)"/><text x="158" y="58" font-size="12" font-weight="800" fill="#ff5a5f">pop</text>
+  <text x="470" y="22" text-anchor="middle" font-size="14" font-weight="800" fill="#3a86ff">QUEUE — first in, first out (FIFO)</text>
+  <g font-family="monospace" font-weight="800" font-size="15" fill="#fff" text-anchor="middle">
+    <rect x="360" y="120" width="70" height="44" rx="6" fill="#3a86ff"/><text x="395" y="147">10</text>
+    <rect x="434" y="120" width="70" height="44" rx="6" fill="#5b9cff"/><text x="469" y="147">20</text>
+    <rect x="508" y="120" width="70" height="44" rx="6" fill="#5b9cff"/><text x="543" y="147">30</text>
+  </g>
+  <path d="M356 142 H316" stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#s20m)"/><text x="318" y="132" font-size="12" font-weight="800" fill="#ff5a5f">dequeue</text>
+  <path d="M630 142 H584" stroke="#06a77d" stroke-width="2.5" marker-end="url(#s20m)"/><text x="590" y="182" font-size="12" font-weight="800" fill="#06a77d">enqueue</text>
+  <g font-size="12" fill="#7a8396" text-anchor="middle"><text x="395" y="190">front</text><text x="543" y="200">back</text></g>
+</svg>
+<figcaption><b>Figure 20.1</b> A stack is a pile of plates; a queue is the line at the mess counter.</figcaption>
+</figure>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Stack</th><th>Queue</th><th>Cost</th></tr>
+  <tr><td><code>push(x)</code>: put x on top</td><td><code>enqueue(x)</code>: add x at the back</td><td>O(1)</td></tr>
+  <tr><td><code>pop()</code>: remove the top</td><td><code>dequeue()</code>: remove the front</td><td>O(1)</td></tr>
+  <tr><td><code>peek()</code>: look at the top</td><td><code>front()</code>: look at the front</td><td>O(1)</td></tr>
+  <tr><td><code>is_empty()</code></td><td><code>is_empty()</code></td><td>O(1)</td></tr>
+</table></div>
+
+<h2>A stack in an array</h2>
+<p>An array plus a counter <code>top</code> (the number of items) is all a stack needs: push writes at <code>data[top++]</code>, pop reads <code>data[--top]</code>. The only care needed is to refuse popping an empty stack and pushing onto a full one.</p>
+<figure class="code" data-file="stack.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+#define CAP 100
+
+typedef struct {
+    int data[CAP];
+    int top;                       // number of items; the top item is data[top - 1]
+} Stack;
+
+void stack_init(Stack *s) { s->top = 0; }
+bool stack_empty(const Stack *s) { return s->top == 0; }
+
+bool push(Stack *s, int x)
+{
+    if (s->top == CAP) return false;          // overflow
+    s->data[s->top++] = x;
+    return true;
+}
+
+bool pop(Stack *s, int *out)
+{
+    if (s->top == 0) return false;            // underflow
+    *out = s->data[--s->top];
+    return true;
+}
+
+int main(void)
+{
+    Stack s;
+    stack_init(&s);
+    for (int i = 1; i <= 4; i++) {
+        push(&s, i * 10);
+        printf("push %d\n", i * 10);
+    }
+    int x;
+    while (pop(&s, &x)) {
+        printf("pop  %d\n", x);
+    }
+    printf("empty: %s\n", stack_empty(&s) ? "yes" : "no");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>push 10
+push 20
+push 30
+push 40
+pop  40
+pop  30
+pop  20
+pop  10
+empty: yes</pre></figure>
+
+<h3>Application 1: matching brackets</h3>
+<p>Every compiler checks brackets with a stack: push each opening bracket; at each closing bracket, the top of the stack must be its partner.</p>
+<figure class="code" data-file="brackets.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include <string.h>
+
+bool balanced(const char *s, size_t *bad_pos)
+{
+    char stack[256];
+    int top = 0;
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        char c = s[i];
+        if (c == '(' || c == '[' || c == '{') {
+            if (top == (int)sizeof stack) { *bad_pos = i; return false; }
+            stack[top++] = c;
+        } else if (c == ')' || c == ']' || c == '}') {
+            char want = c == ')' ? '(' : c == ']' ? '[' : '{';
+            if (top == 0 || stack[--top] != want) { *bad_pos = i; return false; }
+        }
+    }
+    *bad_pos = strlen(s);
+    return top == 0;
+}
+
+int main(void)
+{
+    const char *tests[] = {"a[i] = f(b[j], {1, 2});", "if (x > (y + 1) {", "arr[(i + 1]", "}{"};
+    for (int t = 0; t < 4; t++) {
+        size_t pos;
+        bool ok = balanced(tests[t], &pos);
+        printf("%-26s %s", tests[t], ok ? "balanced\n" : "ERROR at position ");
+        if (!ok) printf("%zu\n", pos);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>a[i] = f(b[j], {1, 2});    balanced
+if (x > (y + 1) {          ERROR at position 17
+arr[(i + 1]                ERROR at position 10
+}{                         ERROR at position 0</pre></figure>
+
+<h3>Application 2: evaluating postfix expressions</h3>
+<p>In <b>postfix</b> (reverse Polish) notation the operator comes after its operands: <code>3 4 + 2 *</code> means (3 + 4) × 2. No parentheses or precedence rules are needed, and a stack evaluates it in one pass: push numbers; at an operator, pop two, compute, push the result. Compilers and old HP calculators work this way.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="s20b">
+  <title id="s20b">Stack contents while evaluating 3 4 + 2 *</title>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#4a5468" font-family="monospace">
+    <text x="70" y="24">3</text><text x="180" y="24">4</text><text x="290" y="24">+</text><text x="400" y="24">2</text><text x="510" y="24">*</text>
+  </g>
+  <g font-family="monospace" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="40" y="110" width="60" height="32" rx="5" fill="#2ec4b6"/><text x="70" y="131">3</text>
+    <rect x="150" y="110" width="60" height="32" rx="5" fill="#2ec4b6"/><text x="180" y="131">3</text>
+    <rect x="150" y="74" width="60" height="32" rx="5" fill="#06a77d"/><text x="180" y="95">4</text>
+    <rect x="260" y="110" width="60" height="32" rx="5" fill="#ff9f1c"/><text x="290" y="131">7</text>
+    <rect x="370" y="110" width="60" height="32" rx="5" fill="#2ec4b6"/><text x="400" y="131">7</text>
+    <rect x="370" y="74" width="60" height="32" rx="5" fill="#06a77d"/><text x="400" y="95">2</text>
+    <rect x="480" y="110" width="60" height="32" rx="5" fill="#ff5a5f"/><text x="510" y="131">14</text>
+  </g>
+  <g font-size="11.5" fill="#7a8396" text-anchor="middle"><text x="70" y="162">push</text><text x="180" y="162">push</text><text x="290" y="162">pop 4, 3 → push 7</text><text x="400" y="162">push</text><text x="510" y="162">pop 2, 7 → push 14</text></g>
+</svg>
+<figcaption><b>Figure 20.2</b> One stack, one pass, no parentheses.</figcaption>
+</figure>
+<figure class="code" data-file="postfix.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdbool.h>
+
+bool eval_postfix(const char *expr, long *result)
+{
+    long stack[64];
+    int top = 0;
+    char buf[128];
+    snprintf(buf, sizeof buf, "%s", expr);
+
+    for (char *tok = strtok(buf, " "); tok != NULL; tok = strtok(NULL, " ")) {
+        if (isdigit((unsigned char)tok[0])) {
+            if (top == 64) return false;
+            stack[top++] = strtol(tok, NULL, 10);
+        } else if (strlen(tok) == 1 && strchr("+-*/", tok[0])) {
+            if (top < 2) return false;                      // not enough operands
+            long b = stack[--top], a = stack[--top];        // note the order: a op b
+            switch (tok[0]) {
+            case '+': stack[top++] = a + b; break;
+            case '-': stack[top++] = a - b; break;
+            case '*': stack[top++] = a * b; break;
+            case '/': if (b == 0) return false; stack[top++] = a / b; break;
+            }
+        } else {
+            return false;                                   // unknown token
+        }
+    }
+    if (top != 1) return false;
+    *result = stack[0];
+    return true;
+}
+
+int main(void)
+{
+    const char *tests[] = {"3 4 + 2 *", "5 1 2 + 4 * + 3 -", "10 2 8 * + 3 -", "2 +", "4 0 /"};
+    for (int i = 0; i < 5; i++) {
+        long r;
+        if (eval_postfix(tests[i], &r)) printf("%-20s = %ld\n", tests[i], r);
+        else printf("%-20s : invalid\n", tests[i]);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 4 + 2 *            = 14
+5 1 2 + 4 * + 3 -    = 14
+10 2 8 * + 3 -       = 23
+2 +                  : invalid
+4 0 /                : invalid</pre></figure>
+<p>(<code>strtok</code> is fine here because it works on our own private copy, <code>buf</code>. Turning normal “infix” expressions like <code>(3 + 4) * 2</code> into postfix is the job of Dijkstra's <b>shunting-yard</b> algorithm, which also uses a stack: try it in Project 3 of Appendix D.)</p>
+
+<h2>A queue as a circular buffer</h2>
+<p>A queue in a plain array has a problem: dequeuing from the front would mean shifting everything left (O(n)). Instead, keep a <code>head</code> index (the front) and a <code>count</code>, and let the indexes <b>wrap around</b> the end of the array with <code>% CAP</code>. This <b>circular buffer</b> (ring buffer) is used in keyboard drivers, network cards, audio players and logging systems.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="s20c">
+  <title id="s20c">A circular buffer of 8 slots with the queue wrapping around from slot 6 to slot 1</title>
+  <g transform="translate(160 130)">
+    <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">
+      <path d="M0 -100 A100 100 0 0 1 70.7 -70.7 L35.4 -35.4 A50 50 0 0 0 0 -50 Z" fill="#2ec4b6"/>
+      <path d="M70.7 -70.7 A100 100 0 0 1 100 0 L50 0 A50 50 0 0 0 35.4 -35.4 Z" fill="#e9e4d8"/>
+      <path d="M100 0 A100 100 0 0 1 70.7 70.7 L35.4 35.4 A50 50 0 0 0 50 0 Z" fill="#e9e4d8"/>
+      <path d="M70.7 70.7 A100 100 0 0 1 0 100 L0 50 A50 50 0 0 0 35.4 35.4 Z" fill="#e9e4d8"/>
+      <path d="M0 100 A100 100 0 0 1 -70.7 70.7 L-35.4 35.4 A50 50 0 0 0 0 50 Z" fill="#e9e4d8"/>
+      <path d="M-70.7 70.7 A100 100 0 0 1 -100 0 L-50 0 A50 50 0 0 0 -35.4 35.4 Z" fill="#3a86ff"/>
+      <path d="M-100 0 A100 100 0 0 1 -70.7 -70.7 L-35.4 -35.4 A50 50 0 0 0 -50 0 Z" fill="#3a86ff"/>
+      <path d="M-70.7 -70.7 A100 100 0 0 1 0 -100 L0 -50 A50 50 0 0 0 -35.4 -35.4 Z" fill="#3a86ff"/>
+      <g fill="#fff"><text x="27" y="-62">D</text><text x="-63" y="34">A</text><text x="-63" y="-24">B</text><text x="-27" y="-62">C</text></g>
+      <g fill="#7a8396" font-size="11" font-weight="400"><text x="40" y="-112">0</text><text x="112" y="-34">1</text><text x="112" y="44">2</text><text x="40" y="120">3</text><text x="-40" y="120">4</text><text x="-114" y="44">5</text><text x="-114" y="-34">6</text><text x="-40" y="-112">7</text></g>
+    </g>
+  </g>
+  <g font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="330" y="60">CAP = 8, head = 5, count = 4</text>
+    <text x="330" y="86">front A is in slot 5;</text>
+    <text x="330" y="106">B in 6, C in 7, then D wrapped to 0.</text>
+    <text x="330" y="140" font-family="monospace">back slot = (head + count) % CAP</text>
+    <text x="330" y="160" font-family="monospace">          = (5 + 4) % 8 = 1</text>
+    <text x="330" y="194">dequeue: take slot head,</text>
+    <text x="330" y="214" font-family="monospace">head = (head + 1) % CAP; count--</text>
+  </g>
+</svg>
+<figcaption><b>Figure 20.3</b> The array is used as a ring: no shifting, every operation O(1).</figcaption>
+</figure>
+
+<figure class="code" data-file="ring_queue.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+#define QCAP 4
+
+typedef struct {
+    int data[QCAP];
+    int head;      // index of the front item
+    int count;     // number of items
+} Queue;
+
+bool enqueue(Queue *q, int x)
+{
+    if (q->count == QCAP) return false;                 // full
+    q->data[(q->head + q->count) % QCAP] = x;
+    q->count++;
+    return true;
+}
+
+bool dequeue(Queue *q, int *out)
+{
+    if (q->count == 0) return false;                    // empty
+    *out = q->data[q->head];
+    q->head = (q->head + 1) % QCAP;
+    q->count--;
+    return true;
+}
+
+int main(void)
+{
+    Queue q = {.head = 0, .count = 0};
+    int x;
+    for (int i = 1; i <= 5; i++) {
+        printf("enqueue %d: %s\n", i, enqueue(&q, i) ? "ok" : "FULL");
+    }
+    dequeue(&q, &x); printf("dequeue -> %d\n", x);
+    dequeue(&q, &x); printf("dequeue -> %d\n", x);
+    enqueue(&q, 6);  enqueue(&q, 7);                    // these wrap around
+    printf("head is now slot %d; remaining:", q.head);
+    while (dequeue(&q, &x)) printf(" %d", x);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>enqueue 1: ok
+enqueue 2: ok
+enqueue 3: ok
+enqueue 4: ok
+enqueue 5: FULL
+dequeue -> 1
+dequeue -> 2
+head is now slot 2; remaining: 3 4 6 7</pre></figure>
+
+<h2>A queue as a linked list</h2>
+<p>When you do not know the maximum size, use a linked list with both a <code>head</code> (dequeue there) and a <code>tail</code> (enqueue there). Both operations stay O(1), and the queue grows as long as memory lasts.</p>
+<figure class="code" data-file="list_queue.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct QNode { const char *job; struct QNode *next; } QNode;
+typedef struct { QNode *head, *tail; int size; } JobQueue;
+
+void enqueue(JobQueue *q, const char *job)
+{
+    QNode *n = malloc(sizeof *n);
+    if (!n) exit(1);
+    n->job = job;
+    n->next = NULL;
+    if (q->tail) q->tail->next = n; else q->head = n;
+    q->tail = n;
+    q->size++;
+}
+
+bool dequeue(JobQueue *q, const char **job)
+{
+    if (!q->head) return false;
+    QNode *n = q->head;
+    *job = n->job;
+    q->head = n->next;
+    if (!q->head) q->tail = NULL;          // queue became empty
+    free(n);
+    q->size--;
+    return true;
+}
+
+int main(void)
+{
+    JobQueue printer = {0};
+    enqueue(&printer, "assignment-1.pdf");
+    enqueue(&printer, "lab-record.docx");
+    enqueue(&printer, "admit-card.pdf");
+    printf("%d jobs waiting\n", printer.size);
+
+    const char *job;
+    while (dequeue(&printer, &job)) {
+        printf("printing %s\n", job);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 jobs waiting
+printing assignment-1.pdf
+printing lab-record.docx
+printing admit-card.pdf</pre></figure>
+
+<h2>Where they are used</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Stack (LIFO)</th><th>Queue (FIFO)</th></tr>
+  <tr><td>function calls: the call stack (Chapter 5)</td><td>CPU scheduling: processes waiting for their turn</td></tr>
+  <tr><td>undo/redo in editors; the browser back button</td><td>printer jobs, keyboard input, network packets</td></tr>
+  <tr><td>bracket matching, expression evaluation in compilers</td><td>breadth-first search in graphs (Chapter 23)</td></tr>
+  <tr><td>depth-first search, backtracking (maze solving)</td><td>message queues between services; producer/consumer (Chapter 27)</td></tr>
+</table></div>
+<p>A <b>deque</b> (double-ended queue) allows adding and removing at both ends; a circular buffer can do that too. A <b>priority queue</b> always serves the most important item first; it is built with a <b>heap</b> (Chapter 24).</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Push 1, 2, 3, pop, push 4, pop, pop. What is popped each time and what remains?
+    <details class="ans"><summary>Show answer</summary><p>Pops: 3, 4, 2. Remaining: 1.</p></details></li>
+  <li><span class="lvl e">EASY</span> Reverse a string with a stack of characters.
+    <details class="ans"><summary>Show answer</summary><p>Push every character, then pop them all into the output: the last one pushed comes out first.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Convert the infix expressions <code>(1 + 2) * 3</code> and <code>1 + 2 * 3</code> to postfix by hand.
+    <details class="ans"><summary>Show answer</summary><p><code>1 2 + 3 *</code> and <code>1 2 3 * +</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Implement a queue using two stacks (LeetCode 232). What is the cost of each operation?
+    <details class="ans"><summary>Show answer</summary><p>Push onto the <code>in</code> stack. To dequeue, if the <code>out</code> stack is empty, pop everything from <code>in</code> and push it onto <code>out</code> (reversing the order), then pop from <code>out</code>. Each element moves at most twice, so both operations are O(1) amortised.</p></details></li>
+  <li><span class="lvl h">HARD</span> Design a stack that also returns its <b>minimum</b> element in O(1) (LeetCode 155).
+    <details class="ans"><summary>Show answer</summary><p>Keep a second stack of minimums: when pushing x, push <code>min(x, current min)</code> onto it; pop both stacks together. The top of the second stack is always the current minimum.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Stack = LIFO (push/pop at the top); queue = FIFO (enqueue at the back, dequeue at the front). All operations O(1).</li>
+    <li>An array + a <code>top</code> counter makes a stack; check for overflow and underflow.</li>
+    <li>A circular buffer makes an array-based queue with wrap-around indexes <code>% CAP</code>.</li>
+    <li>A linked queue with head and tail pointers grows without limit.</li>
+    <li>Stacks: calls, undo, brackets, postfix, DFS. Queues: scheduling, buffering, BFS.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

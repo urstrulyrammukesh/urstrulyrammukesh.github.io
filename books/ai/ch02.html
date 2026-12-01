@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. A Neuron That Learns · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 2 of AI and LLMs, Clearly: a single neuron, loss functions, derivatives and gradient descent, written from scratch in plain Python." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#8338ec;--c2:#ff5a5f">
+  <div class="part">Part I · How Machines Learn · Chapter 2</div>
+  <h1>A Neuron That Learns</h1>
+  <p>Every neural network, from a digit recogniser to an LLM, learns the same way: make a prediction, measure how wrong it is, and nudge every parameter slightly in the direction that makes it less wrong. Here is that loop, built from nothing.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see a neuron as “weighted sum, then activation”;</li>
+    <li>understand a derivative as a slope you can measure numerically;</li>
+    <li>train a linear neuron with gradient descent;</li>
+    <li>train a sigmoid neuron to output probabilities.</li>
+  </ul>
+</div>
+
+<h2>A neuron</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="ai2a">
+  <title id="ai2a">Inputs x1, x2, x3 are multiplied by weights, summed with a bias, and passed through an activation to give the output</title>
+  <defs><marker id="ai2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-family="monospace" font-size="14" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="60" cy="40" r="22" fill="#3a86ff"/><text x="60" y="45">x₁</text>
+    <circle cx="60" cy="100" r="22" fill="#3a86ff"/><text x="60" y="105">x₂</text>
+    <circle cx="60" cy="160" r="22" fill="#3a86ff"/><text x="60" y="165">x₃</text>
+    <circle cx="290" cy="100" r="40" fill="#8338ec"/><text x="290" y="96">Σ + b</text><text x="290" y="114" font-size="11">z</text>
+    <rect x="380" y="76" width="100" height="48" rx="12" fill="#ff5a5f"/><text x="430" y="105">act(z)</text>
+    <circle cx="570" cy="100" r="24" fill="#2ec4b6"/><text x="570" y="105">ŷ</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M84 44 L250 92" marker-end="url(#ai2m)"/><path d="M84 100 H248" marker-end="url(#ai2m)"/><path d="M84 156 L250 108" marker-end="url(#ai2m)"/><path d="M332 100 H376" marker-end="url(#ai2m)"/><path d="M482 100 H544" marker-end="url(#ai2m)"/></g>
+  <g font-family="monospace" font-size="13" font-weight="700" fill="#8338ec"><text x="150" y="56">w₁</text><text x="150" y="94">w₂</text><text x="150" y="146">w₃</text></g>
+  <text x="300" y="190" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">z = w₁x₁ + w₂x₂ + w₃x₃ + b        ŷ = act(z)</text>
+</svg>
+<figcaption><b>Figure 2.1</b> The weights <i>w</i> and bias <i>b</i> are the <b>parameters</b>: the numbers training adjusts.</figcaption>
+</figure>
+<p>With no activation (act(z) = z) a neuron is a straight line, like the <code>F = w·C + b</code> of Chapter 1. With a <b>sigmoid</b> activation, σ(z) = 1 / (1 + e<sup>−z</sup>), it outputs a number between 0 and 1 that we can read as a probability.</p>
+
+<h2>Derivatives: which way is downhill?</h2>
+<p>The <b>derivative</b> of a function at a point is its slope there: how much the output changes per tiny change of the input. If the loss goes <i>up</i> when <code>w</code> increases (positive slope), we should <i>decrease</i> <code>w</code>, and vice versa. You can measure a slope numerically:</p>
+<figure class="code" data-file="slope.py"><script type="text/x-python">
+def f(x):
+    return x ** 2
+
+def slope(func, x, h=1e-5):
+    return (func(x + h) - func(x - h)) / (2 * h)    # rise over run, for a tiny run
+
+for x in [-2, 0, 3]:
+    print(f"slope of x^2 at {x}: {slope(f, x):.4f}   (calculus says 2x = {2 * x})")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>slope of x^2 at -2: -4.0000   (calculus says 2x = -4)
+slope of x^2 at 0: 0.0000   (calculus says 2x = 0)
+slope of x^2 at 3: 6.0000   (calculus says 2x = 6)</pre></figure>
+
+<h2>Gradient descent</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="ai2b">
+  <title id="ai2b">A bowl-shaped loss curve; a ball takes steps downhill toward the minimum, with steps shrinking as the slope flattens</title>
+  <path d="M60 30 Q320 330 580 30" fill="none" stroke="#8338ec" stroke-width="3"/>
+  <g fill="#ff5a5f"><circle cx="100" cy="72" r="9"/><circle cx="170" cy="128" r="8"/><circle cx="225" cy="155" r="7"/><circle cx="268" cy="168" r="6"/><circle cx="298" cy="174" r="5"/></g>
+  <g stroke="#ff5a5f" stroke-width="1.5" stroke-dasharray="4 3" fill="none"><path d="M108 78 L162 122"/><path d="M177 133 L218 151"/><path d="M231 158 L262 166"/></g>
+  <circle cx="320" cy="180" r="5" fill="#2ec4b6"/>
+  <text x="320" y="202" text-anchor="middle" font-size="12" font-weight="800" fill="#2ec4b6">minimum</text>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468"><text x="420" y="110">loss</text><text x="420" y="128">steep slope → big step</text><text x="420" y="146">flat slope → small step</text><text x="40" y="200">parameter w →</text></g>
+</svg>
+<figcaption><b>Figure 2.2</b> Update rule: <code>w = w − learning_rate × slope</code>. Repeat until the slope is near zero.</figcaption>
+</figure>
+<p>For a linear neuron with MSE loss, calculus gives the slopes directly: ∂L/∂w = average of 2·(ŷ − y)·x and ∂L/∂b = average of 2·(ŷ − y). (The Math track's calculus chapter shows where these come from.)</p>
+<figure class="code" data-file="gd_line.py"><script type="text/x-python">
+xs = [0, 1, 2, 3, 4]              # Celsius / 10
+ys = [32, 50, 68, 86, 104]        # Fahrenheit
+w, b = 0.0, 0.0
+lr = 0.05                         # learning rate: the step size
+n = len(xs)
+
+for epoch in range(1, 2001):
+    preds = [w * x + b for x in xs]
+    loss = sum((p - y) ** 2 for p, y in zip(preds, ys)) / n
+    dw = sum(2 * (p - y) * x for p, y, x in zip(preds, ys, xs)) / n
+    db = sum(2 * (p - y) for p, y in zip(preds, ys)) / n
+    w -= lr * dw
+    b -= lr * db
+    if epoch in (1, 10, 100, 500, 2000):
+        print(f"epoch {epoch:4}: loss {loss:10.4f}  w {w:7.3f}  b {b:7.3f}")
+
+print(f"learned: F = {w / 10:.3f} * C + {b:.3f}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>epoch    1: loss  5272.0000  w  17.200  b   6.800
+epoch   10: loss   101.6241  w  23.925  b  15.107
+epoch  100: loss     0.4350  w  18.388  b  30.895
+epoch  500: loss     0.0000  w  18.000  b  32.000
+epoch 2000: loss     0.0000  w  18.000  b  32.000
+learned: F = 1.800 * C + 32.000</pre></figure>
+<div class="box try"><b>Try it</b><p>Set <code>lr = 0.2</code> and run again: the loss explodes to huge numbers, because each step overshoots the bottom of the bowl and lands higher up the other side. Set <code>lr = 0.001</code>: it is stable but slow. Choosing the learning rate is one of the first skills fast.ai teaches (its “learning rate finder”).</p></div>
+
+<h2>A sigmoid neuron: predicting probabilities</h2>
+<p>For yes/no questions we squash z through the sigmoid and use the <b>cross-entropy</b> (log) loss, −[y·log ŷ + (1 − y)·log(1 − ŷ)], which punishes confident wrong answers heavily. Its slopes turn out beautifully simple: ∂L/∂z = ŷ − y.</p>
+<figure class="code" data-file="sigmoid_neuron.py"><script type="text/x-python">
+import math
+
+hours = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
+passed = [0, 0, 0, 0, 1, 0, 1, 1, 1, 1]
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+w, b, lr = 0.0, 0.0, 0.1
+for epoch in range(5000):
+    dw = db = 0.0
+    for x, y in zip(hours, passed):
+        p = sigmoid(w * x + b)
+        dw += (p - y) * x
+        db += (p - y)
+    w -= lr * dw / len(hours)
+    b -= lr * db / len(hours)
+
+loss = -sum(y * math.log(sigmoid(w * x + b)) + (1 - y) * math.log(1 - sigmoid(w * x + b))
+            for x, y in zip(hours, passed)) / len(hours)
+print(f"w = {w:.3f}, b = {b:.3f}, loss = {loss:.3f}")
+print(f"50% chance at {-b / w:.2f} hours")
+for h in [1, 2.5, 4]:
+    print(f"{h} hours -> P(pass) = {sigmoid(w * h + b):.2f}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>w = 2.480, b = -6.801, loss = 0.251
+50% chance at 2.74 hours
+1 hours -&gt; P(pass) = 0.01
+2.5 hours -&gt; P(pass) = 0.35
+4 hours -&gt; P(pass) = 0.96</pre></figure>
+<div class="box note"><b>This is logistic regression</b><p>A single sigmoid neuron is the classic statistics method called <b>logistic regression</b>. Deep learning stacks many such units in layers (Chapter 3), and PyTorch computes all the slopes automatically (“autograd”), so you never write <code>dw</code> by hand in practice. Writing it once yourself is what makes the automatic version make sense.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Use <code>slope</code> to estimate the derivative of <code>x**3</code> at x = 2. What should it be?
+    <details class="ans"><summary>Show answer</summary><p>About 12.0000, since the derivative of x³ is 3x² = 12 at x = 2.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Replace the hand-written <code>dw</code>, <code>db</code> in <code>gd_line.py</code> with numerical slopes of the loss. Does it still learn?
+    <details class="ans"><summary>Show answer</summary><p>Yes: define <code>loss(w, b)</code> and use <code>(loss(w + h, b) - loss(w - h, b)) / (2 * h)</code> for <code>dw</code>, similarly for <code>db</code>. It is slower (two extra loss evaluations per parameter), which is why real libraries use exact derivatives.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why would plain MSE be a poor loss for the pass/fail neuron?
+    <details class="ans"><summary>Show answer</summary><p>With a sigmoid, MSE's gradient becomes tiny when the neuron is confidently wrong (the sigmoid is flat there), so learning stalls. Cross-entropy's gradient ŷ − y stays large exactly when the prediction is badly wrong.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A neuron: weighted sum plus bias, then an activation; weights and bias are the parameters.</li>
+    <li>A derivative is a slope; it tells which way to move a parameter to reduce the loss.</li>
+    <li>Gradient descent: <code>param -= lr * slope</code>, repeated; the learning rate sets the step size.</li>
+    <li>Sigmoid + cross-entropy = logistic regression, the building block of classifiers.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Big-O, Logarithms and Sums · Math for Programmers, Clearly</title>
+  <meta name="description" content="Chapter 4 of Math for Programmers, Clearly: logarithms as repeated halving, growth rates, Big-O, Omega and Theta, arithmetic, geometric and harmonic sums, and analysing loops by counting operations in Python." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#06a77d;--c2:#3a86ff">
+  <div class="part">Part I · Discrete Math for DSA · Chapter 4</div>
+  <h1>Big-O, Logarithms and Sums</h1>
+  <p>Big-O answers the question every interviewer asks: “what happens when the input gets a million times bigger?” To answer it you need just two pieces of math, logarithms and a few sums, and the habit of counting what a loop really does.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see a logarithm as “how many times can I halve n?”;</li>
+    <li>compare growth rates and define O, Ω and Θ;</li>
+    <li>use arithmetic, geometric and harmonic sums;</li>
+    <li>analyse loops by counting iterations in Python.</li>
+  </ul>
+</div>
+
+<h2>Logarithms: repeated halving</h2>
+<p>log₂ n is the number of times you can halve n before reaching 1. That is exactly the number of steps of binary search, the height of a balanced binary tree, and the number of bits in n. It grows incredibly slowly: log₂(10⁹) ≈ 30.</p>
+<figure class="code" data-file="logs.py"><script type="text/x-python">
+import math
+
+def halvings(n):
+    steps = 0
+    while n > 1:
+        n //= 2
+        steps += 1
+    return steps
+
+for n in [8, 1000, 10**6, 10**9, 10**18]:
+    print(f"n = {n:<20} halvings = {halvings(n):2}  log2(n) = {math.log2(n):6.2f}  bits = {n.bit_length()}")
+
+# The log rules you will use
+a, b = 1024, 32
+print(math.log2(a * b), math.log2(a) + math.log2(b))   # log(ab) = log a + log b
+print(math.log2(a ** 3), 3 * math.log2(a))             # log(a^k) = k log a
+print(round(math.log(1000, 10), 6), math.log2(1000) / math.log2(10))   # change of base
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>n = 8                    halvings =  3  log2(n) =   3.00  bits = 4
+n = 1000                 halvings =  9  log2(n) =   9.97  bits = 10
+n = 1000000              halvings = 19  log2(n) =  19.93  bits = 20
+n = 1000000000           halvings = 29  log2(n) =  29.90  bits = 30
+n = 1000000000000000000  halvings = 59  log2(n) =  59.79  bits = 60
+15.0 15.0
+30.0 30.0
+3.0 3.0</pre></figure>
+
+<h2>Growth rates</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="m4a">
+  <title id="m4a">Curves of log n, n, n log n, n squared and 2 to the n; the faster curves leave the chart quickly</title>
+  <path d="M50 230 H620 M50 230 V20" stroke="#4a5468" stroke-width="1.5"/>
+  <path d="M50 228 C 150 205, 300 200, 600 195" fill="none" stroke="#06a77d" stroke-width="3"/>
+  <path d="M50 230 L600 120" fill="none" stroke="#3a86ff" stroke-width="3"/>
+  <path d="M50 230 C 250 180, 450 110, 600 50" fill="none" stroke="#8338ec" stroke-width="3"/>
+  <path d="M50 230 C 200 220, 300 120, 360 20" fill="none" stroke="#ff9f1c" stroke-width="3"/>
+  <path d="M50 230 C 140 228, 190 200, 215 20" fill="none" stroke="#ff5a5f" stroke-width="3"/>
+  <g font-size="13" font-weight="800"><text x="560" y="188" fill="#06a77d">log n</text><text x="560" y="114" fill="#3a86ff">n</text><text x="540" y="46" fill="#8338ec">n log n</text><text x="368" y="30" fill="#ff9f1c">n²</text><text x="222" y="30" fill="#ff5a5f">2ⁿ</text></g>
+  <g font-size="12" class="svg-ink2" fill="#4a5468"><text x="560" y="250">input size n →</text><text x="10" y="30">time</text></g>
+</svg>
+<figcaption><b>Figure 4.1</b> Shapes, not exact values: for large n, the order of the curves never changes.</figcaption>
+</figure>
+<p><b>f(n) = O(g(n))</b> means: beyond some n, f(n) ≤ c·g(n) for a constant c (an upper bound). <b>Ω</b> is the matching lower bound, and <b>Θ</b> means both. We drop constants and smaller terms: 3n² + 100n + 7 = Θ(n²), because for large n the n² term dominates.</p>
+<figure class="code" data-file="growth.py"><script type="text/x-python">
+import math
+
+print(f"{'n':>8} {'log2 n':>7} {'n log2 n':>10} {'n^2':>14} {'2^n':>8}")
+for n in [10, 100, 1000, 10**5, 10**6]:
+    two_n = f"{2 ** n:.1e}" if n <= 1000 else "huge"
+    print(f"{n:>8} {math.log2(n):>7.1f} {n * math.log2(n):>10.0f} {n * n:>14} {two_n:>8}")
+
+ops_per_second = 10**8
+for name, ops in [("n log n", 10**6 * 20), ("n^2", 10**12)]:
+    print(f"n = 10^6 with {name}: about {ops / ops_per_second:,.1f} seconds")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>       n  log2 n   n log2 n            n^2      2^n
+      10     3.3         33            100  1.0e+03
+     100     6.6        664          10000  1.3e+30
+    1000    10.0       9966        1000000 1.1e+301
+  100000    16.6    1660964    10000000000     huge
+ 1000000    19.9   19931569  1000000000000     huge
+n = 10^6 with n log n: about 0.2 seconds
+n = 10^6 with n^2: about 10,000.0 seconds</pre></figure>
+
+<h2>Sums you need</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Sum</th><th>Closed form</th><th>Shows up in</th></tr>
+  <tr><td>1 + 2 + … + n</td><td>n(n + 1)/2 = Θ(n²)</td><td>nested loops where j runs to i; bubble/insertion sort</td></tr>
+  <tr><td>1 + 2 + 4 + … + 2ᵏ</td><td>2ᵏ⁺¹ − 1</td><td>doubling arrays (amortised O(1) push), full binary trees</td></tr>
+  <tr><td>1 + r + r² + … (r &lt; 1)</td><td>1/(1 − r)</td><td>n + n/2 + n/4 + … = 2n: e.g. building a heap, halving work</td></tr>
+  <tr><td>1 + 1/2 + 1/3 + … + 1/n</td><td>≈ ln n</td><td>loops <code>for j in range(0, n, i)</code> over all i; sieve analysis</td></tr>
+</table></div>
+
+<h2>Analysing loops by counting</h2>
+<figure class="code" data-file="count_loops.py"><script type="text/x-python">
+import math
+
+def count(n):
+    c = {"single": 0, "triangle": 0, "halving": 0, "harmonic": 0, "doubling_work": 0}
+    for i in range(n):
+        c["single"] += 1                      # O(n)
+    for i in range(n):
+        for j in range(i):
+            c["triangle"] += 1                # 0+1+...+(n-1) = n(n-1)/2: O(n^2)
+    i = n
+    while i > 1:
+        i //= 2
+        c["halving"] += 1                     # O(log n)
+    for i in range(1, n + 1):
+        for j in range(0, n, i):
+            c["harmonic"] += 1                # n/1 + n/2 + ... + n/n: O(n log n)
+    size = 1
+    while size < n:
+        c["doubling_work"] += size            # copy all elements on each doubling
+        size *= 2
+    return c
+
+n = 1024
+for name, v in count(n).items():
+    print(f"{name:14} {v:>8}")
+print(f"n(n-1)/2 = {n * (n - 1) // 2}, n*ln(n) = {n * math.log(n):.0f}, 2n = {2 * n}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>single             1024
+triangle         523776
+halving              10
+harmonic           8275
+doubling_work      1023
+n(n-1)/2 = 523776, n*ln(n) = 7098, 2n = 2048</pre></figure>
+<div class="box desi"><b>Exam corner</b><p>Classic questions: complexity of nested loops with dependent bounds; why binary search is O(log n); why <code>vector</code>/list append is amortised O(1) (the doubling sum is under 2n); the recurrence T(n) = 2T(n/2) + n = Θ(n log n) for merge sort (log n levels, n work per level).</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What is the complexity of <code>for i in range(n): for j in range(i, n, 2): ...</code>?
+    <details class="ans"><summary>Show answer</summary><p>The inner loop runs about (n − i)/2 times; summing gives about n²/4 = Θ(n²).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> How many comparisons does binary search need at most for n = 10⁶? For 10⁹?
+    <details class="ans"><summary>Show answer</summary><p>About ⌈log₂(n + 1)⌉: 20 and 30.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Show 5n³ + 2n + 9 = O(n³) by giving constants c and n₀.
+    <details class="ans"><summary>Show answer</summary><p>For n ≥ 1, 2n ≤ 2n³ and 9 ≤ 9n³, so the sum ≤ 16n³: c = 16, n₀ = 1.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>log₂ n = number of halvings ≈ number of bits; log₂(10⁹) ≈ 30.</li>
+    <li>O is an upper bound, Ω lower, Θ both; drop constants and lower terms.</li>
+    <li>Key sums: n(n+1)/2, 2ᵏ⁺¹ − 1, n + n/2 + … = 2n, harmonic ≈ ln n.</li>
+    <li>Count loop iterations to get complexity; about 10⁸ simple operations per second.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Values, Types and Variables · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 2 of JavaScript, Clearly: the primitive types, number and BigInt, null and undefined, typeof, let and const, == versus ===, type coercion and truthiness." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#e0b800;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 2</div>
+  <h1>Values, Types and Variables</h1>
+  <p>JavaScript has seven primitive types and one kind of object. It converts between types eagerly, which is convenient and also the source of its most famous surprises. Learn the rules once and they stop being surprises.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>know the primitive types and inspect them with <code>typeof</code>;</li>
+    <li>understand JavaScript's single <code>number</code> type and <code>BigInt</code>;</li>
+    <li>tell <code>null</code> from <code>undefined</code>;</li>
+    <li>declare with <code>const</code> and <code>let</code> (and why not <code>var</code>);</li>
+    <li>use <code>===</code>, understand coercion and truthiness.</li>
+  </ul>
+</div>
+
+<h2>The types</h2>
+<figure class="code" data-file="types.js"><script type="text/x-js">
+const values = [42, 3.14, "NIT", true, null, undefined, 12n, Symbol("id"), [1, 2], { a: 1 }, function () {}];
+for (const v of values) {
+  console.log(String(v).padEnd(14), typeof v);
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>42             number
+3.14           number
+NIT            string
+true           boolean
+null           object
+undefined      undefined
+12             bigint
+Symbol(id)     symbol
+1,2            object
+[object Object] object
+function () {} function</pre></figure>
+<ul>
+  <li>Seven <b>primitives</b>: <code>number</code>, <code>bigint</code>, <code>string</code>, <code>boolean</code>, <code>undefined</code>, <code>null</code>, <code>symbol</code>. Primitives are immutable values.</li>
+  <li>Everything else, arrays and functions included, is an <b>object</b>.</li>
+  <li><code>typeof null === "object"</code> is a bug from 1995 that can never be fixed without breaking the web. Test for null with <code>v === null</code>.</li>
+</ul>
+
+<h2>Numbers</h2>
+<p>All ordinary numbers are 64-bit floating point (C's <code>double</code>). Integers are exact up to 2<sup>53</sup> − 1 (<code>Number.MAX_SAFE_INTEGER</code>); beyond that, use <code>BigInt</code> (an <code>n</code> suffix).</p>
+<figure class="code" data-file="numbers.js"><script type="text/x-js">
+console.log(7 / 2, Math.floor(7 / 2), Math.trunc(-7 / 2), 7 % 3, 2 ** 10);
+console.log(0.1 + 0.2, (0.1 + 0.2).toFixed(2), Math.abs(0.1 + 0.2 - 0.3) < Number.EPSILON);
+console.log(Number.MAX_SAFE_INTEGER, 2 ** 53 + 1);          // the second is NOT exact
+console.log(2n ** 64n, 9007199254740993n + 2n);             // BigInt is exact
+console.log(1 / 0, -1 / 0, 0 / 0, Number.isNaN(0 / 0));
+console.log(parseInt("42px"), Number("42px"), parseFloat("8.75 cgpa"), Number(""), +"3.5");
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3.5 3 -3 1 1024
+0.30000000000000004 0.30 true
+9007199254740991 9007199254740992
+18446744073709551616 9007199254740995
+Infinity -Infinity NaN true
+42 NaN 8.75 0 3.5</pre></figure>
+<div class="box warn"><b>Watch out: NaN</b><p><code>NaN</code> (“not a number”) results from invalid arithmetic like <code>0 / 0</code> or <code>Number("abc")</code>. It is the only value not equal to itself: <code>NaN === NaN</code> is <code>false</code>. Test with <code>Number.isNaN(x)</code>.</p></div>
+
+<h2>null and undefined</h2>
+<p><code>undefined</code> means “no value was given”: an unassigned variable, a missing property, a missing argument, a function without <code>return</code>. <code>null</code> means “intentionally empty”, set by a programmer. The <b>nullish</b> operators handle both:</p>
+<figure class="code" data-file="nullish.js"><script type="text/x-js">
+let x;
+const student = { name: "Ram", address: null };
+console.log(x, student.age, student.address);
+
+console.log(student.age ?? "age unknown");          // ?? : default only for null/undefined
+console.log(0 ?? 42, 0 || 42);                      // || also replaces 0, "" and false!
+console.log(student.address?.city);                 // ?. : stop safely at null/undefined
+console.log(student.profile?.links?.github ?? "no github");
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>undefined undefined null
+age unknown
+0 42
+undefined
+no github</pre></figure>
+
+<h2>let, const and var</h2>
+<p>Use <code>const</code> by default and <code>let</code> when a variable must be reassigned. <code>var</code> is the old keyword: it ignores block scope and is “hoisted” in confusing ways (Chapter 6), so modern code avoids it.</p>
+<figure class="code" data-file="constlet.js"><script type="text/x-js">
+const marks = [72, 88];
+marks.push(95);                 // allowed: const stops REASSIGNMENT, not mutation
+console.log(marks);
+
+let count = 0;
+for (let i = 0; i < 3; i++) count += i;
+console.log(count);
+
+{
+  const inner = "only inside this block";
+}
+console.log(typeof inner);      // inner does not exist out here
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[72,88,95]
+3
+undefined</pre></figure>
+
+<h2>Equality and coercion</h2>
+<p><code>===</code> (strict equality) compares type and value with no conversion. <code>==</code> (loose equality) converts types first, following rules that produce famous oddities. Always use <code>===</code> and <code>!==</code>.</p>
+<figure class="code" data-file="equality.js"><script type="text/x-js">
+console.log(1 === 1, "1" === 1, "1" == 1, 0 == "", null == undefined, null === undefined);
+console.log("5" + 3, "5" - 3, "5" * "2", true + 1, [] + [], [1, 2] + [3]);
+console.log([10, 9, 1].sort());                     // sort() compares as STRINGS by default
+console.log([10, 9, 1].sort((a, b) => a - b));       // numeric sort needs a comparator
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>true false true true true false
+53 2 10 2  1,23
+[1,10,9]
+[1,9,10]</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="js2a">
+  <title id="js2a">Falsy values versus truthy values</title>
+  <rect x="20" y="20" width="290" height="130" rx="14" fill="#ff5a5f" opacity=".15" stroke="#ff5a5f"/>
+  <rect x="330" y="20" width="290" height="130" rx="14" fill="#06a77d" opacity=".15" stroke="#06a77d"/>
+  <g font-size="14" font-weight="800"><text x="40" y="46" fill="#ff5a5f">falsy (exactly these 8)</text><text x="350" y="46" fill="#06a77d">truthy (everything else)</text></g>
+  <g font-family="monospace" font-size="13" class="svg-ink" fill="#1d2330">
+    <text x="40" y="78">false   0   -0   0n</text>
+    <text x="40" y="102">""   null   undefined</text>
+    <text x="40" y="126">NaN</text>
+    <text x="350" y="78">"0"   "false"   " "</text>
+    <text x="350" y="102">[]   {}   -1   Infinity</text>
+    <text x="350" y="126">function () {}</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.1</b> In <code>if (x)</code>, only the eight falsy values count as false. Note that an empty array <code>[]</code> is <b>truthy</b> (unlike Python).</figcaption>
+</figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Predict <code>typeof "5"</code>, <code>typeof 5</code>, <code>typeof NaN</code>, <code>typeof []</code>, <code>Array.isArray([])</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>"string"</code>, <code>"number"</code>, <code>"number"</code> (yes, NaN is a number), <code>"object"</code>, <code>true</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Why does <code>if (marks.length)</code> work as “if the array is not empty”, while <code>if (marks)</code> does not?
+    <details class="ans"><summary>Show answer</summary><p><code>marks.length</code> is 0 (falsy) for an empty array; but every array object, even <code>[]</code>, is truthy.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> A form gives you the string <code>"007"</code>. Convert it safely to a number and reject inputs like <code>"7a"</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>const n = Number(s.trim()); if (s.trim() === "" || !Number.isInteger(n)) reject;</code> — <code>Number("007")</code> is 7 and <code>Number("7a")</code> is NaN (while <code>parseInt("7a")</code> would wrongly give 7).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Seven primitives plus objects; <code>typeof</code> inspects (with the <code>null</code> quirk).</li>
+    <li>One <code>number</code> type (64-bit float, exact integers to 2<sup>53</sup>); <code>BigInt</code> for bigger; watch <code>NaN</code>.</li>
+    <li><code>undefined</code> = not set, <code>null</code> = deliberately empty; use <code>??</code> and <code>?.</code>.</li>
+    <li><code>const</code> by default, <code>let</code> when reassigning, never <code>var</code>.</li>
+    <li>Use <code>===</code>; know that <code>+</code> concatenates strings and that only eight values are falsy.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

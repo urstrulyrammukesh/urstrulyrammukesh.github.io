@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D. Projects to Build · C, Clearly</title>
+  <meta name="description" content="Appendix D of C, Clearly: ten guided C projects from a bank ledger and student records to an expression calculator, tic-tac-toe AI, maze solver, image filters and a tiny Unix shell, with milestones and a complete worked example." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="D">
+<main class="chapter">
+
+<header class="ch-head" data-num="D" style="--c1:#3a86ff;--c2:#8338ec">
+  <div class="part">Appendices · Appendix D</div>
+  <h1>Projects to Build</h1>
+  <p>Reading teaches you C; building things makes you a programmer. Ten projects, from a weekend to a few weeks each, every one using the chapters you have read. Put them on GitHub: they make a strong portfolio.</p>
+</header>
+
+<div class="box tip"><b>How to approach a project</b><p>1. Get the smallest version working end to end. 2. Add one feature at a time, compiling with <code>-Wall -Wextra -fsanitize=address,undefined</code> after every change. 3. Write a few tests for the tricky functions (Chapter 17). 4. Split the code into modules once it passes ~200 lines (Chapter 14). 5. Write a short README with how to build, how to use it, and a screenshot of the output.</p></div>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>#</th><th>Project</th><th>Level</th><th>Uses chapters</th></tr>
+  <tr><td>1</td><td>Bank account ledger (worked example below)</td><td><span class="lvl e" style="color:#fff;padding:1px 7px;border-radius:99px">EASY</span></td><td>4, 6, 8, 11</td></tr>
+  <tr><td>2</td><td>Student record manager with files</td><td><span class="lvl e" style="color:#fff;padding:1px 7px;border-radius:99px">EASY</span></td><td>11, 12, 16</td></tr>
+  <tr><td>3</td><td>Expression calculator (shunting-yard)</td><td><span class="lvl m" style="color:#fff;padding:1px 7px;border-radius:99px">MEDIUM</span></td><td>8, 20</td></tr>
+  <tr><td>4</td><td>Tic-tac-toe with an unbeatable AI</td><td><span class="lvl m" style="color:#fff;padding:1px 7px;border-radius:99px">MEDIUM</span></td><td>5, 7</td></tr>
+  <tr><td>5</td><td>Word frequency analyser</td><td><span class="lvl m" style="color:#fff;padding:1px 7px;border-radius:99px">MEDIUM</span></td><td>16, 22, 24</td></tr>
+  <tr><td>6</td><td>Maze generator and solver</td><td><span class="lvl m" style="color:#fff;padding:1px 7px;border-radius:99px">MEDIUM</span></td><td>7, 20, 23</td></tr>
+  <tr><td>7</td><td>Image filters on PPM files</td><td><span class="lvl m" style="color:#fff;padding:1px 7px;border-radius:99px">MEDIUM</span></td><td>12, 13, 16</td></tr>
+  <tr><td>8</td><td>Text editor buffer (gap buffer) with undo</td><td><span class="lvl h" style="color:#fff;padding:1px 7px;border-radius:99px">HARD</span></td><td>12, 19, 20</td></tr>
+  <tr><td>9</td><td>A tiny Unix shell</td><td><span class="lvl h" style="color:#fff;padding:1px 7px;border-radius:99px">HARD</span></td><td>8, 10, 12, 16</td></tr>
+  <tr><td>10</td><td>Multithreaded file hasher / log analyser</td><td><span class="lvl h" style="color:#fff;padding:1px 7px;border-radius:99px">HARD</span></td><td>16, 22, 27, 28</td></tr>
+</table></div>
+
+<h2 class="no-num">Project 1 (worked example): a bank account ledger</h2>
+<p>The program reads commands from standard input, one per line: <code>deposit 500</code>, <code>withdraw 200</code>, <code>balance</code>, <code>history</code>, <code>quit</code>. Amounts are stored in <b>paise</b> as integers (never <code>double</code> for money), every command is validated, and withdrawals cannot overdraw the account. Read it, run it in the Lab, then extend it.</p>
+<figure class="code" data-file="ledger.c" data-stdin="deposit 1500.50\nwithdraw 200\nwithdraw 5000\ndeposit -3\nbalance\nfly 10\ndeposit 99.999\nhistory\nquit\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdbool.h>
+
+#define MAX_TX 100
+
+typedef struct {
+    char kind;            // 'D' deposit, 'W' withdrawal
+    long long paise;
+    long long balance_after;
+} Tx;
+
+typedef struct {
+    long long balance;    // in paise
+    Tx history[MAX_TX];
+    int count;
+} Account;
+
+// Parse "123", "123.4" or "123.45" rupees into paise. Rejects anything else.
+bool parse_rupees(const char *s, long long *paise)
+{
+    long long whole = 0, frac = 0;
+    int frac_digits = 0;
+    if (!isdigit((unsigned char)*s)) return false;
+    while (isdigit((unsigned char)*s)) {
+        whole = whole * 10 + (*s++ - '0');
+        if (whole > 10000000) return false;            // limit: 1 crore per transaction
+    }
+    if (*s == '.') {
+        s++;
+        while (isdigit((unsigned char)*s)) {
+            if (++frac_digits > 2) return false;       // no fractions of a paisa
+            frac = frac * 10 + (*s++ - '0');
+        }
+        if (frac_digits == 1) frac *= 10;
+    }
+    if (*s != '\0') return false;
+    *paise = whole * 100 + frac;
+    return *paise > 0;
+}
+
+void print_money(long long paise)
+{
+    printf("Rs %lld.%02lld", paise / 100, paise % 100);
+}
+
+bool record(Account *a, char kind, long long paise)
+{
+    if (a->count == MAX_TX) {
+        printf("error: history full\n");
+        return false;
+    }
+    if (kind == 'W' && paise > a->balance) {
+        printf("error: insufficient balance\n");
+        return false;
+    }
+    a->balance += kind == 'D' ? paise : -paise;
+    a->history[a->count++] = (Tx){kind, paise, a->balance};
+    printf("ok: %s ", kind == 'D' ? "deposited" : "withdrew");
+    print_money(paise);
+    printf(", balance ");
+    print_money(a->balance);
+    printf("\n");
+    return true;
+}
+
+int main(void)
+{
+    Account acc = {0};
+    char line[128];
+    while (fgets(line, sizeof line, stdin)) {
+        line[strcspn(line, "\n")] = '\0';
+        char cmd[16] = "", arg[64] = "";
+        int n = sscanf(line, "%15s %63s", cmd, arg);
+        if (n < 1) continue;                              // empty line
+        long long paise;
+        if (strcmp(cmd, "quit") == 0) {
+            break;
+        } else if (strcmp(cmd, "balance") == 0) {
+            printf("balance: ");
+            print_money(acc.balance);
+            printf("\n");
+        } else if (strcmp(cmd, "history") == 0) {
+            for (int i = 0; i < acc.count; i++) {
+                printf("%2d. %c ", i + 1, acc.history[i].kind);
+                print_money(acc.history[i].paise);
+                printf(" -> ");
+                print_money(acc.history[i].balance_after);
+                printf("\n");
+            }
+        } else if ((strcmp(cmd, "deposit") == 0 || strcmp(cmd, "withdraw") == 0) && n == 2) {
+            if (!parse_rupees(arg, &paise)) {
+                printf("error: invalid amount '%s'\n", arg);
+            } else {
+                record(&acc, cmd[0] == 'd' ? 'D' : 'W', paise);
+            }
+        } else {
+            printf("error: unknown command '%s'\n", cmd);
+        }
+    }
+    printf("goodbye, final balance ");
+    print_money(acc.balance);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>ok: deposited Rs 1500.50, balance Rs 1500.50
+ok: withdrew Rs 200.00, balance Rs 1300.50
+error: insufficient balance
+error: invalid amount '-3'
+balance: Rs 1300.50
+error: unknown command 'fly'
+error: invalid amount '99.999'
+ 1. D Rs 1500.50 -> Rs 1500.50
+ 2. W Rs 200.00 -> Rs 1300.50
+goodbye, final balance Rs 1300.50</pre></figure>
+<p><b>Extend it:</b> save and load the history with a file (Chapter 16); support several accounts in a hash table keyed by account number (Chapter 22); make the history a growable array instead of a fixed 100 (Chapter 12); add a <code>transfer A B amount</code> command; print a monthly statement with <code>strftime</code> dates.</p>
+
+<h2 class="no-num">Project 2: Student record manager</h2>
+<p><b>Goal:</b> add, list, search, update and delete student records (roll, name, branch, CGPA), saved in a file between runs.</p>
+<ol>
+  <li>Define <code>struct Student</code> and keep records in a growable array.</li>
+  <li>Build a menu loop with safe input (<code>fgets</code> + <code>strtol</code>/<code>strtod</code>).</li>
+  <li>Save to CSV on exit and load on start; reject malformed lines with a message.</li>
+  <li>Add search by roll (binary search after sorting) and by name prefix.</li>
+  <li>Add a report: class average, toppers per branch, grade distribution histogram.</li>
+</ol>
+<p><b>Stretch:</b> switch storage to a binary file with fixed-size records and update a single record in place with <code>fseek</code>.</p>
+
+<h2 class="no-num">Project 3: Expression calculator</h2>
+<p><b>Goal:</b> read lines like <code>(3 + 4) * 2 - 10 / 5</code> and print the result, with clear errors for bad input.</p>
+<ol>
+  <li>Write a <b>tokenizer</b> that turns the line into numbers, operators and parentheses.</li>
+  <li>Convert infix to postfix with Dijkstra's <b>shunting-yard</b> algorithm: an operator stack, output queue, precedence and associativity rules.</li>
+  <li>Evaluate the postfix with the stack evaluator from Chapter 20.</li>
+  <li>Report errors: unbalanced parentheses, division by zero, unknown symbols, with the column.</li>
+</ol>
+<p><b>Stretch:</b> variables (<code>x = 5</code>), functions (<code>sqrt</code>, <code>max</code>) via a dispatch table (Chapter 26), and unary minus.</p>
+
+<h2 class="no-num">Project 4: Tic-tac-toe with an unbeatable AI</h2>
+<p><b>Goal:</b> play against the computer, which never loses.</p>
+<ol>
+  <li>Store the board in <code>char board[9]</code>; print it; read moves 1–9 with validation.</li>
+  <li>Write <code>winner(board)</code> by checking the 8 winning lines from a table.</li>
+  <li>Implement <b>minimax</b>: recursively try every move, score win +1, loss −1, draw 0, and choose the best move assuming the opponent also plays perfectly.</li>
+  <li>Add alpha-beta pruning and count how many positions you save.</li>
+</ol>
+<p><b>Stretch:</b> Connect Four on a 6 × 7 board with a depth limit and a heuristic score.</p>
+
+<h2 class="no-num">Project 5: Word frequency analyser</h2>
+<p><b>Goal:</b> <code>./wordfreq book.txt 20</code> prints the 20 most common words with counts and a bar chart.</p>
+<ol>
+  <li>Read the file character by character, splitting words on non-letters and lower-casing them.</li>
+  <li>Count words in your own chaining hash table with resizing (Chapter 22).</li>
+  <li>Copy entries to an array and sort by count with <code>qsort</code>; print the top N.</li>
+  <li>Add a stop-word list (“the”, “and”, “of”…) loaded from a file.</li>
+</ol>
+<p><b>Stretch:</b> compare two texts (cosine similarity of their word counts), or find the most frequent two-word phrases.</p>
+
+<h2 class="no-num">Project 6: Maze generator and solver</h2>
+<p><b>Goal:</b> generate a random maze, print it with <code>#</code> walls, then show the shortest path.</p>
+<ol>
+  <li>Represent the maze as a 2-D <code>char</code> grid (odd dimensions).</li>
+  <li>Generate it with randomised DFS (“recursive backtracker”), using an explicit stack to avoid deep recursion.</li>
+  <li>Solve it with BFS from the entrance, storing each cell's parent; trace back and mark the path with <code>.</code>.</li>
+  <li>Accept a seed on the command line so mazes are reproducible.</li>
+</ol>
+<p><b>Stretch:</b> A* search with the Manhattan distance heuristic, and an animation that prints each step.</p>
+
+<h2 class="no-num">Project 7: Image filters on PPM files</h2>
+<p><b>Goal:</b> load a colour image, apply filters, save the result. The plain PPM format (<code>P3</code>/<code>P6</code>) is a tiny text header plus RGB bytes, perfect for C, and any image viewer or GIMP can open it.</p>
+<ol>
+  <li>Parse the header (<code>P6</code>, width, height, 255) and read the pixels into one heap block.</li>
+  <li>Implement greyscale, invert, brightness and horizontal flip.</li>
+  <li>Implement a 3 × 3 blur and an edge-detection (Sobel) filter with a separate output buffer, clamping values to 0–255.</li>
+  <li>Validate the file: reject huge dimensions and truncated data (Chapter 28).</li>
+</ol>
+<p><b>Stretch:</b> generate images from scratch: the Mandelbrot set, or a sunset gradient over a Dal Lake silhouette.</p>
+
+<h2 class="no-num">Project 8: A text editor buffer with undo</h2>
+<p><b>Goal:</b> the core of an editor: insert and delete text at a cursor efficiently, with unlimited undo.</p>
+<ol>
+  <li>Implement a <b>gap buffer</b>: one array with a movable “gap” at the cursor, so typing is O(1).</li>
+  <li>Support commands: move cursor, insert string, delete n characters, print buffer.</li>
+  <li>Record every edit on an <b>undo stack</b> (operation, position, text) and a redo stack.</li>
+  <li>Save and load files; count lines and words.</li>
+</ol>
+<p><b>Stretch:</b> search and replace with highlighting; compare performance with a naive array that shifts on every insert.</p>
+
+<h2 class="no-num">Project 9: A tiny Unix shell</h2>
+<p><b>Goal:</b> a program that reads commands like <code>ls -l /tmp</code> and runs them, the way <code>bash</code> does (Linux, macOS or WSL).</p>
+<ol>
+  <li>Read a line, split it into an <code>argv</code>-style array of words (Chapter 10).</li>
+  <li>Run external programs with <code>fork</code>, <code>execvp</code> and <code>waitpid</code>; print the exit status.</li>
+  <li>Implement built-ins that must run inside the shell itself: <code>cd</code>, <code>exit</code>, <code>history</code>.</li>
+  <li>Add output redirection (<code>&gt; file</code>) with <code>open</code> and <code>dup2</code>, and a single pipe (<code>a | b</code>) with <code>pipe</code>.</li>
+</ol>
+<p><b>Stretch:</b> background jobs with <code>&amp;</code>, handling <kbd>Ctrl</kbd>+<kbd>C</kbd> with signals, and quoting.</p>
+
+<h2 class="no-num">Project 10: Multithreaded log analyser</h2>
+<p><b>Goal:</b> analyse a large web-server log (millions of lines) using all CPU cores: requests per IP, status codes, busiest hours, and suspicious patterns.</p>
+<ol>
+  <li>Parse one log line format robustly; treat every field as untrusted input (Chapter 28).</li>
+  <li>Single-threaded version first: per-IP counts in a hash table, status-code histogram.</li>
+  <li>Split the file into N byte ranges aligned to line boundaries; each thread fills its own tables; merge at the end (Chapter 27).</li>
+  <li>Flag IPs with many 401/403/404 responses in a short window (a simple brute-force or scanning detector) and output a CSV report.</li>
+</ol>
+<p><b>Stretch:</b> measure the speed-up for 1, 2, 4, 8 threads and explain where it stops growing. This ties your C skills to cybersecurity, and makes an excellent portfolio and interview project.</p>
+
+<div class="box desi"><b>From the author</b><p>I am building these too, and you can follow my progress on my GitHub. If you build one of them, send me the link through the contact form on my portfolio: I would love to feature good student projects here.</p></div>
+
+</main>
+</body>
+</html>

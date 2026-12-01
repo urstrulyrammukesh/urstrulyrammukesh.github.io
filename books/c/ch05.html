@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Functions and the Call Stack · C, Clearly</title>
+  <meta name="description" content="Chapter 5 of C, Clearly: defining and declaring functions, parameters passed by value, return values, scope, the call stack, recursion and static locals." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#ff5a5f;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 5</div>
+  <h1>Functions and the Call Stack</h1>
+  <p>Functions let you name a piece of work and reuse it. Behind every call, the CPU builds a stack frame. Once you can picture the stack, recursion stops being magic.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>define, declare and call your own functions;</li>
+    <li>understand that C passes arguments <b>by value</b>, and what that means for your variables;</li>
+    <li>draw the call stack, frame by frame;</li>
+    <li>write recursive functions safely, and know when a loop is better;</li>
+    <li>use <code>static</code> local variables and split programs into small, testable pieces.</li>
+  </ul>
+</div>
+
+<h2>Why functions?</h2>
+<p>Imagine writing the prime test from Chapter 4 five times in one program. Every copy is a place for a bug to hide, and fixing it means fixing five places. A <b>function</b> packages that work once, gives it a name, and lets you <b>call</b> it whenever you need it. Good functions are short, do one thing, and have a name that says what that thing is: <code>is_prime</code>, <code>average</code>, <code>print_report</code>.</p>
+
+<h2>Defining and calling a function</h2>
+<figure class="code" data-file="square.c"><script type="text/x-c">
+#include <stdio.h>
+
+// return type   name    parameter list
+   int           square( int n )
+{
+    return n * n;              // the value handed back to the caller
+}
+
+int main(void)
+{
+    int a = square(7);         // call: 7 is the argument
+    printf("square(7) = %d\n", a);
+    printf("square(3) + square(4) = %d\n", square(3) + square(4));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>square(7) = 49
+square(3) + square(4) = 25</pre></figure>
+
+<ul>
+  <li>The <b>return type</b> (<code>int</code>) is the type of the value the function gives back. Use <code>void</code> if it returns nothing.</li>
+  <li>The <b>parameters</b> (<code>int n</code>) are local variables that receive copies of the <b>arguments</b> at each call.</li>
+  <li><code>return expression;</code> ends the function immediately and hands the value back. A <code>void</code> function may use a bare <code>return;</code> to leave early.</li>
+  <li>A call such as <code>square(3)</code> is an expression, so you can use it anywhere a value is allowed.</li>
+</ul>
+
+<h3>Declarations (prototypes)</h3>
+<p>C reads your file from top to bottom. To call a function that is defined <b>later</b> in the file (or in another file), the compiler must first see a <b>declaration</b>, also called a <b>prototype</b>: the header line followed by a semicolon.</p>
+<figure class="code" data-file="prototype.c"><script type="text/x-c">
+#include <stdio.h>
+
+double average(int a, int b, int c);   // prototype: promise of a definition
+
+int main(void)
+{
+    printf("average = %.2f\n", average(70, 85, 91));
+    return 0;
+}
+
+double average(int a, int b, int c)    // the definition
+{
+    return (a + b + c) / 3.0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>average = 82.00</pre></figure>
+<p>Header files such as <code>&lt;stdio.h&gt;</code> are mostly lists of prototypes. When you split your own programs into several files (Chapter 14) you will write headers full of prototypes too.</p>
+
+<div class="box warn"><b>Watch out: empty parentheses</b><p>Before C23, <code>int f()</code> meant “a function taking <i>unknown</i> arguments”, and the compiler would not check calls. Write <code>int f(void)</code> for a function that takes no arguments. (C23 finally makes <code>()</code> mean “no arguments”, but <code>(void)</code> works everywhere.)</p></div>
+
+<h2>Arguments are passed by value</h2>
+<p>When you call a function, each argument is <b>evaluated</b> and its value is <b>copied</b> into the parameter. The function works on its own copy. Changing the copy does not change the caller's variable. The classic demonstration is a swap that does not swap:</p>
+
+<figure class="code" data-file="swap_fail.c"><script type="text/x-c">
+#include <stdio.h>
+
+void swap(int a, int b)
+{
+    int t = a;
+    a = b;
+    b = t;
+    printf("inside swap:  a=%d b=%d\n", a, b);
+}
+
+int main(void)
+{
+    int x = 1, y = 2;
+    swap(x, y);
+    printf("back in main: x=%d y=%d\n", x, y);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>inside swap:  a=2 b=1
+back in main: x=1 y=2</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="s1t">
+  <title id="s1t">Pass by value: swap receives copies of x and y</title>
+  <defs><marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <rect x="20" y="20" width="250" height="190" rx="14" fill="#e9e4d8"/>
+  <text x="145" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#1d2330">main's variables</text>
+  <rect x="50" y="70" width="80" height="50" rx="8" fill="#3a86ff"/><text x="90" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">1</text>
+  <text x="90" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">x</text>
+  <rect x="160" y="70" width="80" height="50" rx="8" fill="#3a86ff"/><text x="200" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">2</text>
+  <text x="200" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">y</text>
+  <text x="145" y="186" text-anchor="middle" font-size="12.5" fill="#06a77d" font-weight="700">never touched ✓</text>
+  <rect x="370" y="20" width="250" height="190" rx="14" fill="#fff0e0"/>
+  <text x="495" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#b86a00">swap's own copies</text>
+  <rect x="400" y="70" width="80" height="50" rx="8" fill="#ff9f1c"/><text x="440" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">2</text>
+  <text x="440" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">a</text>
+  <rect x="510" y="70" width="80" height="50" rx="8" fill="#ff9f1c"/><text x="550" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">1</text>
+  <text x="550" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">b</text>
+  <text x="495" y="186" text-anchor="middle" font-size="12.5" fill="#b86a00" font-weight="700">swapped, then thrown away</text>
+  <path d="M272 95 H366" stroke="#4a5468" stroke-width="2" marker-end="url(#s1a)"/>
+  <text x="320" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="#4a5468">copy</text>
+</svg>
+<figcaption><b>Figure 5.1</b> <code>swap(x, y)</code> copies 1 and 2 into <code>a</code> and <code>b</code>. When <code>swap</code> returns, its copies disappear.</figcaption>
+</figure>
+
+<p>To let a function change the caller's variables, you pass their <b>addresses</b> instead: <code>swap(&amp;x, &amp;y)</code> with parameters of type <code>int *</code>. That is the subject of Chapter 9, and the working swap is the first program there. For now, the rule to remember: <b>a function cannot change your variables unless you give it their addresses</b>. It can, however, <i>return</i> a new value, which is often the cleaner design.</p>
+
+<div class="box desi"><b>Exam corner</b><p>“Call by value vs call by reference”: C only has call by value. “Call by reference” in C means passing a <b>pointer by value</b>: the address is copied, but both copies point to the same variable. Arrays look like an exception (a function <i>can</i> change an array you pass it), but that is because an array argument turns into a pointer to its first element (Chapter 10).</p></div>
+
+<h2>Scope: where a name is visible</h2>
+<p>A variable declared inside a block <code>{ … }</code> is <b>local</b> to that block: it exists from its declaration to the closing brace, and nobody outside can see it. Parameters are local to their function. Two functions can therefore both have a variable called <code>i</code> without any conflict.</p>
+<figure class="code" data-file="scope.c"><script type="text/x-c">
+#include <stdio.h>
+
+int counter = 100;            // global: visible in the whole file (avoid when you can)
+
+void show(void)
+{
+    int counter = 5;          // a different variable that hides the global one
+    printf("in show: %d\n", counter);
+}
+
+int main(void)
+{
+    show();
+    printf("global: %d\n", counter);
+    {
+        int counter = 42;     // inner block: hides the global again
+        printf("inner block: %d\n", counter);
+    }
+    printf("global again: %d\n", counter);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>in show: 5
+global: 100
+inner block: 42
+global again: 100</pre></figure>
+<div class="box tip"><b>Good habit</b><p>Declare variables in the smallest scope that works, as close to their first use as possible. Avoid global variables: any function can change them, which makes bugs hard to trace. Pass values in as parameters and return results instead.</p></div>
+
+<h2>The call stack</h2>
+<p>Every time a function is called, the program reserves a block of memory for that call, called a <b>stack frame</b>. It holds the parameters, the local variables and the <b>return address</b> (where to continue in the caller). Frames are stacked on top of each other like plates: the newest call is on top, and when it returns its frame is removed. That is why local variables vanish after a function returns.</p>
+
+<figure class="code" data-file="stack_demo.c"><script type="text/x-c">
+#include <stdio.h>
+
+int add_one(int v)
+{
+    int r = v + 1;
+    return r;
+}
+
+int twice_plus_one(int n)
+{
+    int doubled = n * 2;
+    return add_one(doubled);
+}
+
+int main(void)
+{
+    int result = twice_plus_one(5);
+    printf("result = %d\n", result);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>result = 11</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 300" role="img" aria-labelledby="s2t">
+  <title id="s2t">The call stack growing as main calls twice_plus_one which calls add_one</title>
+  <g font-size="12.5" text-anchor="middle" font-weight="700" fill="#7a8396">
+    <text x="105" y="290">1. in main</text><text x="320" y="290">2. main → twice_plus_one</text><text x="535" y="290">3. … → add_one</text>
+  </g>
+  <g font-family="monospace" font-size="13">
+    <rect x="30" y="214" width="150" height="56" rx="10" fill="#3a86ff"/>
+    <text x="105" y="238" text-anchor="middle" fill="#fff" font-weight="800">main</text><text x="105" y="258" text-anchor="middle" fill="#fff">result = ?</text>
+
+    <rect x="245" y="214" width="150" height="56" rx="10" fill="#3a86ff"/>
+    <text x="320" y="238" text-anchor="middle" fill="#fff" font-weight="800">main</text><text x="320" y="258" text-anchor="middle" fill="#fff">result = ?</text>
+    <rect x="245" y="150" width="150" height="58" rx="10" fill="#8338ec"/>
+    <text x="320" y="172" text-anchor="middle" fill="#fff" font-weight="800">twice_plus_one</text><text x="320" y="190" text-anchor="middle" fill="#fff">n = 5</text><text x="320" y="204" text-anchor="middle" fill="#fff" font-size="11">doubled = 10</text>
+
+    <rect x="460" y="214" width="150" height="56" rx="10" fill="#3a86ff"/>
+    <text x="535" y="238" text-anchor="middle" fill="#fff" font-weight="800">main</text><text x="535" y="258" text-anchor="middle" fill="#fff">result = ?</text>
+    <rect x="460" y="150" width="150" height="58" rx="10" fill="#8338ec"/>
+    <text x="535" y="172" text-anchor="middle" fill="#fff" font-weight="800">twice_plus_one</text><text x="535" y="190" text-anchor="middle" fill="#fff">n = 5</text><text x="535" y="204" text-anchor="middle" fill="#fff" font-size="11">doubled = 10</text>
+    <rect x="460" y="86" width="150" height="58" rx="10" fill="#ff5a5f"/>
+    <text x="535" y="108" text-anchor="middle" fill="#fff" font-weight="800">add_one</text><text x="535" y="126" text-anchor="middle" fill="#fff">v = 10</text><text x="535" y="140" text-anchor="middle" fill="#fff" font-size="11">r = 11 → return</text>
+  </g>
+  <path d="M620 80 V30" stroke="#06a77d" stroke-width="3" marker-end="url(#s1a)"/>
+  <text x="600" y="24" font-size="12" font-weight="800" fill="#06a77d" text-anchor="end">stack grows with each call</text>
+  <text x="30" y="40" font-size="13" fill="#4a5468" class="svg-ink2">Returns pop frames in reverse order:</text>
+  <text x="30" y="60" font-size="13" fill="#4a5468" class="svg-ink2">add_one → 11, twice_plus_one → 11,</text>
+  <text x="30" y="80" font-size="13" fill="#4a5468" class="svg-ink2">then main stores result = 11.</text>
+</svg>
+<figcaption><b>Figure 5.2</b> Each call pushes a frame; each return pops one. (Real frames also hold the return address and saved registers.)</figcaption>
+</figure>
+
+<div class="box danger"><b>Danger: returning the address of a local</b><p>Because a frame disappears when its function returns, a pointer to a local variable is useless (and dangerous) after the return. A function must never return the address of one of its own locals. Chapter 12 shows how to return memory that outlives the call, using <code>malloc</code>.</p></div>
+
+<h2>Recursion</h2>
+<p>A function may call <b>itself</b>. That is <b>recursion</b>, and it fits problems that contain smaller copies of themselves. Every recursive function needs two parts:</p>
+<ol>
+  <li>a <b>base case</b> that answers directly, without recursion;</li>
+  <li>a <b>recursive case</b> that reduces the problem and calls itself on the smaller problem.</li>
+</ol>
+<figure class="code" data-file="factorial.c"><script type="text/x-c">
+#include <stdio.h>
+
+long long factorial(int n)
+{
+    if (n <= 1) {
+        return 1;                        // base case
+    }
+    return n * factorial(n - 1);         // recursive case: smaller n
+}
+
+int main(void)
+{
+    for (int n = 0; n <= 6; n++) {
+        printf("%d! = %lld\n", n, factorial(n));
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0! = 1
+1! = 1
+2! = 2
+3! = 6
+4! = 24
+5! = 120
+6! = 720</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="s3t">
+  <title id="s3t">Trace of factorial(4): calls going down, results coming back up</title>
+  <defs><marker id="s3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker>
+        <marker id="s3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#06a77d"/></marker></defs>
+  <g font-family="monospace" font-size="14" font-weight="700" fill="#fff">
+    <rect x="40" y="16" width="230" height="40" rx="10" fill="#ff5a5f"/><text x="56" y="41">factorial(4) = 4 * f(3)</text>
+    <rect x="100" y="76" width="230" height="40" rx="10" fill="#ff7a5f"/><text x="116" y="101">factorial(3) = 3 * f(2)</text>
+    <rect x="160" y="136" width="230" height="40" rx="10" fill="#ff9f1c"/><text x="176" y="161">factorial(2) = 2 * f(1)</text>
+    <rect x="220" y="196" width="230" height="40" rx="10" fill="#06a77d"/><text x="236" y="221">factorial(1) = 1   base!</text>
+  </g>
+  <g stroke-width="2" fill="none">
+    <path d="M70 56 V92 H96" stroke="#ff5a5f" marker-end="url(#s3a)"/><path d="M130 116 V152 H156" stroke="#ff5a5f" marker-end="url(#s3a)"/><path d="M190 176 V212 H216" stroke="#ff5a5f" marker-end="url(#s3a)"/>
+    <path d="M454 216 C520 216 520 156 394 156" stroke="#06a77d" marker-end="url(#s3b)"/>
+    <path d="M394 156 C560 156 560 96 334 96" stroke="#06a77d" marker-end="url(#s3b)"/>
+    <path d="M334 96 C600 96 600 36 274 36" stroke="#06a77d" marker-end="url(#s3b)"/>
+  </g>
+  <g font-size="13" font-weight="800" fill="#06a77d">
+    <text x="522" y="190">returns 1 → 2·1 = 2</text><text x="560" y="130">→ 3·2 = 6</text><text x="590" y="70" text-anchor="end">→ 4·6 = 24</text>
+  </g>
+</svg>
+<figcaption><b>Figure 5.3</b> Calls go down (red) until the base case; answers come back up (green), one multiplication per frame.</figcaption>
+</figure>
+
+<h3>Towers of Hanoi</h3>
+<p>Some problems are almost impossible to solve with plain loops but take three lines with recursion. Move <i>n</i> discs from peg A to peg C using peg B, never placing a bigger disc on a smaller one. The idea: move the top <i>n − 1</i> discs out of the way to B, move the biggest disc to C, then move the <i>n − 1</i> discs from B onto it.</p>
+<figure class="code" data-file="hanoi.c"><script type="text/x-c">
+#include <stdio.h>
+
+int moves = 0;
+
+void hanoi(int n, char from, char to, char via)
+{
+    if (n == 0) {
+        return;                              // nothing to move
+    }
+    hanoi(n - 1, from, via, to);             // clear the way
+    printf("move disc %d: %c -> %c\n", n, from, to);
+    moves++;
+    hanoi(n - 1, via, to, from);             // put the rest back on top
+}
+
+int main(void)
+{
+    hanoi(3, 'A', 'C', 'B');
+    printf("%d moves (2^3 - 1)\n", moves);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>move disc 1: A -> C
+move disc 2: A -> B
+move disc 1: C -> B
+move disc 3: A -> C
+move disc 1: B -> A
+move disc 2: B -> C
+move disc 1: A -> C
+7 moves (2^3 - 1)</pre></figure>
+
+<h3>Recursion or loop?</h3>
+<p>Every recursive call costs a frame. Deep recursion (say, a million levels) can overflow the stack and crash. And some recursions repeat work: the naive Fibonacci below computes <code>fib(30)</code> with more than two and a half million calls, while the loop from Chapter 4 needs 30 steps.</p>
+<figure class="code" data-file="fib_compare.c"><script type="text/x-c">
+#include <stdio.h>
+
+long long calls = 0;
+
+long long fib_slow(int n)
+{
+    calls++;
+    if (n < 2) {
+        return n;
+    }
+    return fib_slow(n - 1) + fib_slow(n - 2);   // recomputes the same values again and again
+}
+
+long long fib_fast(int n)
+{
+    long long a = 0, b = 1;
+    for (int i = 0; i < n; i++) {
+        long long t = a + b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+int main(void)
+{
+    long long slow = fib_slow(30);        // call first, so calls is final below
+    printf("fib_slow(30) = %lld using %lld calls\n", slow, calls);
+    printf("fib_fast(30) = %lld using 30 loop steps\n", fib_fast(30));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>fib_slow(30) = 832040 using 2692537 calls
+fib_fast(30) = 832040 using 30 loop steps</pre></figure>
+<div class="box warn"><b>Watch out: argument order</b><p>Notice that <code>fib_slow(30)</code> is called on its own line before the <code>printf</code>. C does <b>not</b> say in which order a function's arguments are evaluated, so <code>printf("%lld %lld", fib_slow(30), calls)</code> could read <code>calls</code> before or after the counting happened. Never rely on argument order.</p></div>
+<p>Use recursion when the problem is naturally recursive (trees, divide-and-conquer sorting, backtracking puzzles) and the depth is small. Use a loop for simple repetition. Chapter 24 shows how <b>memoisation</b> fixes slow recursions by remembering answers.</p>
+
+<div class="box desi"><b>Exam corner</b><p>Stack overflow happens when recursion has <b>no base case</b> or the base case is never reached, e.g. <code>factorial(-5)</code> with a test <code>n == 1</code>. That is why our base case uses <code>n &lt;= 1</code>.</p></div>
+
+<h2>static local variables</h2>
+<p>A normal local variable is created fresh at every call. A local declared <code>static</code> is created <b>once</b>, keeps its value between calls, and lives until the program ends, but it is still only visible inside its function.</p>
+<figure class="code" data-file="static_local.c"><script type="text/x-c">
+#include <stdio.h>
+
+int next_ticket(void)
+{
+    static int ticket = 1000;     // initialised once, before the first call
+    ticket++;
+    return ticket;
+}
+
+int main(void)
+{
+    for (int i = 0; i < 3; i++) {
+        printf("ticket %d\n", next_ticket());
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>ticket 1001
+ticket 1002
+ticket 1003</pre></figure>
+
+<h2>Designing good functions</h2>
+<ul>
+  <li><b>One job.</b> If you need “and” to describe what a function does, it probably wants to be two functions.</li>
+  <li><b>Short.</b> Aim for functions that fit on one screen.</li>
+  <li><b>Inputs in, result out.</b> Prefer parameters and return values over globals and printing. A function that <i>returns</i> the average is reusable; one that <i>prints</i> it is not.</li>
+  <li><b>Test it alone.</b> Small functions can be checked with a few calls in <code>main</code> before you build on them.</li>
+</ul>
+<figure class="code" data-file="functions_together.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+bool is_leap(int year)
+{
+    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+int days_in_month(int month, int year)
+{
+    switch (month) {
+    case 2:
+        return is_leap(year) ? 29 : 28;
+    case 4: case 6: case 9: case 11:
+        return 30;
+    default:
+        return 31;
+    }
+}
+
+int day_of_year(int day, int month, int year)
+{
+    int total = day;
+    for (int m = 1; m < month; m++) {
+        total += days_in_month(m, year);
+    }
+    return total;
+}
+
+int main(void)
+{
+    printf("2024 leap? %d, 1900 leap? %d, 2000 leap? %d\n", is_leap(2024), is_leap(1900), is_leap(2000));
+    printf("26 Jan 2026 is day %d of the year\n", day_of_year(26, 1, 2026));
+    printf("15 Aug 2026 is day %d of the year\n", day_of_year(15, 8, 2026));
+    printf("31 Dec 2024 is day %d of the year\n", day_of_year(31, 12, 2024));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2024 leap? 1, 1900 leap? 0, 2000 leap? 1
+26 Jan 2026 is day 26 of the year
+15 Aug 2026 is day 227 of the year
+31 Dec 2024 is day 366 of the year</pre></figure>
+<p>Three small functions, each easy to check on its own, combine into something useful. This is how all large programs are built.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>int max3(int a, int b, int c)</code> that returns the largest of three numbers.
+    <details class="ans"><summary>Show answer</summary><p><code>int max3(int a, int b, int c) { int m = a &gt; b ? a : b; return m &gt; c ? m : c; }</code></p></details></li>
+  <li><span class="lvl e">EASY</span> What does this print? <code>void f(int x) { x = 10; } int main(void) { int a = 3; f(a); printf("%d", a); }</code>
+    <details class="ans"><summary>Show answer</summary><p><code>3</code>. <code>f</code> changes its own copy.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a recursive <code>int sum_digits(int n)</code>, e.g. <code>sum_digits(4096)</code> = 19.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="sum_digits.c"><script type="text/x-c">
+#include <stdio.h>
+
+int sum_digits(int n)
+{
+    if (n < 10) {
+        return n;
+    }
+    return n % 10 + sum_digits(n / 10);
+}
+
+int main(void)
+{
+    printf("%d\n", sum_digits(4096));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>19</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a recursive <code>long long power(long long base, int exp)</code> that uses <b>fast exponentiation</b>: <code>x<sup>n</sup> = (x<sup>n/2</sup>)<sup>2</sup></code> for even n. How many calls does <code>power(2, 62)</code> need?
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="fast_power.c"><script type="text/x-c">
+#include <stdio.h>
+
+long long power(long long base, int exp)
+{
+    if (exp == 0) {
+        return 1;
+    }
+    long long half = power(base, exp / 2);
+    return exp % 2 == 0 ? half * half : half * half * base;
+}
+
+int main(void)
+{
+    printf("2^10 = %lld\n", power(2, 10));
+    printf("3^13 = %lld\n", power(3, 13));
+    printf("2^62 = %lld\n", power(2, 62));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2^10 = 1024
+3^13 = 1594323
+2^62 = 4611686018427387904</pre></figure>
+<p>About log<sub>2</sub>(62) + 1 ≈ 7 calls (62, 31, 15, 7, 3, 1, 0), instead of 62 multiplications.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Draw the call stack at its deepest point for <code>hanoi(2, 'A', 'C', 'B')</code>.
+    <details class="ans"><summary>Show answer</summary><p>From bottom to top: <code>main</code> → <code>hanoi(2,A,C,B)</code> → <code>hanoi(1,A,B,C)</code> → <code>hanoi(0,A,C,B)</code>. Four frames; the top one returns immediately.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write a recursive function that prints the binary form of a non-negative integer (e.g. 13 → <code>1101</code>) without arrays. Hint: print the higher bits first, i.e. recurse before printing.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="to_binary.c"><script type="text/x-c">
+#include <stdio.h>
+
+void print_binary(unsigned int n)
+{
+    if (n >= 2) {
+        print_binary(n / 2);     // higher bits first
+    }
+    printf("%u", n % 2);
+}
+
+int main(void)
+{
+    unsigned int tests[] = {0, 5, 13, 255, 1024};
+    for (int i = 0; i < 5; i++) {
+        printf("%u -> ", tests[i]);
+        print_binary(tests[i]);
+        printf("\n");
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0 -> 0
+5 -> 101
+13 -> 1101
+255 -> 11111111
+1024 -> 10000000000</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A function has a return type, a name and parameters; declare it (prototype) before calling it.</li>
+    <li>C passes arguments by value: the function gets copies. To change the caller's variables, pass addresses (Chapter 9).</li>
+    <li>Each call gets a stack frame for its parameters and locals; it disappears on return.</li>
+    <li>Recursion = base case + smaller recursive case. Watch the depth and repeated work.</li>
+    <li><code>static</code> locals keep their value between calls. Small, single-purpose functions make programs easy to test.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

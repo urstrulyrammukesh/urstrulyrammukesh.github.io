@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. Lists and Tuples · Python, Clearly</title>
+  <meta name="description" content="Chapter 6 of Python, Clearly: list operations and their cost, aliasing versus copying, sorting with keys, list comprehensions, 2-D lists and tuples with unpacking." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#ffb400;--c2:#ff5a5f">
+  <div class="part">Part II · Working with Data · Chapter 6</div>
+  <h1>Lists and Tuples</h1>
+  <p>The list is Python's workhorse: a growable array that holds anything. Learn its operations, their cost, the aliasing trap that catches every beginner, and the comprehension syntax that makes Python code so compact.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>create, index, slice and modify lists, and know which operations are fast;</li>
+    <li>tell <b>aliasing</b> from <b>copying</b>, including the 2-D list trap;</li>
+    <li>sort with <code>key</code> functions and use <code>min</code>, <code>max</code>, <code>sum</code>, <code>any</code>, <code>all</code>;</li>
+    <li>write list comprehensions;</li>
+    <li>use tuples and unpacking.</li>
+  </ul>
+</div>
+
+<h2>List basics</h2>
+<figure class="code" data-file="lists.py"><script type="text/x-python">
+marks = [72, 88, 95, 61]
+marks.append(79)              # add at the end
+marks.insert(0, 50)           # add at index 0
+print(marks, len(marks))
+
+marks[1] = 75                 # lists are mutable
+removed = marks.pop()         # remove and return the last item
+marks.remove(95)              # remove the first 95
+print(marks, removed)
+
+print(marks[1:3], marks[-1], 88 in marks, marks.index(88))
+print(sum(marks), min(marks), max(marks), sorted(marks), marks)
+marks.sort(reverse=True)      # sorts the list itself, returns None
+print(marks)
+print([1, 2] + [3], [0] * 5)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[50, 72, 88, 95, 61, 79] 6
+[50, 75, 88, 61] 79
+[75, 88] 61 True 2
+274 50 88 [50, 61, 75, 88] [50, 75, 88, 61]
+[88, 75, 61, 50]
+[1, 2, 3] [0, 0, 0, 0, 0]</pre></figure>
+<div class="box note"><b>A list is a growable array</b><p>Inside, a Python list is an array of pointers that grows by over-allocating, exactly like the growable array in <i>C, Clearly</i> Chapter 12. So <code>lst[i]</code>, <code>append</code> and <code>pop()</code> are O(1), but <code>insert(0, x)</code>, <code>pop(0)</code>, <code>remove(x)</code> and <code>x in lst</code> are O(n). Need fast adds at both ends? Use <code>collections.deque</code> (Chapter 10).</p></div>
+
+<h2>Aliasing versus copying</h2>
+<p><code>b = a</code> does not copy a list; it adds a second name for the <b>same</b> list (Chapter 2). Changing the list through <code>b</code> changes what <code>a</code> sees.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="py6a">
+  <title id="py6a">b = a makes two names for one list; c = a.copy() makes a separate list</title>
+  <defs><marker id="py6m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3776ab"/></marker></defs>
+  <g font-family="monospace" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="40" y="30" width="70" height="36" rx="18" fill="#3776ab"/><text x="75" y="54">a</text>
+    <rect x="40" y="90" width="70" height="36" rx="18" fill="#3776ab"/><text x="75" y="114">b</text>
+    <rect x="40" y="170" width="70" height="36" rx="18" fill="#3776ab"/><text x="75" y="194">c</text>
+    <rect x="260" y="54" width="220" height="48" rx="10" fill="#ff5a5f"/><text x="370" y="84">[1, 2, 3, 99]</text>
+    <rect x="260" y="164" width="220" height="48" rx="10" fill="#2ec4b6"/><text x="370" y="194">[1, 2, 3]</text>
+  </g>
+  <g stroke="#3776ab" stroke-width="2.5" fill="none" marker-end="url(#py6m)"><path d="M112 48 C190 48 200 70 256 74"/><path d="M112 108 C190 108 200 86 256 84"/><path d="M112 188 H256"/></g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468" font-family="monospace">
+    <text x="500" y="60">b = a</text><text x="500" y="80">b.append(99)</text><text x="500" y="100">→ a changed too!</text>
+    <text x="500" y="182">c = a.copy()</text><text x="500" y="202">→ independent</text>
+  </g>
+</svg>
+<figcaption><b>Figure 6.1</b> One list with two names (red) versus a real copy (teal).</figcaption>
+</figure>
+
+<figure class="code" data-file="aliasing.py"><script type="text/x-python">
+import copy
+
+a = [1, 2, 3]
+b = a                 # alias
+c = a.copy()          # shallow copy (same as a[:] or list(a))
+b.append(99)
+print(a, b, c, a is b, a is c)
+
+# The 2-D trap: [[0] * 3] * 3 repeats ONE inner list three times
+grid_bad = [[0] * 3] * 3
+grid_bad[0][0] = 5
+print(grid_bad)
+
+grid = [[0] * 3 for _ in range(3)]   # three separate inner lists
+grid[0][0] = 5
+print(grid)
+
+nested = [[1, 2], [3, 4]]
+shallow, deep = nested.copy(), copy.deepcopy(nested)
+nested[0].append(9)
+print(shallow, deep)                 # the shallow copy shares the inner lists
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[1, 2, 3, 99] [1, 2, 3, 99] [1, 2, 3] True False
+[[5, 0, 0], [5, 0, 0], [5, 0, 0]]
+[[5, 0, 0], [0, 0, 0], [0, 0, 0]]
+[[1, 2, 9], [3, 4]] [[1, 2], [3, 4]]</pre></figure>
+<div class="box danger"><b>Danger: the grid bug</b><p><code>[[0] * cols] * rows</code> is one of the most common Python bugs in DSA problems (matrices, DP tables, game boards): changing one cell changes the whole column. Always build 2-D lists with a comprehension: <code>[[0] * cols for _ in range(rows)]</code>.</p></div>
+
+<h2>Sorting</h2>
+<p><code>sorted(iterable)</code> returns a new sorted list; <code>lst.sort()</code> sorts in place. Both accept <code>key=</code>, a function that computes what to compare, and <code>reverse=True</code>. Python's sort (Timsort) is stable and O(n log n).</p>
+<figure class="code" data-file="sorting.py"><script type="text/x-python">
+students = [
+    {"name": "Zoya", "branch": "ECE", "cgpa": 8.9},
+    {"name": "Aman", "branch": "CSE", "cgpa": 9.2},
+    {"name": "Bilal", "branch": "CSE", "cgpa": 8.9},
+    {"name": "Chirag", "branch": "ME", "cgpa": 7.5},
+]
+by_cgpa = sorted(students, key=lambda s: (-s["cgpa"], s["name"]))   # cgpa high->low, then name
+print([s["name"] for s in by_cgpa])
+
+words = ["banana", "Apple", "cherry", "date"]
+print(sorted(words), sorted(words, key=str.lower), sorted(words, key=len))
+print(any(s["cgpa"] > 9 for s in students), all(s["cgpa"] > 7 for s in students))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>['Aman', 'Bilal', 'Zoya', 'Chirag']
+['Apple', 'banana', 'cherry', 'date'] ['Apple', 'banana', 'cherry', 'date'] ['date', 'Apple', 'banana', 'cherry']
+True True</pre></figure>
+
+<h2>List comprehensions</h2>
+<p>A comprehension builds a list from a loop in one readable expression: <code>[expression for item in iterable if condition]</code>.</p>
+<figure class="code" data-file="comprehensions.py"><script type="text/x-python">
+squares = [n * n for n in range(1, 11)]
+evens = [n for n in squares if n % 2 == 0]
+pairs = [(x, y) for x in range(3) for y in range(3) if x < y]
+matrix = [[r * 3 + c for c in range(3)] for r in range(3)]
+transpose = [list(col) for col in zip(*matrix)]
+names = ["  ram ", "ZOYA", "aman  "]
+clean = [n.strip().title() for n in names]
+
+print(squares)
+print(evens)
+print(pairs)
+print(matrix, transpose)
+print(clean)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
+[4, 16, 36, 64, 100]
+[(0, 1), (0, 2), (1, 2)]
+[[0, 1, 2], [3, 4, 5], [6, 7, 8]] [[0, 3, 6], [1, 4, 7], [2, 5, 8]]
+['Ram', 'Zoya', 'Aman']</pre></figure>
+<div class="box tip"><b>When to use them</b><p>Use a comprehension when you are <b>building a collection</b> with a simple transformation or filter. If the logic needs several statements, a normal loop is clearer. Replacing the square brackets with parentheses makes a <b>generator expression</b>, which produces items one at a time without building a list: <code>sum(n * n for n in range(10**6))</code>.</p></div>
+
+<h2>Tuples and unpacking</h2>
+<p>A <b>tuple</b> is an immutable sequence: <code>(3, 4)</code>. Use tuples for fixed groups of values (a coordinate, a date, a database row) and lists for collections that change. Because they are immutable, tuples can be dictionary keys and set members.</p>
+<figure class="code" data-file="tuples.py"><script type="text/x-python">
+point = (3, 4)
+x, y = point                           # unpacking
+print(x, y, (x ** 2 + y ** 2) ** 0.5)
+
+first, *middle, last = [10, 20, 30, 40, 50]
+print(first, middle, last)
+
+def min_max(values):
+    return min(values), max(values)    # really returns one tuple
+
+lo, hi = min_max([7, 2, 9, 4])
+print(lo, hi)
+
+distances = {("Srinagar", "Gulmarg"): 50, ("Srinagar", "Pahalgam"): 95}   # tuple keys
+print(distances[("Srinagar", "Pahalgam")])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 4 5.0
+10 [20, 30, 40] 50
+2 9
+95</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Remove duplicates from <code>[3, 1, 3, 2, 1]</code> while keeping the first-seen order.
+    <details class="ans"><summary>Show answer</summary><p><code>list(dict.fromkeys([3, 1, 3, 2, 1]))</code> → <code>[3, 1, 2]</code> (dictionaries keep insertion order).</p></details></li>
+  <li><span class="lvl e">EASY</span> Rotate a list right by k: <code>[1, 2, 3, 4, 5]</code>, k = 2 → <code>[4, 5, 1, 2, 3]</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>k %= len(a); a[-k:] + a[:-k]</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Flatten <code>[[1, 2], [3], [4, 5, 6]]</code> with one comprehension.
+    <details class="ans"><summary>Show answer</summary><p><code>[x for row in nested for x in row]</code> — the <code>for</code> clauses read in the same order as nested loops.</p></details></li>
+  <li><span class="lvl h">HARD</span> Rotate an n × n matrix by 90° clockwise with comprehensions.
+    <details class="ans"><summary>Show answer</summary><p><code>[list(row)[::-1] for row in zip(*m)]</code>: transpose with <code>zip(*m)</code>, then reverse each row.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Lists are growable arrays: indexing and <code>append</code> are O(1); <code>insert(0)</code>, <code>remove</code> and <code>in</code> are O(n).</li>
+    <li><code>b = a</code> aliases; <code>a.copy()</code> copies one level; <code>copy.deepcopy</code> copies everything. Build 2-D lists with a comprehension.</li>
+    <li><code>sorted(..., key=..., reverse=...)</code> is stable; tuples as keys sort by several fields.</li>
+    <li>Comprehensions build lists in one expression; generator expressions avoid building them.</li>
+    <li>Tuples are immutable records; unpacking (<code>a, *rest = …</code>) makes code clear.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Functions · Python, Clearly</title>
+  <meta name="description" content="Chapter 4 of Python, Clearly: defining functions, return values, default and keyword arguments, *args and **kwargs, scope, recursion, lambdas, type hints and the mutable default trap." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#3776ab;--c2:#2ec4b6">
+  <div class="part">Part I · Foundations · Chapter 4</div>
+  <h1>Functions</h1>
+  <p>Functions name a piece of work so you can reuse it, test it and think about it on its own. Python's functions are flexible: default values, keyword arguments, any number of arguments, and functions passed around like any other value.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>define functions with <code>def</code>, return values, and write docstrings and type hints;</li>
+    <li>use default, keyword, <code>*args</code> and <code>**kwargs</code> parameters;</li>
+    <li>understand how arguments are passed and the LEGB scope rule;</li>
+    <li>write recursive functions and short <code>lambda</code> functions;</li>
+    <li>avoid the famous mutable-default-argument bug.</li>
+  </ul>
+</div>
+
+<h2>Defining and calling</h2>
+<figure class="code" data-file="functions.py"><script type="text/x-python">
+def bmi(weight_kg: float, height_m: float) -> float:
+    """Return the body-mass index, rounded to one decimal."""
+    return round(weight_kg / height_m ** 2, 1)
+
+def describe(value):
+    if value < 18.5:
+        return "under"
+    if value < 25:
+        return "normal"
+    return "over"
+
+b = bmi(64, 1.74)
+print(b, describe(b))
+print(bmi.__doc__)
+
+def greet(name):
+    print("Hello", name)          # no return statement...
+
+result = greet("Aditi")
+print(result)                     # ...so the function returns None
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>21.1 normal
+Return the body-mass index, rounded to one decimal.
+Hello Aditi
+None</pre></figure>
+<ul>
+  <li><code>def name(parameters):</code> then an indented body. <code>return</code> ends the function and hands back a value; without it the function returns <code>None</code>.</li>
+  <li>The string right after <code>def</code> is a <b>docstring</b>: documentation that tools and <code>help()</code> show.</li>
+  <li><code>: float</code> and <code>-&gt; float</code> are <b>type hints</b>. Python does not enforce them at run time, but editors and checkers like <code>mypy</code> use them to catch mistakes.</li>
+  <li>A function can return several values as a tuple: <code>return lo, hi</code>, then <code>lo, hi = f()</code>.</li>
+</ul>
+
+<h2>Flexible parameters</h2>
+<figure class="code" data-file="params.py"><script type="text/x-python">
+def power(base, exp=2):                  # exp has a default value
+    return base ** exp
+
+print(power(5), power(2, 10), power(exp=3, base=4))   # keyword arguments in any order
+
+def average(*numbers):                   # any number of positional arguments -> a tuple
+    return sum(numbers) / len(numbers) if numbers else 0
+
+print(average(8, 9, 7), average())
+
+def profile(name, **details):            # any number of keyword arguments -> a dict
+    extra = ", ".join(f"{k}={v}" for k, v in details.items())
+    return f"{name} ({extra})"
+
+print(profile("Ram", branch="CSE", year=1, city="Srinagar"))
+
+scores = [70, 80, 90]
+print(average(*scores))                  # * unpacks a list into separate arguments
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>25 1024 64
+8.0 0
+Ram (branch=CSE, year=1, city=Srinagar)
+80.0</pre></figure>
+
+<h3>The mutable default trap</h3>
+<p>A default value is created <b>once</b>, when the <code>def</code> runs, not on every call. If it is mutable (a list or dict), every call shares the same object:</p>
+<figure class="code" data-file="default_trap.py"><script type="text/x-python">
+def add_bad(item, basket=[]):            # BUG: one shared list for all calls
+    basket.append(item)
+    return basket
+
+print(add_bad("apple"))
+print(add_bad("mango"))                  # surprise: the apple is still there
+
+def add_good(item, basket=None):         # the standard fix
+    if basket is None:
+        basket = []
+    basket.append(item)
+    return basket
+
+print(add_good("apple"))
+print(add_good("mango"))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>['apple']
+['apple', 'mango']
+['apple']
+['mango']</pre></figure>
+
+<h2>How arguments are passed</h2>
+<p>Python passes <b>references to objects</b> (sometimes called “call by sharing”). The parameter becomes a new name for the caller's object. Re-binding the parameter (<code>x = …</code>) never affects the caller; <b>mutating</b> a shared mutable object (<code>lst.append(…)</code>) does.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="py4a">
+  <title id="py4a">The caller's name marks and the parameter m both point to the same list object</title>
+  <defs><marker id="py4m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3776ab"/></marker></defs>
+  <rect x="20" y="20" width="200" height="80" rx="12" fill="#e6efff"/><text x="120" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="#3776ab">caller</text>
+  <rect x="60" y="56" width="120" height="32" rx="16" fill="#3776ab"/><text x="120" y="78" text-anchor="middle" fill="#fff" font-family="monospace" font-weight="800">marks</text>
+  <rect x="20" y="130" width="200" height="80" rx="12" fill="#fff4e0"/><text x="120" y="154" text-anchor="middle" font-size="13" font-weight="800" fill="#b86a00">add_grace(m)</text>
+  <rect x="60" y="166" width="120" height="32" rx="16" fill="#ffb400"/><text x="120" y="188" text-anchor="middle" fill="#fff" font-family="monospace" font-weight="800">m</text>
+  <rect x="380" y="90" width="230" height="56" rx="12" fill="#2ec4b6"/><text x="495" y="124" text-anchor="middle" fill="#fff" font-family="monospace" font-weight="800" font-size="16">[38, 72, 99]</text>
+  <g stroke="#3776ab" stroke-width="2.5" fill="none" marker-end="url(#py4m)"><path d="M182 72 C280 72 300 110 376 112"/><path d="M182 182 C280 182 300 130 376 126"/></g>
+  <text x="380" y="176" font-size="12.5" class="svg-ink2" fill="#4a5468">m.append(5) → the caller sees it</text>
+  <text x="380" y="196" font-size="12.5" class="svg-ink2" fill="#4a5468">m = [0]     → only m moves</text>
+</svg>
+
+<figcaption><b>Figure 4.1</b> One object, two names. Mutating through either name changes the one shared object.</figcaption>
+</figure>
+
+<h2>Scope: the LEGB rule</h2>
+<p>When Python looks up a name it searches four places in order: <b>L</b>ocal (the current function), <b>E</b>nclosing functions, <b>G</b>lobal (the module), and <b>B</b>uilt-ins (<code>print</code>, <code>len</code>…). Assigning to a name inside a function makes it local, unless you declare it <code>global</code> (avoid) or <code>nonlocal</code>.</p>
+<figure class="code" data-file="scope.py"><script type="text/x-python">
+rate = 10                       # global
+
+def price_with_tax(amount):
+    tax = amount * rate / 100   # reads the global "rate"
+    return amount + tax
+
+def make_counter():
+    count = 0                   # enclosing variable
+    def increment():
+        nonlocal count          # modify the enclosing one, not a new local
+        count += 1
+        return count
+    return increment            # functions are objects: return one!
+
+print(price_with_tax(250))
+tick = make_counter()
+print(tick(), tick(), tick())
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>275.0
+1 2 3</pre></figure>
+<p><code>make_counter</code> returns a <b>closure</b>: a function that remembers the variables of the function that created it. Closures and returning functions are everyday tools in Python and JavaScript.</p>
+
+<h2>Recursion</h2>
+<figure class="code" data-file="recursion.py"><script type="text/x-python">
+from functools import lru_cache
+
+def factorial(n):
+    return 1 if n <= 1 else n * factorial(n - 1)
+
+@lru_cache(maxsize=None)          # memoisation in one line
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+def hanoi(n, src="A", dst="C", via="B"):
+    if n == 0:
+        return 0
+    moves = hanoi(n - 1, src, via, dst)
+    moves += 1
+    moves += hanoi(n - 1, via, dst, src)
+    return moves
+
+print(factorial(20))
+print(fib(90))
+print(hanoi(10), "moves for 10 discs")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2432902008176640000
+2880067194370816120
+1023 moves for 10 discs</pre></figure>
+<div class="box warn"><b>Watch out: the recursion limit</b><p>Python stops recursion at about 1000 levels with <code>RecursionError</code>, to protect the stack. For deep problems use a loop or an explicit stack. <code>@lru_cache</code> is a <b>decorator</b>: it wraps the function so that repeated calls with the same arguments return the stored answer.</p></div>
+
+<h2>lambda and functions as values</h2>
+<p>A <code>lambda</code> is a small anonymous function written as one expression. It is most useful as an argument to functions like <code>sorted</code>, <code>max</code>, <code>map</code> and <code>filter</code>:</p>
+<figure class="code" data-file="lambdas.py"><script type="text/x-python">
+students = [("Zoya", 8.9), ("Aman", 9.2), ("Bilal", 7.8)]
+print(sorted(students, key=lambda s: s[1], reverse=True))   # by CGPA, highest first
+print(max(students, key=lambda s: s[1])[0])
+
+square = lambda x: x * x
+print(list(map(square, [1, 2, 3])), list(filter(lambda x: x % 2, range(10))))
+
+def apply_twice(f, x):
+    return f(f(x))
+print(apply_twice(square, 3))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[('Aman', 9.2), ('Zoya', 8.9), ('Bilal', 7.8)]
+Aman
+[1, 4, 9] [1, 3, 5, 7, 9]
+81</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>is_leap(year)</code> and test it on 1900, 2000 and 2024.
+    <details class="ans"><summary>Show answer</summary><p><code>def is_leap(y): return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)</code> → False, True, True.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write <code>stats(*nums)</code> returning <code>(minimum, maximum, average)</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>def stats(*nums): return min(nums), max(nums), sum(nums) / len(nums)</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Explain the output of <code>def f(x): x += [1]</code> followed by <code>a = [0]; f(a); print(a)</code>, and compare with <code>def g(x): x = x + [1]</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>f</code> prints <code>[0, 1]</code>: <code>+=</code> on a list mutates it in place, and <code>a</code> names the same list. <code>g</code> leaves <code>a</code> as <code>[0]</code>: <code>x + [1]</code> builds a new list and only re-binds the local name.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write a recursive <code>flatten(nested)</code> that turns <code>[1, [2, [3, 4]], 5]</code> into <code>[1, 2, 3, 4, 5]</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="flatten.py"><script type="text/x-python">
+def flatten(nested):
+    out = []
+    for item in nested:
+        if isinstance(item, list):
+            out.extend(flatten(item))
+        else:
+            out.append(item)
+    return out
+
+print(flatten([1, [2, [3, 4]], 5]))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[1, 2, 3, 4, 5]</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>def</code> defines a function; no <code>return</code> means it returns <code>None</code>. Docstrings and type hints document it.</li>
+    <li>Defaults, keyword arguments, <code>*args</code> and <code>**kwargs</code> make calls flexible. Never use a mutable default; use <code>None</code>.</li>
+    <li>Arguments are object references: mutation is shared, re-binding is not.</li>
+    <li>Names resolve Local → Enclosing → Global → Built-in; closures remember enclosing variables.</li>
+    <li>Recursion has a depth limit; <code>@lru_cache</code> memoises; <code>lambda</code> + <code>key=</code> sort and select.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

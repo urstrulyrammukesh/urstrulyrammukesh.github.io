@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>8. Files, Errors and JSON · Python, Clearly</title>
+  <meta name="description" content="Chapter 8 of Python, Clearly: exceptions with try, except, else and finally, raising errors, reading and writing files with with-blocks, CSV and JSON data, and pathlib." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="8">
+<main class="chapter">
+
+<header class="ch-head" data-num="8" style="--c1:#ffb400;--c2:#ff5a5f">
+  <div class="part">Part II · Working with Data · Chapter 8</div>
+  <h1>Files, Errors and JSON</h1>
+  <p>Real programs read files that may be missing, parse input that may be wrong, and save data that must survive. Python's exceptions and <code>with</code> blocks make this robust and short.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>handle errors with <code>try</code>, <code>except</code>, <code>else</code> and <code>finally</code>, and raise your own;</li>
+    <li>read and write text files safely with <code>with</code>;</li>
+    <li>process CSV files and store structured data as JSON;</li>
+    <li>work with paths using <code>pathlib</code>.</li>
+  </ul>
+</div>
+
+<h2>Exceptions</h2>
+<p>When an operation fails, Python <b>raises an exception</b>. If nothing catches it, the program stops with a traceback (Chapter 1). Catch the exceptions you expect and can handle; let the others surface.</p>
+<figure class="code" data-file="exceptions.py"><script type="text/x-python">
+def parse_marks(text):
+    try:
+        value = int(text)
+    except ValueError:
+        return None, f"'{text}' is not a whole number"
+    else:                                   # runs only if no exception happened
+        if not 0 <= value <= 100:
+            return None, f"{value} is out of range"
+        return value, "ok"
+    finally:                                # always runs (cleanup goes here)
+        pass
+
+for t in ("87", "abc", "150", " 42 "):
+    print(repr(t), "->", parse_marks(t))
+
+try:
+    result = 10 / 0
+except ZeroDivisionError as e:
+    print("caught:", type(e).__name__, "-", e)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>'87' -> (87, 'ok')
+'abc' -> (None, "'abc' is not a whole number")
+'150' -> (None, '150 is out of range')
+' 42 ' -> (42, 'ok')
+caught: ZeroDivisionError - division by zero</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="py8a">
+  <title id="py8a">try block: on error jump to the matching except; otherwise run else; finally always runs</title>
+  <defs><marker id="py8m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="14" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="20" y="70" width="120" height="50" rx="10" fill="#3776ab"/><text x="80" y="100">try:</text>
+    <rect x="220" y="20" width="140" height="50" rx="10" fill="#ff5a5f"/><text x="290" y="50">except E:</text>
+    <rect x="220" y="120" width="140" height="50" rx="10" fill="#06a77d"/><text x="290" y="150">else:</text>
+    <rect x="460" y="70" width="150" height="50" rx="10" fill="#8338ec"/><text x="535" y="100">finally:</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#py8m)"><path d="M142 86 C180 60 190 46 216 46"/><path d="M142 104 C180 130 190 145 216 145"/><path d="M362 46 C420 46 430 86 456 90"/><path d="M362 145 C420 145 430 104 456 100"/></g>
+  <g font-size="12" font-weight="800"><text x="150" y="58" fill="#ff5a5f">error E</text><text x="150" y="148" fill="#06a77d">no error</text><text x="470" y="140" fill="#8338ec">always</text></g>
+</svg>
+<figcaption><b>Figure 8.1</b> The four parts of a <code>try</code> statement.</figcaption>
+</figure>
+
+<h3>Raising your own exceptions</h3>
+<figure class="code" data-file="raise.py"><script type="text/x-python">
+class InsufficientBalance(Exception):
+    """Raised when a withdrawal is larger than the balance."""
+
+def withdraw(balance, amount):
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if amount > balance:
+        raise InsufficientBalance(f"need {amount}, have {balance}")
+    return balance - amount
+
+for amt in (300, 5000, -1):
+    try:
+        print("left:", withdraw(1000, amt))
+    except InsufficientBalance as e:
+        print("refused:", e)
+    except ValueError as e:
+        print("invalid:", e)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>left: 700
+refused: need 5000, have 1000
+invalid: amount must be positive</pre></figure>
+<div class="box warn"><b>Watch out: bare except</b><p>Never write <code>except:</code> or <code>except Exception: pass</code> to make errors “go away”. It hides real bugs (even typos become silent). Catch the specific exception you expect, and handle it meaningfully.</p></div>
+
+<h2>Reading and writing files</h2>
+<p><code>open(path, mode)</code> returns a file object. Always use it in a <code>with</code> block: the file is closed automatically when the block ends, even if an exception happens. Modes work like C's (<i>C, Clearly</i> Chapter 16): <code>"r"</code> read, <code>"w"</code> write (erases!), <code>"a"</code> append, plus <code>"b"</code> for binary.</p>
+<figure class="code" data-file="files.py"><script type="text/x-python">
+with open("notes.txt", "w", encoding="utf-8") as f:
+    f.write("C, Clearly\n")
+    f.write("Python, Clearly\n")
+    print("Kashmir ki kali", file=f)       # print can write to a file too
+
+with open("notes.txt", encoding="utf-8") as f:
+    for number, line in enumerate(f, start=1):   # a file is an iterable of lines
+        print(number, line.rstrip("\n"))
+
+with open("notes.txt", encoding="utf-8") as f:
+    text = f.read()                          # the whole file as one string
+print(len(text), "characters,", text.count("\n"), "lines")
+
+try:
+    open("missing.txt")
+except FileNotFoundError as e:
+    print("error:", e.strerror)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 C, Clearly
+2 Python, Clearly
+3 Kashmir ki kali
+43 characters, 3 lines
+error: No such file or directory</pre></figure>
+
+<h2>CSV files</h2>
+<figure class="code" data-file="csv_demo.py"><script type="text/x-python">
+import csv
+
+rows = [["roll", "name", "c", "maths"], [1, "Aditi", 91, 88], [2, "Bilal", 64, 72], [3, "Chirag", 85, 95]]
+with open("marks.csv", "w", newline="", encoding="utf-8") as f:
+    csv.writer(f).writerows(rows)
+
+with open("marks.csv", newline="", encoding="utf-8") as f:
+    for row in csv.DictReader(f):               # each row becomes a dict keyed by the header
+        total = int(row["c"]) + int(row["maths"])
+        print(f"{row['name']:<7}{total:>4}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Aditi   179
+Bilal   136
+Chirag  180</pre></figure>
+
+<h2>JSON: the language of APIs</h2>
+<p>JSON is the text format that web APIs, config files and most apps use to exchange data. Its objects, arrays, strings, numbers, <code>true</code>/<code>false</code> and <code>null</code> map directly onto Python's dicts, lists, strings, numbers, <code>True</code>/<code>False</code> and <code>None</code>.</p>
+<figure class="code" data-file="json_demo.py"><script type="text/x-python">
+import json
+
+profile = {"name": "Ram", "college": "NIT Srinagar", "skills": ["C", "Python"], "cgpa": 8.6, "hosteller": True, "github": None}
+text = json.dumps(profile, indent=2)
+print(text)
+
+with open("profile.json", "w", encoding="utf-8") as f:
+    json.dump(profile, f)
+with open("profile.json", encoding="utf-8") as f:
+    loaded = json.load(f)
+print(loaded == profile, loaded["skills"][1])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>{
+  "name": "Ram",
+  "college": "NIT Srinagar",
+  "skills": [
+    "C",
+    "Python"
+  ],
+  "cgpa": 8.6,
+  "hosteller": true,
+  "github": null
+}
+True Python</pre></figure>
+
+<h2>Paths with pathlib</h2>
+<figure class="code" data-file="paths.py"><script type="text/x-python">
+from pathlib import Path
+
+folder = Path("reports")
+folder.mkdir(exist_ok=True)
+(folder / "sem1.txt").write_text("SGPA 8.56\n", encoding="utf-8")
+(folder / "sem2.txt").write_text("SGPA 8.71\n", encoding="utf-8")
+
+for p in sorted(folder.glob("*.txt")):
+    print(p.name, p.suffix, p.read_text(encoding="utf-8").strip())
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sem1.txt .txt SGPA 8.56
+sem2.txt .txt SGPA 8.71</pre></figure>
+<p>The <code>/</code> operator joins path parts correctly on every operating system.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Ask for a number until the user types a valid integer, using <code>try</code>/<code>except ValueError</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>while True:</code> then <code>try: n = int(input()); break</code> / <code>except ValueError: print("try again")</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Count the lines, words and characters of a text file (a tiny <code>wc</code>).
+    <details class="ans"><summary>Show answer</summary><p>Read with <code>text = Path(name).read_text()</code>; then <code>text.count("\n")</code>, <code>len(text.split())</code>, <code>len(text)</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Save a list of student dicts to <code>students.json</code>, load it back, and print the topper.
+    <details class="ans"><summary>Show answer</summary><p><code>json.dump(students, f, indent=2)</code>; later <code>data = json.load(f)</code> and <code>max(data, key=lambda s: s["cgpa"])</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write <code>safe_average(path)</code> that reads one number per line, skips blank lines, reports bad lines with their line numbers, and returns the average of the good ones.
+    <details class="ans"><summary>Show answer</summary><p>Loop <code>for i, line in enumerate(f, 1)</code>; <code>line = line.strip()</code>; skip if empty; <code>try: values.append(float(line))</code> <code>except ValueError: print(f"line {i}: bad value {line!r}")</code>; return <code>sum(values) / len(values)</code> if any.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>; catch specific exceptions; <code>raise</code> your own (subclass <code>Exception</code>).</li>
+    <li>Open files in a <code>with</code> block; give <code>encoding="utf-8"</code>; iterate a file line by line.</li>
+    <li><code>csv.reader</code>/<code>DictReader</code>/<code>writer</code> for tables; <code>json.dump</code>/<code>load</code> for structured data.</li>
+    <li><code>pathlib.Path</code> builds paths with <code>/</code> and reads/writes small files in one call.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

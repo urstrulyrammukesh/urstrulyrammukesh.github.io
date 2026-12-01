@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>25. Modern C: C11, C17 and C23 · C, Clearly</title>
+  <meta name="description" content="Chapter 25 of C, Clearly: what changed in C11, C17 and C23: bool, nullptr, constexpr, typeof, auto, attributes, static_assert, binary literals, digit separators, #embed, checked arithmetic and _BitInt." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="25">
+<main class="chapter">
+
+<header class="ch-head" data-num="25" style="--c1:#ff9f1c;--c2:#ff5a5f">
+  <div class="part">Part V · Modern and Systems C · Chapter 25</div>
+  <h1>Modern C: C11, C17 and C23</h1>
+  <p>C is not frozen in the 1980s. The newest standard, C23, makes everyday code safer and clearer: real <code>bool</code>, <code>nullptr</code>, <code>constexpr</code>, type inference, attributes, checked arithmetic and more.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see which features arrived in C11, C17 and C23;</li>
+    <li>use <code>nullptr</code>, <code>constexpr</code>, <code>typeof</code> and <code>auto</code>;</li>
+    <li>let attributes like <code>[[nodiscard]]</code> catch mistakes;</li>
+    <li>write numbers with binary literals and digit separators;</li>
+    <li>do overflow-safe arithmetic with <code>&lt;stdckdint.h&gt;</code>, and embed files with <code>#embed</code>.</li>
+  </ul>
+</div>
+
+<h2>Compiling as C23</h2>
+<p>Recent compilers support most of C23: gcc 13+ and clang 18+ with <code>-std=c23</code> (older versions call it <code>-std=c2x</code>). Library parts such as <code>&lt;stdbit.h&gt;</code> depend on your C library and arrive more slowly; the examples below mark those. You can check the version a program was compiled for:</p>
+<figure class="code" data-file="version.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+#if __STDC_VERSION__ >= 202311L
+    printf("C23 (%ld)\n", __STDC_VERSION__);
+#elif __STDC_VERSION__ >= 201710L
+    printf("C17\n");
+#elif __STDC_VERSION__ >= 201112L
+    printf("C11\n");
+#else
+    printf("older than C11\n");
+#endif
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output with -std=c23</figcaption><pre>C23 (202311)</pre></figure>
+
+<h2>What arrived when</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>C11 (2011)</th><th>C17 (2018)</th><th>C23 (2024)</th></tr>
+  <tr><td>
+    <code>_Generic</code> type-generic selection (Chapter 26)<br>
+    <code>_Static_assert</code><br>
+    threads and atomics: <code>&lt;threads.h&gt;</code>, <code>&lt;stdatomic.h&gt;</code> (Chapter 27)<br>
+    <code>_Alignas</code>, <code>_Alignof</code>, <code>aligned_alloc</code><br>
+    anonymous structs and unions<br>
+    <code>_Noreturn</code>, <code>quick_exit</code><br>
+    <code>char16_t</code>, <code>char32_t</code>, <code>u8""</code> strings<br>
+    <code>gets</code> removed
+  </td><td>
+    bug-fix release of C11; no new features<br>
+    the safe default for most courses and projects today
+  </td><td>
+    <code>bool</code>, <code>true</code>, <code>false</code> are keywords<br>
+    <code>nullptr</code> and <code>nullptr_t</code><br>
+    <code>constexpr</code> objects<br>
+    <code>typeof</code>, <code>typeof_unqual</code>, <code>auto</code><br>
+    <code>[[attributes]]</code>; <code>static_assert</code> without a message<br>
+    <code>0b</code> binary literals, <code>1'000'000</code> separators<br>
+    <code>#embed</code>, <code>#elifdef</code>, <code>__has_include</code><br>
+    <code>&lt;stdckdint.h&gt;</code>, <code>&lt;stdbit.h&gt;</code>, <code>_BitInt(N)</code><br>
+    <code>{}</code> empty initialiser; unnamed parameters; <code>f()</code> means <code>f(void)</code><br>
+    <code>strdup</code>, <code>memccpy</code>, <code>memset_explicit</code> in the library
+  </td></tr>
+</table></div>
+
+<h2>Cleaner basics</h2>
+<p>A tour of the small C23 changes you will use every day. Compare each line with the older spelling in the comment:</p>
+<figure class="code" data-file="c23_basics.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+
+constexpr int MAX_STUDENTS = 60;          // was: #define MAX_STUDENTS 60
+constexpr double KM_PER_MILE = 1.609'344; // digit separators make long numbers readable
+
+int main(void)
+{
+    bool enrolled = true;                 // was: #include <stdbool.h>
+    int *nobody = nullptr;                // was: NULL (which may be a plain 0)
+    int seats[MAX_STUDENTS] = {};         // was: {0}; now {} zero-initialises anything
+    unsigned flags = 0b1010'0001;         // binary literal (was a gcc extension)
+    long budget = 25'00'000;              // separators can go anywhere between digits
+
+    auto marks = 87;                      // type inferred: int
+    typeof(KM_PER_MILE) distance = 26.2 * KM_PER_MILE;   // same type as KM_PER_MILE: double
+
+    static_assert(sizeof(int) >= 4);      // message is now optional
+
+    printf("enrolled=%d nobody=%s seats[59]=%d\n", enrolled, nobody == nullptr ? "nullptr" : "?", seats[59]);
+    printf("flags=%u budget=%ld marks=%d\n", flags, budget, marks);
+    printf("marathon = %.1f km\n", distance);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>enrolled=1 nobody=nullptr seats[59]=0
+flags=161 budget=2500000 marks=87
+marathon = 42.2 km</pre></figure>
+
+<h3>Why nullptr?</h3>
+<p><code>NULL</code> may be defined as plain <code>0</code>, an <code>int</code>. Passed to a variadic function like <code>printf</code>, or to a type-generic macro, it can be treated as an integer instead of a pointer. <code>nullptr</code> has its own type, <code>nullptr_t</code>, converts to any pointer type, and is never an integer. Use it in new C23 code.</p>
+
+<h3>constexpr versus const and #define</h3>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th></th><th><code>#define N 60</code></th><th><code>const int N = 60;</code></th><th><code>constexpr int N = 60;</code></th></tr>
+  <tr><td>has a type</td><td>no</td><td>yes</td><td>yes</td></tr>
+  <tr><td>usable as an array size / case label</td><td>yes</td><td><b>no</b> (it is a read-only variable)</td><td>yes</td></tr>
+  <tr><td>respects scope</td><td>no</td><td>yes</td><td>yes</td></tr>
+  <tr><td>visible in a debugger</td><td>no</td><td>yes</td><td>yes</td></tr>
+</table></div>
+<p><code>constexpr</code> values must be known at compile time, and the compiler checks that they fit their type exactly (for example, <code>constexpr unsigned char x = 300;</code> is an error, not a silent wrap).</p>
+
+<h3>typeof and auto in macros</h3>
+<p><code>typeof</code> gives the type of an expression without evaluating it. Combined with a <b>statement expression</b> (a gcc/clang extension) it lets you write a <code>MAX</code> macro that evaluates each argument only once, fixing the Chapter 14 trap. Plain C23 <code>auto</code> declares a variable whose type comes from its initialiser:</p>
+<figure class="code" data-file="typeof_swap.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+
+#define SWAP(a, b) do { typeof(a) tmp_ = (a); (a) = (b); (b) = tmp_; } while (0)
+
+int main(void)
+{
+    int x = 1, y = 2;
+    double p = 1.5, q = 9.25;
+    SWAP(x, y);                 // works for any type: tmp_ gets the right type
+    SWAP(p, q);
+    printf("x=%d y=%d p=%.2f q=%.2f\n", x, y, p, q);
+
+    const int limit = 10;
+    typeof_unqual(limit) counter = limit;   // int, without the const
+    counter++;
+    printf("counter=%d\n", counter);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>x=2 y=1 p=9.25 q=1.50
+counter=11</pre></figure>
+
+<h2>Attributes</h2>
+<p>Attributes in <code>[[double brackets]]</code> give the compiler extra information. They do not change what correct code does, but they enable better warnings:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Attribute</th><th>Meaning</th></tr>
+  <tr><td><code>[[nodiscard]]</code></td><td>warn if a caller ignores the return value (perfect for error codes and allocators)</td></tr>
+  <tr><td><code>[[maybe_unused]]</code></td><td>silence “unused” warnings for something unused on purpose</td></tr>
+  <tr><td><code>[[deprecated("reason")]]</code></td><td>warn whenever an old function is still used</td></tr>
+  <tr><td><code>[[fallthrough]]</code></td><td>says “this missing <code>break</code> is intentional” in a <code>switch</code></td></tr>
+  <tr><td><code>[[noreturn]]</code></td><td>the function never returns (e.g. it calls <code>exit</code>)</td></tr>
+</table></div>
+<figure class="code" data-file="nodiscard.c" data-std="c23" data-expect="compile-error"><script type="text/x-c">
+#include <stdio.h>
+
+[[nodiscard]] int save_marks(const char *path)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    fclose(f);
+    return 0;
+}
+
+int main(void)
+{
+    save_marks("/no/such/folder/marks.txt");   // error with -Werror: result ignored!
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Compiler says</figcaption><pre>nodiscard.c:13:5: error: ignoring return value of function declared with 'nodiscard' attribute [-Werror,-Wunused-result]
+   13 |     save_marks("/no/such/folder/marks.txt");
+      |     ^~~~~~~~~~ ~~~~~~~~~~~~~~~~~~~~~~~~~~~</pre></figure>
+<p>That warning catches exactly the bug that loses data in real programs: an error code nobody looked at.</p>
+
+<h2>Checked integer arithmetic</h2>
+<p>Chapter 18 showed that signed overflow is undefined and that hand-written overflow checks are easy to get wrong. C23's <code>&lt;stdckdint.h&gt;</code> gives three standard macros that compute the mathematically exact result and tell you whether it fit:</p>
+<figure class="code" data-file="ckd.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+#include <stdint.h>
+#include <stdckdint.h>
+
+int main(void)
+{
+    int32_t r;
+    if (ckd_add(&r, INT32_MAX, 1)) printf("INT32_MAX + 1 overflows\n");
+    if (!ckd_mul(&r, 46'340, 46'340)) printf("46340^2 = %d fits\n", (int)r);
+    if (ckd_mul(&r, 46'341, 46'341)) printf("46341^2 does not fit in 32 bits\n");
+
+    size_t rows = 100'000, cols = 100'000, bytes;
+    if (ckd_mul(&bytes, rows, cols) || ckd_mul(&bytes, bytes, sizeof(double)))
+        printf("grid too large\n");
+    else
+        printf("grid needs %zu bytes\n", bytes);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>INT32_MAX + 1 overflows
+46340^2 = 2147395600 fits
+46341^2 does not fit in 32 bits
+grid needs 80000000000 bytes</pre></figure>
+<p>The last check is the safe version of Exercise 5 in Chapter 12: allocation sizes computed from user input should always be checked like this.</p>
+
+<h2>Bit utilities and exact-width integers</h2>
+<p><code>&lt;stdbit.h&gt;</code> standardises the bit tricks of Chapter 13: <code>stdc_count_ones</code>, <code>stdc_leading_zeros</code>, <code>stdc_has_single_bit</code> (power of two), <code>stdc_bit_width</code> and more. <code>_BitInt(N)</code> creates integers of exactly N bits, useful for hardware registers and cryptography.</p>
+<figure class="code" data-file="stdbit_demo.c" data-std="c23" data-check="none"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbit.h>          // needs a C23 C library: glibc 2.39+, not yet on macOS
+
+int main(void)
+{
+    unsigned x = 0b1011'0000;
+    printf("ones=%u leading zeros=%u power of two? %d\n",
+           stdc_count_ones(x), stdc_leading_zeros(x), stdc_has_single_bit(64u));
+    return 0;
+}
+</script></figure>
+<figure class="code" data-file="bitint.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    unsigned _BitInt(12) sensor = 4'095;        // a 12-bit value, like an ADC reading
+    sensor++;                                    // wraps at 2^12, exactly like the hardware
+    printf("12-bit 4095 + 1 = %u\n", (unsigned)sensor);
+    printf("sizeof = %zu byte(s)\n", sizeof sensor);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>12-bit 4095 + 1 = 0
+sizeof = 2 byte(s)</pre></figure>
+
+<h2>#embed: put a file inside your program</h2>
+<p>Programs often need data files: an icon, a font, a certificate, a test input. <code>#embed</code> pastes a file's bytes into an array initialiser at compile time, so the data ships inside the executable. Before C23 you needed external tools such as <code>xxd -i</code>.</p>
+<figure class="code" data-file="embed_self.c" data-std="c23"><script type="text/x-c">
+#include <stdio.h>
+
+const unsigned char source[] = {
+#embed "embed_self.c"        // this program's own source code
+    , 0                       // add a terminating zero so we can print it as a string
+};
+
+int main(void)
+{
+    printf("I carry %zu bytes of my own source.\n", sizeof source - 1);
+    printf("My first line is: ");
+    for (size_t i = 0; source[i] != '\n'; i++) putchar(source[i]);
+    putchar('\n');
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>I carry 432 bytes of my own source.
+My first line is: #include &lt;stdio.h&gt;</pre></figure>
+<p>Try this one with a compiler on your own computer: <code>#embed</code> needs the file name it embeds to match the saved file, and the online Lab saves your code under its own name.</p>
+
+<h2>Smaller C23 conveniences</h2>
+<ul>
+  <li><b>Unnamed parameters</b>: <code>int handler(int, void *ctx)</code> — no need to invent a name for a parameter you ignore.</li>
+  <li><b><code>f()</code> means <code>f(void)</code></b> — the old “unknown arguments” meaning is gone.</li>
+  <li><b><code>#elifdef</code> / <code>#elifndef</code></b> and <b><code>__has_include(&lt;file&gt;)</code></b> for cleaner conditional compilation.</li>
+  <li><b><code>strdup</code> and <code>strndup</code></b> are standard now (they were POSIX only).</li>
+  <li><b><code>memset_explicit</code></b> clears memory (like passwords) in a way the optimiser may not remove.</li>
+  <li><b>Labels before declarations and at the end of blocks</b> are allowed.</li>
+  <li><b><code>enum</code> with a fixed underlying type</b>: <code>enum color : unsigned char { RED, GREEN };</code></li>
+</ul>
+
+<div class="box tip"><b>Which standard should you use?</b><p>For university labs and portable code: <b>C17</b>, with <code>&lt;stdbool.h&gt;</code> and <code>NULL</code>. For your own projects on a recent compiler: <b>C23</b>, and enjoy <code>nullptr</code>, <code>constexpr</code>, <code>[[nodiscard]]</code> and <code>ckd_add</code>. Whatever you choose, put the flag in your Makefile (<code>-std=c17</code> or <code>-std=c23</code>) so everyone builds the same language.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Rewrite in C23 style: <code>#include &lt;stdbool.h&gt;</code>, <code>#define LIMIT 1000000</code>, <code>int *p = NULL;</code>, <code>int a[10] = {0};</code>.
+    <details class="ans"><summary>Show answer</summary><p>No include needed for <code>bool</code>; <code>constexpr int LIMIT = 1'000'000;</code>; <code>int *p = nullptr;</code>; <code>int a[10] = {};</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> What is <code>0b1111'0000</code> in decimal and in hex?
+    <details class="ans"><summary>Show answer</summary><p>240, <code>0xF0</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Mark the growable array's <code>vec_push</code> from Chapter 12 with <code>[[nodiscard]]</code>. Which existing calls now warn, and why is that good?
+    <details class="ans"><summary>Show answer</summary><p>Every call that ignores the <code>bool</code> result, i.e. every place that would silently lose data when memory runs out. The attribute forces callers to handle the failure.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Use <code>ckd_mul</code> and <code>ckd_add</code> to compute n! for increasing n in an <code>int64_t</code>, stopping at the first n that overflows.
+    <details class="ans"><summary>Show answer</summary><p>Start with <code>f = 1</code>; for n = 1, 2, …: <code>if (ckd_mul(&amp;f, f, n)) { printf("%d! overflows\n", n); break; }</code>. It stops at 21!, since 20! = 2 432 902 008 176 640 000 is the largest that fits.</p></details></li>
+  <li><span class="lvl h">HARD</span> Use <code>#embed</code> to include a small text file of student names and print them one per line, without reading any file at run time.
+    <details class="ans"><summary>Show answer</summary><p><code>static const char names[] = {
+#embed "names.txt"
+, 0 };</code> then print <code>names</code> with <code>printf("%s", names)</code> or split it at <code>'\n'</code>. The file must be present when compiling, not when running.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>C11 added threads, atomics, <code>_Generic</code> and static assertions; C17 fixed bugs; C23 modernised everyday code.</li>
+    <li>C23: <code>bool</code> keywords, <code>nullptr</code>, <code>constexpr</code>, <code>typeof</code>/<code>auto</code>, <code>{}</code> initialisers, binary literals and digit separators.</li>
+    <li>Attributes such as <code>[[nodiscard]]</code> turn forgotten checks into compiler warnings.</li>
+    <li><code>&lt;stdckdint.h&gt;</code> gives overflow-safe arithmetic; <code>&lt;stdbit.h&gt;</code> and <code>_BitInt(N)</code> handle bits.</li>
+    <li><code>#embed</code> includes binary files at compile time. Pick a standard and pin it with <code>-std=</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Collections and Generics · Java, Clearly</title>
+  <meta name="description" content="Chapter 7 of Java, Clearly: the Collections Framework: List, Set, Map, Deque and PriorityQueue, generics, iteration, sorting with Comparator, and choosing the right collection." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#5382a1;--c2:#8338ec">
+  <div class="part">Part II · Objects and Beyond · Chapter 7</div>
+  <h1>Collections and Generics</h1>
+  <p>Java's Collections Framework gives you ready-made, well-tested data structures: dynamic arrays, linked lists, hash tables, balanced trees, heaps and deques. Generics make them type-safe.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use <code>ArrayList</code>, <code>HashMap</code>, <code>HashSet</code>, <code>TreeMap</code>, <code>ArrayDeque</code> and <code>PriorityQueue</code>;</li>
+    <li>understand generics like <code>List&lt;String&gt;</code> and write a generic method;</li>
+    <li>sort with <code>Comparator</code> and iterate safely;</li>
+    <li>choose the right collection by its costs.</li>
+  </ul>
+</div>
+
+<h2>The family</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="j7a">
+  <title id="j7a">Collection interfaces List, Set, Queue and Deque with implementations, and Map separately</title>
+  <g font-size="12.5" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="20" width="140" height="36" rx="8" fill="#8338ec"/><text x="90" y="43">List</text>
+    <rect x="175" y="20" width="140" height="36" rx="8" fill="#8338ec"/><text x="245" y="43">Set</text>
+    <rect x="330" y="20" width="140" height="36" rx="8" fill="#8338ec"/><text x="400" y="43">Queue / Deque</text>
+    <rect x="485" y="20" width="140" height="36" rx="8" fill="#ff5a5f"/><text x="555" y="43">Map (key → value)</text>
+    <rect x="20" y="80" width="140" height="30" rx="7" fill="#5382a1"/><text x="90" y="100">ArrayList</text>
+    <rect x="20" y="116" width="140" height="30" rx="7" fill="#5382a1"/><text x="90" y="136">LinkedList</text>
+    <rect x="175" y="80" width="140" height="30" rx="7" fill="#5382a1"/><text x="245" y="100">HashSet</text>
+    <rect x="175" y="116" width="140" height="30" rx="7" fill="#5382a1"/><text x="245" y="136">LinkedHashSet</text>
+    <rect x="175" y="152" width="140" height="30" rx="7" fill="#5382a1"/><text x="245" y="172">TreeSet (sorted)</text>
+    <rect x="330" y="80" width="140" height="30" rx="7" fill="#5382a1"/><text x="400" y="100">ArrayDeque</text>
+    <rect x="330" y="116" width="140" height="30" rx="7" fill="#5382a1"/><text x="400" y="136">PriorityQueue</text>
+    <rect x="485" y="80" width="140" height="30" rx="7" fill="#e76f00"/><text x="555" y="100">HashMap</text>
+    <rect x="485" y="116" width="140" height="30" rx="7" fill="#e76f00"/><text x="555" y="136">LinkedHashMap</text>
+    <rect x="485" y="152" width="140" height="30" rx="7" fill="#e76f00"/><text x="555" y="172">TreeMap (sorted)</text>
+  </g>
+  <text x="320" y="204" text-anchor="middle" font-size="12" class="svg-ink2" fill="#4a5468">Declare variables by interface (List, Map) and create by implementation (new ArrayList&lt;&gt;()).</text>
+</svg>
+<figcaption><b>Figure 7.1</b> Interfaces (purple and red) and the classes that implement them.</figcaption>
+</figure>
+
+<h2>List, Map and Set</h2>
+<figure class="code" data-file="Collections1.java"><script type="text/x-java">
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> cities = new ArrayList<>(List.of("Srinagar", "Jammu", "Leh"));
+        cities.add("Kargil");
+        cities.add(1, "Gulmarg");
+        cities.remove("Jammu");
+        System.out.println(cities + " size " + cities.size() + ", first " + cities.get(0));
+        Collections.sort(cities);
+        System.out.println(cities + " contains Leh? " + cities.contains("Leh"));
+
+        Map<String, Integer> marks = new HashMap<>();
+        marks.put("C", 88);
+        marks.put("Maths", 74);
+        marks.put("C", 91);                                  // replaces the old value
+        marks.merge("Physics", 5, Integer::sum);             // insert 5 (no previous value)
+        marks.merge("Physics", 80, Integer::sum);            // 5 + 80
+        System.out.println(new TreeMap<>(marks) + " " + marks.getOrDefault("Java", -1));
+        for (Map.Entry<String, Integer> e : new TreeMap<>(marks).entrySet())
+            System.out.print(e.getKey() + "=" + e.getValue() + " ");
+        System.out.println();
+
+        Set<Integer> seen = new HashSet<>();
+        int[] rolls = {21, 7, 21, 42, 7};
+        for (int r : rolls)
+            if (!seen.add(r)) System.out.print("dup " + r + "  ");   // add returns false if present
+        System.out.println(new TreeSet<>(seen));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[Srinagar, Gulmarg, Leh, Kargil] size 4, first Srinagar
+[Gulmarg, Kargil, Leh, Srinagar] contains Leh? true
+{C=91, Maths=74, Physics=85} -1
+C=91 Maths=74 Physics=85
+dup 21  dup 7  [7, 21, 42]</pre></figure>
+<p>A <code>HashMap</code>/<code>HashSet</code> has no defined order; wrapping it in a <code>TreeMap</code>/<code>TreeSet</code> sorts by key, which is why the examples print through them.</p>
+
+<h2>Generics</h2>
+<p>The <code>&lt;String&gt;</code> in <code>List&lt;String&gt;</code> is a <b>type argument</b>: the compiler guarantees only Strings go in, so no casts are needed when taking them out. Generics work only with reference types, so you write <code>List&lt;Integer&gt;</code>, not <code>List&lt;int&gt;</code>. You can write your own generic methods and classes too:</p>
+<figure class="code" data-file="Generics.java"><script type="text/x-java">
+import java.util.*;
+
+public class Main {
+    static <T extends Comparable<T>> T maxOf(List<T> items) {     // works for any comparable type
+        T best = items.get(0);
+        for (T x : items) if (x.compareTo(best) > 0) best = x;
+        return best;
+    }
+
+    record Pair<A, B>(A first, B second) {}                      // a generic record
+
+    public static void main(String[] args) {
+        System.out.println(maxOf(List.of(4, 19, 7)) + " " + maxOf(List.of("Leh", "Srinagar", "Jammu")));
+        Pair<String, Double> p = new Pair<>("Aman", 9.2);
+        System.out.println(p.first() + " " + p.second() + " " + p);
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>19 Srinagar
+Aman 9.2 Pair[first=Aman, second=9.2]</pre></figure>
+
+<h2>Stacks, queues and priority queues</h2>
+<figure class="code" data-file="Queues.java"><script type="text/x-java">
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Deque<Integer> stack = new ArrayDeque<>();          // use ArrayDeque, not the old Stack class
+        stack.push(1); stack.push(2); stack.push(3);
+        System.out.print("stack pops:");
+        while (!stack.isEmpty()) System.out.print(" " + stack.pop());
+        System.out.println();
+
+        Deque<String> queue = new ArrayDeque<>();
+        queue.offer("assignment.pdf"); queue.offer("lab.docx"); queue.offer("admit.pdf");
+        System.out.println("printing " + queue.poll() + ", next " + queue.peek());
+
+        PriorityQueue<Integer> minHeap = new PriorityQueue<>(List.of(67, 92, 45, 88));
+        PriorityQueue<Integer> maxHeap = new PriorityQueue<>(Comparator.reverseOrder());
+        maxHeap.addAll(minHeap);
+        System.out.println("smallest " + minHeap.poll() + ", largest " + maxHeap.poll());
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>stack pops: 3 2 1
+printing assignment.pdf, next lab.docx
+smallest 45, largest 92</pre></figure>
+
+<h2>Sorting with Comparator</h2>
+<figure class="code" data-file="Sorting.java"><script type="text/x-java">
+import java.util.*;
+
+public class Main {
+    record Student(String name, String branch, double cgpa) {}
+
+    public static void main(String[] args) {
+        List<Student> list = new ArrayList<>(List.of(
+            new Student("Zoya", "ECE", 8.9), new Student("Aman", "CSE", 9.2),
+            new Student("Bilal", "CSE", 8.9), new Student("Chirag", "ME", 7.5)));
+
+        list.sort(Comparator.comparingDouble(Student::cgpa).reversed()
+                            .thenComparing(Student::name));            // cgpa high->low, then name
+        for (Student s : list) System.out.println(s.name() + " " + s.cgpa());
+
+        list.removeIf(s -> s.cgpa() < 8);                                   // safe removal while iterating
+        System.out.println(list.size() + " students with CGPA >= 8");
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Aman 9.2
+Bilal 8.9
+Zoya 8.9
+Chirag 7.5
+3 students with CGPA >= 8</pre></figure>
+<div class="box warn"><b>Watch out: ConcurrentModificationException</b><p>Removing elements from a list inside a for-each loop over the same list throws <code>ConcurrentModificationException</code>. Use <code>removeIf</code>, an explicit <code>Iterator</code> with <code>it.remove()</code>, or build a new list.</p></div>
+
+<h2>Choosing a collection</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Need</th><th>Use</th><th>Key operations</th></tr>
+  <tr><td>indexed list, mostly appending</td><td><code>ArrayList</code></td><td>get/set O(1), add at end O(1)*, insert/remove in middle O(n)</td></tr>
+  <tr><td>lookup by key</td><td><code>HashMap</code></td><td>get/put O(1) average</td></tr>
+  <tr><td>keys kept sorted, range queries</td><td><code>TreeMap</code></td><td>O(log n); <code>floorKey</code>, <code>ceilingKey</code>, <code>headMap</code></td></tr>
+  <tr><td>unique items</td><td><code>HashSet</code> / <code>TreeSet</code></td><td>O(1) average / O(log n) sorted</td></tr>
+  <tr><td>stack or queue</td><td><code>ArrayDeque</code></td><td>push/pop/offer/poll O(1)</td></tr>
+  <tr><td>always take the smallest/largest</td><td><code>PriorityQueue</code></td><td>offer/poll O(log n), peek O(1)</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Count word frequencies of a sentence in a <code>Map&lt;String, Integer&gt;</code> using <code>merge</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>for (String w : s.split("\\s+")) counts.merge(w, 1, Integer::sum);</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Find the k largest numbers in an array with a min-heap of size k.
+    <details class="ans"><summary>Show answer</summary><p>Offer each number into a <code>PriorityQueue&lt;Integer&gt;</code>; if its size exceeds k, <code>poll()</code> the smallest. The heap ends with the k largest. O(n log k).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Given exam scores, use a <code>TreeMap</code> to answer “what is the highest score ≤ 75?”.
+    <details class="ans"><summary>Show answer</summary><p>Put scores in a <code>TreeSet&lt;Integer&gt;</code> (or as <code>TreeMap</code> keys) and call <code>floor(75)</code> (<code>floorKey(75)</code>).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Interfaces <code>List</code>, <code>Set</code>, <code>Queue/Deque</code>, <code>Map</code>; implementations differ in cost and ordering.</li>
+    <li>Generics (<code>List&lt;String&gt;</code>) give compile-time type safety; use wrapper types for primitives.</li>
+    <li><code>ArrayDeque</code> for stacks/queues, <code>PriorityQueue</code> for heaps, <code>TreeMap/TreeSet</code> for sorted data.</li>
+    <li>Sort with <code>Comparator.comparing(...).thenComparing(...)</code>; remove with <code>removeIf</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

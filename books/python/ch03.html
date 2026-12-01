@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. Decisions and Loops · Python, Clearly</title>
+  <meta name="description" content="Chapter 3 of Python, Clearly: if, elif and else, while loops, for loops with range, break, continue, the loop else clause, match, and classic loop problems." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="3">
+<main class="chapter">
+
+<header class="ch-head" data-num="3" style="--c1:#3776ab;--c2:#2ec4b6">
+  <div class="part">Part I · Foundations · Chapter 3</div>
+  <h1>Decisions and Loops</h1>
+  <p>Programs choose with <code>if</code> and repeat with <code>while</code> and <code>for</code>. Python's <code>for</code> loop walks over any collection directly, which makes most loops shorter and safer than in C.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>branch with <code>if</code>, <code>elif</code>, <code>else</code>, the conditional expression and <code>match</code>;</li>
+    <li>repeat with <code>while</code> and <code>for</code>, and use <code>range</code> correctly;</li>
+    <li>control loops with <code>break</code>, <code>continue</code> and the loop <code>else</code>;</li>
+    <li>solve the classic digit, prime, pattern and FizzBuzz problems.</li>
+  </ul>
+</div>
+
+<h2>if, elif, else</h2>
+<figure class="code" data-file="grades.py"><script type="text/x-python">
+def grade(marks):
+    if marks >= 90:
+        return "S"
+    elif marks >= 75:
+        return "A"
+    elif marks >= 60:
+        return "B"
+    elif marks >= 40:
+        return "C"
+    else:
+        return "F"
+
+for m in (95, 75, 74, 41, 12):
+    print(m, grade(m))
+
+age = 17
+status = "adult" if age >= 18 else "minor"      # conditional expression
+print(status)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>95 S
+75 A
+74 B
+41 C
+12 F
+minor</pre></figure>
+<p>Conditions are checked from the top; the first true one wins. Every block starts with a colon <code>:</code> and is indented. <code>value_if_true if condition else value_if_false</code> chooses between two values in one line.</p>
+
+<h3>match (Python 3.10+)</h3>
+<p><code>match</code> compares a value against <b>patterns</b>. It can do what C's <code>switch</code> does, and much more (matching shapes of tuples, lists and objects).</p>
+<figure class="code" data-file="match_cmd.py" data-py="3.12"><script type="text/x-python">
+def run(command):
+    match command.split():
+        case ["go", direction]:
+            return f"walking {direction}"
+        case ["pick", "up", item]:
+            return f"you take the {item}"
+        case ["quit" | "exit"]:
+            return "bye"
+        case _:
+            return "I don't understand"
+
+for c in ("go north", "pick up lamp", "exit", "dance"):
+    print(c, "->", run(c))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>go north -> walking north
+pick up lamp -> you take the lamp
+exit -> bye
+dance -> I don't understand</pre></figure>
+
+<h2>while loops</h2>
+<p><code>while condition:</code> repeats as long as the condition is true. Use it when you do not know in advance how many rounds you need.</p>
+<figure class="code" data-file="digits.py"><script type="text/x-python">
+n = 90210
+digits, total, rev = 0, 0, 0
+while n > 0:
+    n, last = divmod(n, 10)       # drop the last digit and keep it
+    digits += 1
+    total += last
+    rev = rev * 10 + last
+print(digits, total, rev)
+
+# the same results using strings, the "Pythonic" shortcut
+s = str(90210)
+print(len(s), sum(int(c) for c in s), int(s[::-1]))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5 12 1209
+5 12 1209</pre></figure>
+
+<h2>for loops and range</h2>
+<p>Python's <code>for</code> walks over the items of any <b>iterable</b>: a string, list, range, file, dictionary. To count, use <code>range</code>:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="py3a">
+  <title id="py3a">range(start, stop, step) includes start and stops before stop</title>
+  <g font-family="monospace" font-size="15" font-weight="800">
+    <text x="20" y="40" fill="#3776ab">range(5)</text>
+    <text x="20" y="100" fill="#3776ab">range(2, 8)</text>
+    <text x="20" y="160" fill="#3776ab">range(10, 0, -3)</text>
+  </g>
+  <g font-family="monospace" font-size="15" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="200" y="22" width="40" height="30" rx="6" fill="#2ec4b6"/><text x="220" y="43">0</text>
+    <rect x="245" y="22" width="40" height="30" rx="6" fill="#2ec4b6"/><text x="265" y="43">1</text>
+    <rect x="290" y="22" width="40" height="30" rx="6" fill="#2ec4b6"/><text x="310" y="43">2</text>
+    <rect x="335" y="22" width="40" height="30" rx="6" fill="#2ec4b6"/><text x="355" y="43">3</text>
+    <rect x="380" y="22" width="40" height="30" rx="6" fill="#2ec4b6"/><text x="400" y="43">4</text>
+    <rect x="425" y="22" width="40" height="30" rx="6" fill="none" stroke="#ff5a5f" stroke-dasharray="4 3"/><text x="445" y="43" fill="#ff5a5f">5</text>
+    <rect x="200" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="220" y="103">2</text>
+    <rect x="245" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="265" y="103">3</text>
+    <rect x="290" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="310" y="103">4</text>
+    <rect x="335" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="355" y="103">5</text>
+    <rect x="380" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="400" y="103">6</text>
+    <rect x="425" y="82" width="40" height="30" rx="6" fill="#ffb400"/><text x="445" y="103">7</text>
+    <rect x="200" y="142" width="40" height="30" rx="6" fill="#8338ec"/><text x="220" y="163">10</text>
+    <rect x="245" y="142" width="40" height="30" rx="6" fill="#8338ec"/><text x="265" y="163">7</text>
+    <rect x="290" y="142" width="40" height="30" rx="6" fill="#8338ec"/><text x="310" y="163">4</text>
+    <rect x="335" y="142" width="40" height="30" rx="6" fill="#8338ec"/><text x="355" y="163">1</text>
+  </g>
+  <text x="480" y="43" font-size="12" font-weight="800" fill="#ff5a5f">stop is NOT included</text>
+  <text x="200" y="192" font-size="12.5" class="svg-ink2" fill="#4a5468">range(start, stop, step): start included, stop excluded, step can be negative. len(range(a, b)) = b − a.</text>
+</svg>
+<figcaption><b>Figure 3.1</b> <code>range</code> stops <b>before</b> its end, exactly like C's <code>for (i = 0; i &lt; n; i++)</code>.</figcaption>
+</figure>
+
+<figure class="code" data-file="for_loops.py"><script type="text/x-python">
+print(sum(range(1, 101)))                  # 1 + 2 + ... + 100
+
+for ch in "NIT":                           # over a string
+    print(ch, end=" ")
+print()
+
+subjects = ["C", "Maths", "Physics"]
+for i, s in enumerate(subjects, start=1):  # index and item together
+    print(i, s)
+
+marks = [88, 74, 91]
+for s, m in zip(subjects, marks):          # walk two lists side by side
+    print(f"{s:<8}{m:>4}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5050
+N I T
+1 C
+2 Maths
+3 Physics
+C         88
+Maths     74
+Physics   91</pre></figure>
+<div class="box tip"><b>Pythonic loops</b><p>Write <code>for item in items</code>, not <code>for i in range(len(items))</code>, unless you really need the index; and when you do, use <code>enumerate</code>. Use <code>zip</code> to walk lists in parallel. Shorter loops have fewer off-by-one bugs.</p></div>
+
+<h2>break, continue and the loop else</h2>
+<p><code>break</code> leaves the loop; <code>continue</code> jumps to the next round. A loop may have an <code>else</code> block that runs only if the loop finished <b>without</b> <code>break</code>: perfect for “search, and say if not found”.</p>
+<figure class="code" data-file="primes.py"><script type="text/x-python">
+def is_prime(n):
+    if n < 2:
+        return False
+    d = 2
+    while d * d <= n:
+        if n % d == 0:
+            return False
+        d += 1
+    return True
+
+print([n for n in range(50) if is_prime(n)])
+
+for n in (91, 97):
+    for d in range(2, int(n ** 0.5) + 1):
+        if n % d == 0:
+            print(n, "=", d, "x", n // d)
+            break
+    else:                                     # no break happened
+        print(n, "is prime")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
+91 = 7 x 13
+97 is prime</pre></figure>
+
+<h2>Classic loop problems</h2>
+<figure class="code" data-file="classics.py"><script type="text/x-python">
+# FizzBuzz: the most famous screening question
+print(" ".join("FizzBuzz" if i % 15 == 0 else "Fizz" if i % 3 == 0 else "Buzz" if i % 5 == 0 else str(i)
+               for i in range(1, 16)))
+
+# Pyramid of stars
+n = 4
+for r in range(1, n + 1):
+    print(" " * (n - r) + "*" * (2 * r - 1))
+
+# GCD with Euclid's algorithm
+a, b = 252, 105
+while b:
+    a, b = b, a % b
+print("gcd:", a)
+
+# Fibonacci
+a, b = 0, 1
+fib = []
+for _ in range(12):
+    fib.append(a)
+    a, b = b, a + b
+print(fib)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz
+   *
+  ***
+ *****
+*******
+gcd: 21
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]</pre></figure>
+<p><code>"*" * 7</code> repeats a string; <code>" ".join(...)</code> glues strings with a separator; <code>_</code> is the conventional name for a loop variable you do not use.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print the multiplication table of 7 up to 7 × 10.
+    <details class="ans"><summary>Show answer</summary><p><code>for i in range(1, 11): print(f"7 x {i} = {7 * i}")</code></p></details></li>
+  <li><span class="lvl e">EASY</span> What does <code>list(range(10, 0, -2))</code> give?
+    <details class="ans"><summary>Show answer</summary><p><code>[10, 8, 6, 4, 2]</code> — 0 is the stop value, so it is excluded.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Keep reading numbers until the user types 0, then print how many were entered and their average.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="until_zero.py" data-stdin="12\n7\n20\n0\n"><script type="text/x-python">
+count = total = 0
+while True:
+    x = int(input())
+    if x == 0:
+        break
+    count += 1
+    total += x
+print(count, total / count if count else 0)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 13.0</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Print all Armstrong numbers between 100 and 999 (the sum of the cubes of the digits equals the number).
+    <details class="ans"><summary>Show answer</summary><p><code>print([n for n in range(100, 1000) if n == sum(int(d) ** 3 for d in str(n))])</code> prints <code>[153, 370, 371, 407]</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Starting from 27, apply the Collatz rule (even: n // 2, odd: 3n + 1) until reaching 1. Print the number of steps and the highest value reached.
+    <details class="ans"><summary>Show answer</summary><p>111 steps, peak 9232 — the same answer as the C version in <i>C, Clearly</i> Chapter 4, in fewer lines.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>if / elif / else</code> with colons and indentation; <code>x if cond else y</code> for small choices; <code>match</code> for patterns.</li>
+    <li><code>while</code> repeats while a condition holds; <code>for</code> walks any iterable.</li>
+    <li><code>range(start, stop, step)</code> excludes <code>stop</code>; use <code>enumerate</code> and <code>zip</code> instead of index juggling.</li>
+    <li><code>break</code>, <code>continue</code>, and the loop <code>else</code> that runs when no <code>break</code> happened.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

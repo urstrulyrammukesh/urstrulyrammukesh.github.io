@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Classes, Prototypes and Modules · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 7 of JavaScript, Clearly: classes, constructors, getters and setters, private fields, static members, inheritance with extends and super, the prototype chain, and ES modules." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#ff5a5f;--c2:#8338ec">
+  <div class="part">Part II · How JavaScript Really Works · Chapter 7</div>
+  <h1>Classes, Prototypes and Modules</h1>
+  <p>JavaScript's <code>class</code> syntax looks like Java's, but underneath it uses <b>prototypes</b>: objects that delegate missing properties to other objects. Modules then let you split code into files.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>write classes with constructors, methods, getters/setters, private and static members;</li>
+    <li>extend classes with <code>extends</code> and <code>super</code>;</li>
+    <li>see the prototype chain that powers it all;</li>
+    <li>organise code with <code>import</code> and <code>export</code>.</li>
+  </ul>
+</div>
+
+<h2>Classes</h2>
+<figure class="code" data-file="classes.js"><script type="text/x-js">
+class BankAccount {
+  static #nextNumber = 1001;          // private static field
+  #balance = 0;                       // private field: truly inaccessible from outside
+
+  constructor(owner, opening = 0) {
+    this.owner = owner;
+    this.number = BankAccount.#nextNumber++;
+    this.deposit(opening);
+  }
+  deposit(amount) {
+    if (amount < 0) throw new RangeError("deposit must be positive");
+    this.#balance += amount;
+    return this;                      // returning this allows chaining
+  }
+  withdraw(amount) {
+    if (amount > this.#balance) throw new Error("insufficient balance");
+    this.#balance -= amount;
+    return this;
+  }
+  get balance() { return this.#balance; }            // read like a property
+  toString() { return `#${this.number} ${this.owner}: Rs ${this.#balance}`; }
+  static compare(a, b) { return b.balance - a.balance; }
+}
+
+const ram = new BankAccount("Ram", 1500).deposit(250).withdraw(400);
+const zoya = new BankAccount("Zoya", 999);
+console.log(String(ram), "|", `${zoya}`);
+console.log(ram.balance, ram.balance === 1350, "#balance" in ram);
+console.log([zoya, ram].sort(BankAccount.compare).map((a) => a.owner).join(" > "));
+try { zoya.withdraw(5000); } catch (e) { console.log(e.message); }
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>#1001 Ram: Rs 1350 | #1002 Zoya: Rs 999
+1350 true false
+Ram > Zoya
+insufficient balance</pre></figure>
+
+<h2>Inheritance</h2>
+<figure class="code" data-file="inherit.js"><script type="text/x-js">
+class Shape {
+  constructor(name) { this.name = name; }
+  area() { return 0; }
+  describe() { return `${this.name}: ${this.area().toFixed(2)}`; }
+}
+class Circle extends Shape {
+  constructor(r) { super("circle"); this.r = r; }
+  area() { return Math.PI * this.r ** 2; }
+}
+class Rect extends Shape {
+  constructor(w, h) { super("rect"); this.w = w; this.h = h; }
+  area() { return this.w * this.h; }
+}
+class Square extends Rect {
+  constructor(s) { super(s, s); this.name = "square"; }
+  describe() { return super.describe() + " (all sides equal)"; }
+}
+for (const s of [new Circle(1.5), new Rect(3, 4), new Square(2.5)]) console.log(s.describe());
+console.log(new Square(1) instanceof Shape);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>circle: 7.07
+rect: 12.00
+square: 6.25 (all sides equal)
+true</pre></figure>
+
+<h2>Under the hood: prototypes</h2>
+<p>Every object has a hidden link to another object, its <b>prototype</b>. When you read a property the object does not have, JavaScript follows the link and looks there, then in that object's prototype, and so on: the <b>prototype chain</b>. A class's methods live on <code>ClassName.prototype</code>; instances only hold their own data.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="js7a">
+  <title id="js7a">Prototype chain: square object to Square.prototype to Rect.prototype to Shape.prototype to Object.prototype to null</title>
+  <defs><marker id="js7m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8338ec"/></marker></defs>
+  <g font-size="12" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="10" y="80" width="110" height="60" rx="10" fill="#e0b800"/><text x="65" y="104" fill="#1d2330">a square</text><text x="65" y="122" fill="#1d2330" font-weight="400" font-family="monospace">w h name</text>
+    <rect x="145" y="80" width="110" height="60" rx="10" fill="#ff5a5f"/><text x="200" y="104">Square.proto</text><text x="200" y="122" font-weight="400" font-family="monospace">describe</text>
+    <rect x="280" y="80" width="110" height="60" rx="10" fill="#ff7a5f"/><text x="335" y="104">Rect.proto</text><text x="335" y="122" font-weight="400" font-family="monospace">area</text>
+    <rect x="415" y="80" width="110" height="60" rx="10" fill="#8338ec"/><text x="470" y="104">Shape.proto</text><text x="470" y="122" font-weight="400" font-family="monospace">describe area</text>
+    <rect x="550" y="80" width="80" height="60" rx="10" fill="#4a5468"/><text x="590" y="104">Object</text><text x="590" y="122" font-weight="400" font-family="monospace">toString</text>
+  </g>
+  <g stroke="#8338ec" stroke-width="2.2" marker-end="url(#js7m)"><path d="M122 110 H141"/><path d="M257 110 H276"/><path d="M392 110 H411"/><path d="M527 110 H546"/></g>
+  <text x="320" y="176" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">sq.area() → not on sq → not on Square.prototype → found on Rect.prototype</text>
+  <text x="320" y="198" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">Object.prototype's own prototype is null: the end of the chain.</text>
+</svg>
+<figcaption><b>Figure 7.1</b> Method lookup walks the prototype chain from left to right.</figcaption>
+</figure>
+<figure class="code" data-file="prototypes.js"><script type="text/x-js">
+class Animal { speak() { return `${this.name} makes a sound`; } }
+const dog = new Animal();
+dog.name = "Sheru";
+console.log(dog.speak(), Object.getPrototypeOf(dog) === Animal.prototype, Object.hasOwn(dog, "speak"));
+
+const base = { greet() { return "hello from base"; } };
+const child = Object.create(base);         // an object whose prototype is base: no class needed
+child.extra = true;
+console.log(child.greet(), Object.keys(child));
+console.log(typeof Animal, Animal.prototype.speak === dog.speak);   // a class is a function
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Sheru makes a sound true false
+hello from base ["extra"]
+function true</pre></figure>
+
+<h2>Modules</h2>
+<p>An <b>ES module</b> is a file with its own scope that <code>export</code>s what others may use and <code>import</code>s what it needs. Browsers load them with <code>&lt;script type="module"&gt;</code>; Node uses <code>.mjs</code> files or <code>"type": "module"</code> in <code>package.json</code>.</p>
+<figure class="code" data-file="stats.js" data-check="none"><script type="text/x-js">
+// stats.js
+export const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+export function median(xs) {
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+export default class Report { /* ... */ }
+</script></figure>
+<figure class="code" data-file="main.js" data-check="none"><script type="text/x-js">
+// main.js
+import Report, { mean, median } from "./stats.js";
+console.log(mean([12.5, 9, 15.25]), median([12.5, 9, 15.25]));
+</script></figure>
+<p>Each module runs once and is in strict mode automatically. Packages from npm are imported the same way (<code>import express from "express"</code>). The Lab runs single scripts, so these two files are shown for reading.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Add a <code>static fromString("Ram:1500")</code> method to <code>BankAccount</code> that creates an account.
+    <details class="ans"><summary>Show answer</summary><p><code>static fromString(s) { const [owner, amt] = s.split(":"); return new BankAccount(owner, Number(amt)); }</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Implement a <code>Stack</code> class with a private array and <code>push</code>, <code>pop</code>, <code>peek</code> and a <code>size</code> getter.
+    <details class="ans"><summary>Show answer</summary><p><code>class Stack { #items = []; push(x) { this.#items.push(x); return this; } pop() { if (!this.#items.length) throw Error("empty"); return this.#items.pop(); } peek() { return this.#items.at(-1); } get size() { return this.#items.length; } }</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Where is the method <code>describe</code> stored for <code>new Circle(1)</code>, and why does <code>Object.hasOwn(c, "describe")</code> return false?
+    <details class="ans"><summary>Show answer</summary><p>On <code>Shape.prototype</code> (Circle does not override it). Instances only own their data properties (<code>name</code>, <code>r</code>); methods are found through the prototype chain.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Classes: <code>constructor</code>, methods, <code>get</code>/<code>set</code>, <code>#private</code> fields, <code>static</code> members.</li>
+    <li><code>extends</code> and <code>super</code> for inheritance; overriding works through method lookup.</li>
+    <li>Underneath, objects delegate to prototypes; methods live on <code>Class.prototype</code>.</li>
+    <li>ES modules split code into files with <code>export</code>/<code>import</code>, each with its own scope.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

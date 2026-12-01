@@ -170,3 +170,44 @@ html.lab-max-open #lab { z-index: 1000; }
 .ide.lab-max .ed { height: calc(100vh - 140px); }
 .fbar-actions { margin-left: auto; }
 .ftabs { order: 3; flex: 1 1 100%; padding-bottom: 2px; }
+
+/* ---- featured: my C book ---- */
+.my-book { display: flex; align-items: center; gap: 18px; margin: 0 0 16px; padding: 16px 18px; border-radius: 14px; text-decoration: none; color: var(--text);
+  background: linear-gradient(120deg, rgba(255, 90, 95, .16), rgba(58, 134, 255, .16) 55%, rgba(131, 56, 236, .18)); border: 1px solid rgba(255, 159, 28, .45);
+  transition: transform .2s, box-shadow .2s; }
+.my-book:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -20px rgba(255, 90, 95, .6); }
+.mb-cover { flex: none; width: 74px; height: 98px; border-radius: 8px; display: grid; place-content: center; text-align: center; color: #fff;
+  background: radial-gradient(90% 70% at 0% 0%, #ff5a5f, transparent 60%), radial-gradient(90% 70% at 100% 0%, #3a86ff, transparent 60%), #1b1f3b;
+  box-shadow: 4px 6px 0 rgba(0,0,0,.35); }
+.mb-cover b { font: 900 1.5rem/1 var(--sans); } .mb-cover i { font: 800 .8rem var(--sans); color: #ffd166; font-style: normal; }
+.mb-text { display: grid; gap: 4px; min-width: 0; }
+.mb-text small { font: 700 .68rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--t-amber); }
+.mb-text b { font-size: 1.05rem; }
+.mb-text span { color: var(--muted); font-size: .88rem; }
+.mb-go { flex: none; font: 700 .85rem var(--mono); color: #03140a; background: var(--t-green); padding: 8px 14px; border-radius: 9px; }
+@media (max-width: 600px) { .my-book { flex-wrap: wrap; } .mb-go { margin-left: auto; } }
+
+/* ---- Learn section: my books and learning tracks ---- */
+.learn-intro { max-width: 780px; color: var(--muted); margin: 0 0 10px; }
+.learn-intro b { color: var(--text); }
+.learn-path { font: .82rem/1.6 var(--mono); color: var(--muted); margin: 0 0 22px; }
+.learn-path span { color: var(--accent-text); font-weight: 700; margin-right: 6px; }
+.learn-path a { color: var(--accent-text); }
+.learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.learn-card { display: flex; flex-direction: column; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+  transition: transform .2s, box-shadow .2s, border-color .2s; overflow: hidden; }
+.learn-card:hover { transform: translateY(-3px); border-color: var(--accent-line); box-shadow: 0 18px 40px -22px var(--accent); }
+.lc-main { display: flex; gap: 14px; padding: 16px 16px 10px; text-decoration: none; color: var(--text); flex: 1; }
+.lc-cover { flex: none; width: 66px; height: 88px; border-radius: 8px; display: grid; place-content: center; text-align: center; color: #fff;
+  box-shadow: 4px 6px 0 rgba(0, 0, 0, .35); }
+.lc-cover b { font: 900 1.3rem/1.1 var(--sans, system-ui); } .lc-cover i { font: 800 .68rem var(--sans, system-ui); color: #ffd166; font-style: normal; }
+.lc-text { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.lc-text small { font: 700 .64rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.lc-text b { font-size: 1.02rem; }
+.lc-text span { color: var(--muted); font-size: .86rem; line-height: 1.45; }
+.lc-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 16px 14px 96px; }
+.lc-go { font: 700 .8rem var(--mono); color: #0b0f14; background: var(--accent); padding: 6px 12px; border-radius: 8px; text-decoration: none; }
+.lc-ext { font: 600 .76rem var(--mono); color: var(--accent-text); text-decoration: none; border-bottom: 1px dashed var(--accent-line); }
+.lc-ext:hover { border-bottom-style: solid; }
+.lib-note a { color: var(--accent-text); }
+@media (max-width: 420px) { .lc-links { padding-left: 16px; } }

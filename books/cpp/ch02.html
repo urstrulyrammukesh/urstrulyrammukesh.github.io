@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Types, References and const · C++, Clearly</title>
+  <meta name="description" content="Chapter 2 of C++, Clearly: types and auto, brace initialisation, references versus pointers, const and constexpr, and passing parameters by value, reference and const reference." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#00599c;--c2:#2ec4b6">
+  <div class="part">Part I · From C to C++ · Chapter 2</div>
+  <h1>Types, References and const</h1>
+  <p>C++ keeps C's types and adds three everyday tools: <code>auto</code> to deduce types, <b>references</b> as safe aliases, and <code>const</code>/<code>constexpr</code> to say what must not change.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use brace initialisation and <code>auto</code>;</li>
+    <li>picture references as second names, and compare them with pointers;</li>
+    <li>choose between pass-by-value, by reference and by const reference;</li>
+    <li>use <code>const</code> and <code>constexpr</code>.</li>
+  </ul>
+</div>
+
+<h2>Initialisation and auto</h2>
+<figure class="code" data-file="types.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <cstdint>
+#include <limits>
+
+int main() {
+    int a = 7;               // C-style
+    int b{7};                // brace initialisation: refuses narrowing conversions
+    // int c{7.9};           // error: narrowing from double to int
+    auto x = 42;             // int
+    auto y = 3.5;            // double
+    auto big = 10'000'000'000LL;          // long long, with digit separators
+    std::int64_t exact = 1LL << 40;        // fixed-width type from <cstdint>
+    bool ok{true};
+
+    std::cout << a + b << ' ' << x << ' ' << y << ' ' << big << ' ' << exact << ' ' << ok << '\n';
+    std::cout << std::numeric_limits<int>::max() << ' ' << sizeof(long long) << '\n';
+    std::cout << std::boolalpha << ok << ' ' << (b > a) << '\n';   // print bools as words
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>14 42 3.5 10000000000 1099511627776 1
+2147483647 8
+true false</pre></figure>
+
+<h2>References</h2>
+<p>A <b>reference</b> is another name for an existing object. It must be initialised, can never be re-seated to another object, and is never null. Unlike a pointer, you use it exactly like the original variable: no <code>*</code> or <code>&amp;</code> at each use.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="cp2a">
+  <title id="cp2a">A reference r is a second label on the same box x; a pointer p is a separate box holding x's address</title>
+  <defs><marker id="cp2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <rect x="200" y="60" width="140" height="70" rx="12" fill="#00599c"/>
+  <text x="270" y="104" text-anchor="middle" fill="#fff" font-size="24" font-weight="800" font-family="monospace">42</text>
+  <g font-family="monospace" font-size="14" font-weight="800">
+    <rect x="200" y="22" width="60" height="28" rx="14" fill="#2ec4b6"/><text x="230" y="41" text-anchor="middle" fill="#fff">x</text>
+    <rect x="270" y="22" width="70" height="28" rx="14" fill="#8338ec"/><text x="305" y="41" text-anchor="middle" fill="#fff">r</text>
+    <rect x="460" y="70" width="120" height="50" rx="10" fill="#ff5a5f"/><text x="520" y="100" text-anchor="middle" fill="#fff">p = &amp;x</text>
+  </g>
+  <path d="M458 95 H344" stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#cp2m)"/>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="160">int x = 42;  int&amp; r = x;   // r IS x (two labels, one box)</text>
+    <text x="20" y="180">int* p = &amp;x;                // p is its own box holding an address</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.1</b> References are aliases; pointers are separate objects that store addresses (<i>C, Clearly</i> Chapter 9).</figcaption>
+</figure>
+
+<h2>Passing parameters</h2>
+<figure class="code" data-file="params.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <string>
+#include <vector>
+
+void by_value(int x) { x = 99; (void)x; }         // works on a copy (the cast silences "unused")
+void by_reference(int& x) { x = 99; }             // works on the caller's variable
+void swap_ints(int& a, int& b) { int t = a; a = b; b = t; }   // no pointers needed!
+
+double average(const std::vector<int>& v) {       // const&: no copy, and no changes allowed
+    double sum = 0;
+    for (int x : v) sum += x;
+    return v.empty() ? 0 : sum / v.size();
+}
+
+int main() {
+    int a = 1, b = 2;
+    by_value(a);
+    std::cout << a << '\n';
+    by_reference(a);
+    std::cout << a << '\n';
+    swap_ints(a, b);
+    std::cout << a << ' ' << b << '\n';
+
+    std::vector<int> marks{72, 88, 95, 61};
+    std::cout << average(marks) << '\n';
+    std::string s = "Srinagar";
+    std::string& alias = s;
+    alias += ", J&K";
+    std::cout << s << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1
+99
+2 99
+79
+Srinagar, J&K</pre></figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Parameter</th><th>Use when</th></tr>
+  <tr><td><code>T x</code> (by value)</td><td>small, cheap types (<code>int</code>, <code>double</code>, <code>char</code>), or when you want your own copy</td></tr>
+  <tr><td><code>const T&amp; x</code></td><td>large objects you only read (<code>string</code>, <code>vector</code>, classes): no copy, no modification</td></tr>
+  <tr><td><code>T&amp; x</code></td><td>the function must modify the caller's object (“out” parameters, swap)</td></tr>
+  <tr><td><code>T* x</code></td><td>“maybe no object” (<code>nullptr</code> allowed), or C APIs</td></tr>
+</table></div>
+
+<h2>const and constexpr</h2>
+<p><code>const</code> means “this name will not be used to change the object”. <code>constexpr</code> means “this value is known at compile time”, so it can size arrays and be computed by the compiler.</p>
+<figure class="code" data-file="constexpr.cpp"><script type="text/x-cpp">
+#include <array>
+#include <iostream>
+
+constexpr long long factorial(int n) { return n <= 1 ? 1 : n * factorial(n - 1); }
+
+int main() {
+    constexpr int N = 5;
+    std::array<int, N> squares{};                  // size fixed at compile time
+    for (int i = 0; i < N; ++i) squares[i] = i * i;
+    for (int s : squares) std::cout << s << ' ';
+    std::cout << '\n';
+
+    constexpr long long f20 = factorial(20);       // computed by the compiler
+    static_assert(f20 == 2432902008176640000LL);
+    std::cout << f20 << '\n';
+
+    const double pi = 3.14159;
+    // pi = 3;                                      // error: assignment of read-only variable
+    std::cout << pi * 2 * 2 << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0 1 4 9 16
+2432902008176640000
+12.5664</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>void minmax(const std::vector&lt;int&gt;&amp; v, int&amp; lo, int&amp; hi)</code>.
+    <details class="ans"><summary>Show answer</summary><p>Set <code>lo = hi = v[0]</code>, then loop and update both; the caller passes two <code>int</code> variables, which the references modify.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why must a reference be initialised, while a pointer need not be?
+    <details class="ans"><summary>Show answer</summary><p>A reference is just another name for an object, so it must refer to one from the start and can never change which. A pointer is an object of its own that may hold <code>nullptr</code> or be reassigned.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> What is wrong with <code>int&amp; bad() { int x = 5; return x; }</code>?
+    <details class="ans"><summary>Show answer</summary><p>It returns a reference to a local variable that dies when the function returns: a dangling reference (the same bug as returning <code>&amp;local</code> in C). Return by value instead.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Brace initialisation <code>T x{v}</code> prevents narrowing; <code>auto</code> deduces types; digit separators help readability.</li>
+    <li>References are aliases: always bound, never null, no special syntax at use.</li>
+    <li>Pass small types by value, large read-only objects by <code>const&amp;</code>, modified objects by <code>&amp;</code>.</li>
+    <li><code>const</code> forbids modification; <code>constexpr</code> computes at compile time.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

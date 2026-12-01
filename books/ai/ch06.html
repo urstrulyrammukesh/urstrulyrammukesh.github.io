@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. A Tiny Language Model · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 6 of AI and LLMs, Clearly: train a character-level bigram language model in plain Python, measure it with loss and perplexity, and generate text with temperature." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#ff5a5f;--c2:#2ec4b6">
+  <div class="part">Part II · Language Models · Chapter 6</div>
+  <h1>A Tiny Language Model</h1>
+  <p>An LLM does one thing: given the text so far, it gives a probability for every possible next token, picks one, appends it, and repeats. Here you build the smallest possible version, which predicts the next character from the current one, and generate text with it.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>train a bigram model by counting;</li>
+    <li>turn counts into next-character probabilities;</li>
+    <li>measure a language model with loss and perplexity;</li>
+    <li>generate text, and control it with temperature.</li>
+  </ul>
+</div>
+
+<h2>The generation loop</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 150" role="img" aria-labelledby="ai6a">
+  <title id="ai6a">Text so far goes into the model, which outputs probabilities for the next token; one is sampled and appended, and the loop repeats</title>
+  <defs><marker id="ai6m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="10" y="40" width="130" height="44" rx="10" fill="#1a2233"/><text x="75" y="67">"the la"</text>
+    <rect x="190" y="40" width="100" height="44" rx="10" fill="#ff5a5f"/><text x="240" y="67">model</text>
+    <rect x="340" y="20" width="130" height="84" rx="10" fill="#8338ec"/><text x="405" y="44">k 0.52</text><text x="405" y="64">n 0.21</text><text x="405" y="84">… 0.27</text>
+    <rect x="520" y="40" width="110" height="44" rx="10" fill="#2ec4b6"/><text x="575" y="67">sample: "k"</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M142 62 H186" marker-end="url(#ai6m)"/><path d="M292 62 H336" marker-end="url(#ai6m)"/><path d="M472 62 H516" marker-end="url(#ai6m)"/><path d="M575 86 V126 H75 V88" marker-end="url(#ai6m)"/></g>
+  <text x="320" y="142" text-anchor="middle" font-size="12" font-weight="700" class="svg-ink2" fill="#4a5468">append and repeat: "the lak" → …</text>
+</svg>
+<figcaption><b>Figure 6.1</b> Every chatbot reply is produced by this loop, one token at a time (the probabilities shown are only an illustration).</figcaption>
+</figure>
+
+<h2>Training by counting</h2>
+<p>A <b>bigram</b> model looks only at the previous character. Training is just counting how often each character follows each other one in the training text, then dividing to get probabilities. We add 1 to every count (“smoothing”) so nothing gets probability zero.</p>
+<figure class="code" data-file="bigram.py"><script type="text/x-python">
+import math
+from collections import defaultdict
+
+text = """the lake was still and the boats were slow.
+the hills were white with snow and the sky was blue.
+we walked by the lake and talked about code and books.
+the old bridge was quiet and the water was cold.
+"""
+chars = sorted(set(text))
+counts = defaultdict(lambda: defaultdict(int))
+for a, b in zip(text, text[1:]):
+    counts[a][b] += 1
+
+def probs_after(ch):
+    row = [counts[ch][c] + 1 for c in chars]      # +1 smoothing
+    total = sum(row)
+    return [r / total for r in row]
+
+print(f"{len(text)} characters of text, {len(chars)} distinct")
+for ch in ["t", "q"]:
+    p = probs_after(ch)
+    top = sorted(zip(p, chars), reverse=True)[:3]
+    print(f"after {ch!r}:", ", ".join(f"{c!r} {pr:.2f}" for pr, c in top))
+
+# Loss: average negative log-probability of each real next character
+nll = -sum(math.log(probs_after(a)[chars.index(b)]) for a, b in zip(text, text[1:])) / (len(text) - 1)
+print(f"loss {nll:.3f}, perplexity {math.exp(nll):.1f} (random guessing: {len(chars)})")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>201 characters of text, 22 distinct
+after 't': 'h' 0.24, 'e' 0.08, ' ' 0.08
+after 'q': 'u' 0.09, 'y' 0.04, 'w' 0.04
+loss 2.094, perplexity 8.1 (random guessing: 22)</pre></figure>
+<div class="box note"><b>Loss and perplexity</b><p>The loss is the average of −log(probability the model gave to what really came next): the same cross-entropy as Chapter 2. <b>Perplexity</b> = e<sup>loss</sup> reads as “the model is as unsure as if it chose uniformly among this many characters”. Lower is better; a model guessing at random scores the vocabulary size.</p></div>
+
+<h2>Generating text, and temperature</h2>
+<p><b>Temperature</b> reshapes the probabilities before sampling: raise each to the power 1/T and renormalise. T below 1 sharpens them (safer, more repetitive text); T above 1 flattens them (more surprising, more mistakes). The same knob exists in every LLM API.</p>
+<figure class="code" data-file="generate.py"><script type="text/x-python">
+import random
+from collections import defaultdict
+
+text = """the lake was still and the boats were slow.
+the hills were white with snow and the sky was blue.
+we walked by the lake and talked about code and books.
+the old bridge was quiet and the water was cold.
+"""
+chars = sorted(set(text))
+counts = defaultdict(lambda: defaultdict(int))
+for a, b in zip(text, text[1:]):
+    counts[a][b] += 1
+
+def generate(start, n, temperature, seed):
+    rng = random.Random(seed)                     # fixed seed: same output every run
+    out = start
+    for _ in range(n):
+        weights = [(counts[out[-1]][c] + 0.01) ** (1 / temperature) for c in chars]
+        out += rng.choices(chars, weights=weights)[0]
+    return out
+
+for t in [0.3, 1.0, 2.0]:
+    sample = generate("th", 60, t, seed=7).replace("\n", " / ")
+    print(f"T={t}: {sample}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>T=0.3: the wand wand wand wand wand wand walas wand wand wathe boand
+T=1.0: the t s and aker bowanoas akend the allke okske snd w. / w. / lloo
+T=2.0: the s okan l als bqwe.y wad cqcooknablnd qohiqedatieucouec sng</pre></figure>
+<p>The text is word-like but meaningless: one character of memory is far too little. Real models differ in three ways, not in the basic loop: they look back over thousands of tokens using attention (Chapter 5), they use subword tokens (Chapter 4), and they have billions of learned parameters trained on trillions of tokens instead of a table of counts.</p>
+<div class="box tip"><b>Build the next steps yourself</b><p>Andrej Karpathy's free video series <a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Neural Networks: Zero to Hero</a> starts from exactly this kind of bigram model and builds up, step by step, to a GPT you train yourself in PyTorch. It is the best next step after this chapter.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Change the seed. Does the text change? Does the style change?
+    <details class="ans"><summary>Show answer</summary><p>The exact text changes (different random choices) but the style stays the same, because the probabilities are the same.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Make a trigram model: count which character follows each <i>pair</i> of characters. Is the generated text better?
+    <details class="ans"><summary>Show answer</summary><p>Use <code>counts[text[i:i+2]][text[i+2]]</code> and condition on <code>out[-2:]</code>. The text looks more word-like; with more context the model memorises more of the training text, and on such a small text it starts copying it.</p></details></li>
+  <li><span class="lvl h">HARD</span> Split the text into training lines and one held-out line. Compute the held-out loss with and without +1 smoothing. What happens without smoothing?
+    <details class="ans"><summary>Show answer</summary><p>Without smoothing, any pair that never appeared in training gets probability 0, and log(0) is −∞: the held-out loss becomes infinite. Smoothing (or, in neural models, softmax over learned scores) prevents this.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A language model gives next-token probabilities; generation samples one, appends, and repeats.</li>
+    <li>A bigram model is trained by counting; smoothing avoids zero probabilities.</li>
+    <li>Loss = average −log p(real next token); perplexity = e<sup>loss</sup>.</li>
+    <li>Temperature trades safety for variety.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

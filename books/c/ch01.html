@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Hello, C · C, Clearly</title>
+  <meta name="description" content="Chapter 1 of C, Clearly: what C is, how a C program is compiled and run, and your first program explained line by line." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#ff5a5f;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 1</div>
+  <h1>Hello, C</h1>
+  <p>What C is, why it still runs the world, and the whole journey of a program from the text you type to a process running on the CPU.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see where C is used and why it is worth learning first;</li>
+    <li>write, compile and run your first program, and understand every line of it;</li>
+    <li>follow a program through the four stages: preprocess, compile, assemble, link;</li>
+    <li>read compiler errors and warnings without panic;</li>
+    <li>print text and numbers with <code>printf</code> and escape sequences.</li>
+  </ul>
+</div>
+
+<h2>Why C?</h2>
+<p>C was created at Bell Labs in the early 1970s to write the Unix operating system. Fifty years later it is still everywhere: the Linux and Windows kernels, the Python and Ruby interpreters, databases like SQLite and PostgreSQL, Git, network routers, washing machines, car engine controllers and the firmware inside your phone's camera. When a program has to be <b>fast</b>, <b>small</b>, or <b>close to the hardware</b>, it is very often written in C.</p>
+<p>C is also the best language for <i>understanding</i> computers. Python hides memory from you; C shows it to you. Once you know how C handles bytes, addresses and the stack, every other language becomes easier, and topics like operating systems, compilers, networking and cyber security start to make sense.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 300" role="img" aria-labelledby="d1t">
+  <title id="d1t">Layers of a computer system, with C in the middle layers</title>
+  <defs>
+    <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ff5a5f"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient>
+  </defs>
+  <rect x="40" y="16" width="560" height="44" rx="10" fill="#8338ec"/>
+  <text x="320" y="44" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Apps you use: browser, WhatsApp, games, Python scripts</text>
+  <rect x="40" y="72" width="560" height="44" rx="10" fill="#3a86ff"/>
+  <text x="320" y="100" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Language runtimes &amp; libraries: Python interpreter, SQLite, OpenSSL</text>
+  <rect x="40" y="128" width="560" height="44" rx="10" fill="url(#g1)"/>
+  <text x="320" y="156" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Operating system kernel: Linux, Windows, macOS</text>
+  <rect x="40" y="184" width="560" height="44" rx="10" fill="#2ec4b6"/>
+  <text x="320" y="212" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Firmware &amp; drivers: BIOS/UEFI, Wi-Fi chip, camera</text>
+  <rect x="40" y="240" width="560" height="44" rx="10" fill="#4a5468"/>
+  <text x="320" y="268" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Hardware: CPU, memory, disk, network card</text>
+  <path d="M614 72 v156" stroke="#ff5a5f" stroke-width="4" stroke-linecap="round"/>
+  <text x="626" y="156" fill="#ff5a5f" font-size="13" font-weight="800" transform="rotate(90 626 156)" text-anchor="middle">mostly written in C</text>
+</svg>
+<figcaption><b>Figure 1.1</b> C sits in the middle of the stack: below the apps, right on top of the hardware.</figcaption>
+</figure>
+
+<div class="box desi"><b>Exam corner</b><p>“C is a <b>middle-level</b>, <b>compiled</b>, <b>procedural</b>, <b>statically typed</b> language” is a classic first-semester answer. Middle-level means it has high-level features (functions, loops, types) but can still work directly with memory addresses and bits.</p></div>
+
+<h2>Your first program</h2>
+<p>Every C program starts running in a function called <code>main</code>. Here is the smallest useful one. Press <b>▶ Run in Lab</b> to run it right now in your browser.</p>
+
+<figure class="code" data-file="hello.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Hello, C!\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Hello, C!</pre></figure>
+
+<p>Seven lines, and every one of them matters. Let us read it slowly.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Line</th><th>What it means</th></tr>
+  <tr><td><code>#include &lt;stdio.h&gt;</code></td><td>Before compiling, paste in the <b>header</b> for the <b>st</b>andar<b>d</b> <b>i</b>nput/<b>o</b>utput library. It tells the compiler that a function called <code>printf</code> exists and how to call it.</td></tr>
+  <tr><td><code>int main(void)</code></td><td>Defines a function named <code>main</code>. It takes no arguments (<code>void</code>) and gives back an <code>int</code>. The operating system calls <code>main</code> when your program starts.</td></tr>
+  <tr><td><code>{ … }</code></td><td>The <b>body</b> of the function: the statements that run, top to bottom.</td></tr>
+  <tr><td><code>printf("Hello, C!\n");</code></td><td>Calls <code>printf</code> with a <b>string literal</b>. <code>\n</code> is a newline. The semicolon ends the statement.</td></tr>
+  <tr><td><code>return 0;</code></td><td>Ends <code>main</code> and reports <b>exit status 0</b> (“success”) to the operating system.</td></tr>
+</table></div>
+
+<div class="box warn"><b>Watch out</b><p>C is <b>case-sensitive</b>: <code>Main</code>, <code>PRINTF</code> and <code>Printf</code> are different names from <code>main</code> and <code>printf</code>. And almost every statement ends with a semicolon. A missing <code>;</code> is the most common error you will ever see.</p></div>
+
+<h2>From text to a running program</h2>
+<p>A computer cannot run <code>hello.c</code> directly. The CPU only understands <b>machine code</b>: numbers that encode instructions such as “add these two registers”. A program called the <b>compiler</b> translates your C into machine code. Behind the single command <code>cc hello.c</code> there are actually four steps.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 680 250" role="img" aria-labelledby="d2t">
+  <title id="d2t">The four stages of building a C program</title>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <rect x="8" y="30" width="110" height="62" rx="12" fill="#fff4e0" stroke="#ff9f1c" stroke-width="2"/>
+    <text x="63" y="56" fill="#b86a00">hello.c</text><text x="63" y="76" fill="#b86a00" font-weight="400" font-size="11">your source</text>
+    <rect x="148" y="30" width="110" height="62" rx="12" fill="#ff5a5f"/>
+    <text x="203" y="56" fill="#fff">Preprocessor</text><text x="203" y="76" fill="#fff" font-weight="400" font-size="11">#include, #define</text>
+    <rect x="288" y="30" width="110" height="62" rx="12" fill="#8338ec"/>
+    <text x="343" y="56" fill="#fff">Compiler</text><text x="343" y="76" fill="#fff" font-weight="400" font-size="11">C → assembly</text>
+    <rect x="428" y="30" width="110" height="62" rx="12" fill="#3a86ff"/>
+    <text x="483" y="56" fill="#fff">Assembler</text><text x="483" y="76" fill="#fff" font-weight="400" font-size="11">asm → object code</text>
+    <rect x="568" y="30" width="104" height="62" rx="12" fill="#06a77d"/>
+    <text x="620" y="56" fill="#fff">Linker</text><text x="620" y="76" fill="#fff" font-weight="400" font-size="11">+ libraries</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#ar)">
+    <path d="M118 61h28"/><path d="M258 61h28"/><path d="M398 61h28"/><path d="M538 61h28"/>
+  </g>
+  <g font-size="11.5" text-anchor="middle" class="svg-ink2" fill="#4a5468">
+    <text x="203" y="116">hello.i</text><text x="343" y="116">hello.s</text><text x="483" y="116">hello.o</text><text x="620" y="116">a.out / hello.exe</text>
+    <text x="203" y="134" font-family="monospace">cc -E</text><text x="343" y="134" font-family="monospace">cc -S</text><text x="483" y="134" font-family="monospace">cc -c</text><text x="620" y="134" font-family="monospace">cc</text>
+  </g>
+  <rect x="200" y="168" width="280" height="62" rx="12" fill="#1d2330"/>
+  <text x="340" y="194" text-anchor="middle" fill="#3dff8f" font-size="14" font-weight="700" font-family="monospace">$ ./hello</text>
+  <text x="340" y="215" text-anchor="middle" fill="#c9f7d8" font-size="12">the OS loads it into memory and calls main()</text>
+  <path d="M664 92 C664 210 540 205 484 199" stroke="#06a77d" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+</svg>
+<figcaption><b>Figure 1.2</b> The build pipeline. Each stage has a flag that stops right after it, so you can look at the result.</figcaption>
+</figure>
+
+<ol>
+  <li><b>Preprocessing.</b> Lines starting with <code>#</code> are handled first. <code>#include &lt;stdio.h&gt;</code> is replaced by the text of that header file (hundreds of lines). Comments are removed. The result is still C.</li>
+  <li><b>Compiling.</b> The C is checked for errors and translated into <b>assembly</b>, a human-readable form of machine instructions for your CPU (x86-64 on most laptops, ARM on phones and Apple Silicon Macs).</li>
+  <li><b>Assembling.</b> The assembly becomes an <b>object file</b> (<code>.o</code>): real machine code, but with “holes” where it calls functions that live elsewhere, such as <code>printf</code>.</li>
+  <li><b>Linking.</b> The linker fills those holes by joining your object file with the C standard library, and writes an <b>executable</b> file.</li>
+</ol>
+<p>Then, when you type <code>./hello</code>, the operating system <b>loads</b> the executable into memory, sets up a stack for it, and jumps to <code>main</code>.</p>
+
+<div class="box try"><b>Try it on your own computer</b><p>Run <code>cc -E hello.c | tail -5</code> to see the end of the preprocessed file, <code>cc -S hello.c</code> and open <code>hello.s</code> to see the assembly, and <code>cc -c hello.c</code> to get <code>hello.o</code>. Appendix A shows how to install a compiler on Windows, macOS and Linux.</p></div>
+
+<h2>Compiling and running</h2>
+<p>On Linux or macOS (or Windows with WSL or MSYS2), open a terminal in the folder with <code>hello.c</code> and type:</p>
+<figure class="out" style="margin-top:0;border-radius:14px;border-top:1px solid #12301d"><figcaption>Terminal</figcaption><pre>$ cc -std=c17 -Wall -Wextra -o hello hello.c
+$ ./hello
+Hello, C!
+$ echo $?
+0</pre></figure>
+<ul>
+  <li><code>cc</code> is the system's C compiler (it is <code>gcc</code> on most Linux systems and <code>clang</code> on macOS).</li>
+  <li><code>-std=c17</code> asks for the C17 standard. Use <code>-std=c2x</code> or <code>-std=c23</code> for the newest features (Chapter 25).</li>
+  <li><code>-Wall -Wextra</code> turn on <b>warnings</b>. Always use them: they catch real bugs for free.</li>
+  <li><code>-o hello</code> names the output file. Without it you get <code>a.out</code>.</li>
+  <li><code>echo $?</code> prints the exit status of the last program: the <code>0</code> from <code>return 0;</code>.</li>
+</ul>
+
+<div class="box tip"><b>Good habit</b><p>Treat every warning as an error until you understand it. Many experienced programmers compile with <code>-Werror</code>, which makes the build fail on any warning.</p></div>
+
+<h2>Reading errors without panic</h2>
+<p>You will make mistakes, and the compiler will tell you about them. The trick is to read the <b>first</b> message carefully, because one mistake often causes several follow-up messages. Here is a broken program:</p>
+
+<figure class="code" data-file="broken.c" data-expect="compile-error"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Total: %d\n", 40 + 2)
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Compiler says</figcaption><pre>broken.c:5:34: error: expected ';' after expression
+    5 |     printf("Total: %d\n", 40 + 2)
+      |                                  ^
+      |                                  ;
+1 error generated.</pre></figure>
+<p>The message has a <b>file name</b>, a <b>line number</b> (5), a <b>column</b> (34), a short description, and even a caret <code>^</code> pointing at the spot, with the fix (<code>;</code>) printed under it. Errors stop the build; <b>warnings</b> let it continue but point at code that is probably wrong.</p>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Message (gcc / clang)</th><th>Usual cause</th></tr>
+  <tr><td><code>expected ';'</code></td><td>Missing semicolon at the end of the previous statement.</td></tr>
+  <tr><td><code>implicit declaration of function 'printf'</code></td><td>Forgot <code>#include &lt;stdio.h&gt;</code>, or misspelled the function name.</td></tr>
+  <tr><td><code>undeclared identifier 'x'</code></td><td>Used a variable before declaring it, or a typo in its name.</td></tr>
+  <tr><td><code>expected '}'</code> at the end of the file</td><td>A <code>{</code> was never closed. Check your indentation.</td></tr>
+  <tr><td><code>undefined reference to 'mian'</code> (linker)</td><td>The code compiled, but the linker cannot find a function. Here: <code>main</code> misspelled.</td></tr>
+  <tr><td><code>format '%d' expects argument of type 'int'</code> (warning)</td><td>The <code>printf</code> format does not match the value's type.</td></tr>
+</table></div>
+
+<h2>The parts of every C program</h2>
+<p>Real programs are bigger, but they keep the same skeleton. Here is a program with a little more in it: a comment, a variable, a calculation and a loop.</p>
+
+<figure class="code" data-file="squares.c"><script type="text/x-c">
+/* squares.c: print the first few square numbers. */
+#include <stdio.h>
+
+int main(void)
+{
+    int count = 5;                       // how many squares to print
+
+    printf("n   n*n\n");
+    for (int n = 1; n <= count; n = n + 1) {
+        printf("%d   %d\n", n, n * n);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>n   n*n
+1   1
+2   4
+3   9
+4   16
+5   25</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 270" role="img" aria-labelledby="d3t">
+  <title id="d3t">Anatomy of a C program</title>
+  <rect x="20" y="14" width="600" height="242" rx="14" fill="#10151f"/>
+  <g font-family="monospace" font-size="14">
+    <text x="40" y="44" fill="#7f8c9d">/* squares.c: ... */</text>
+    <text x="40" y="70" fill="#c7a4ff">#include &lt;stdio.h&gt;</text>
+    <text x="40" y="104" fill="#ff7ab2">int</text><text x="72" y="104" fill="#67e8f9">main</text><text x="110" y="104" fill="#e6edf3">(</text><text x="118" y="104" fill="#ff7ab2">void</text><text x="152" y="104" fill="#e6edf3">) {</text>
+    <text x="64" y="130" fill="#ff7ab2">int</text><text x="96" y="130" fill="#e6edf3">count = </text><text x="166" y="130" fill="#b5f08a">5</text><text x="176" y="130" fill="#e6edf3">;</text>
+    <text x="64" y="156" fill="#ff7ab2">for</text><text x="96" y="156" fill="#e6edf3">(...) { printf(...); }</text>
+    <text x="64" y="182" fill="#ff7ab2">return</text><text x="124" y="182" fill="#b5f08a">0</text><text x="134" y="182" fill="#e6edf3">;</text>
+    <text x="40" y="208" fill="#e6edf3">}</text>
+  </g>
+  <g font-size="12.5" font-weight="700">
+    <rect x="352" y="30" width="254" height="24" rx="7" fill="#7f8c9d"/><text x="364" y="47" fill="#fff">comment: ignored by the compiler</text>
+    <rect x="352" y="57" width="254" height="24" rx="7" fill="#8338ec"/><text x="364" y="74" fill="#fff">preprocessor directive</text>
+    <rect x="352" y="91" width="254" height="24" rx="7" fill="#3a86ff"/><text x="364" y="108" fill="#fff">function header: where execution starts</text>
+    <rect x="352" y="117" width="254" height="24" rx="7" fill="#06a77d"/><text x="364" y="134" fill="#fff">declaration: a named box for a value</text>
+    <rect x="352" y="143" width="254" height="24" rx="7" fill="#ff9f1c"/><text x="364" y="160" fill="#fff">statement: something that happens</text>
+    <rect x="352" y="169" width="254" height="24" rx="7" fill="#ff5a5f"/><text x="364" y="186" fill="#fff">exit status for the operating system</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="1.4" stroke-dasharray="3 3">
+    <path d="M222 40h126"/><path d="M200 66h148"/><path d="M180 100h168"/><path d="M186 126h162"/><path d="M290 152h58"/><path d="M144 178h204"/>
+  </g>
+</svg>
+<figcaption><b>Figure 1.3</b> The building blocks: comments, directives, functions, declarations and statements.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Comments</b> are notes for humans. <code>/* … */</code> can span many lines; <code>// …</code> runs to the end of the line.</li>
+  <li><b>Declarations</b> introduce names. <code>int count = 5;</code> creates a variable named <code>count</code> that holds an integer, and <b>initialises</b> it to 5. Chapter 2 is all about this.</li>
+  <li><b>Statements</b> do things: call a function, change a variable, loop, decide. Chapter 4 covers loops like the <code>for</code> above.</li>
+  <li><b>Blocks</b> <code>{ … }</code> group statements. Indent the inside of every block by the same amount (4 spaces is common). The compiler does not care, but people reading your code do.</li>
+</ul>
+
+<h2>Printing with printf</h2>
+<p><code>printf</code> (“print formatted”) takes a <b>format string</b> and then zero or more values. Inside the format, a <code>%</code> starts a <b>conversion specification</b> that says where and how the next value is printed.</p>
+
+<figure class="code" data-file="printf_basics.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int students = 62;
+    double cgpa = 8.4567;
+    char grade = 'A';
+
+    printf("Students in class: %d\n", students);
+    printf("Average CGPA: %f\n", cgpa);
+    printf("Average CGPA (2 decimals): %.2f\n", cgpa);
+    printf("Top grade: %c\n", grade);
+    printf("Name: %s, roll: %d\n", "Ram", 7);
+    printf("100%% sure\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Students in class: 62
+Average CGPA: 8.456700
+Average CGPA (2 decimals): 8.46
+Top grade: A
+Name: Ram, roll: 7
+100% sure</pre></figure>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Specifier</th><th>Prints</th><th>Example</th></tr>
+  <tr><td><code>%d</code></td><td>an <code>int</code> in decimal</td><td><code>printf("%d", 42)</code> → <code>42</code></td></tr>
+  <tr><td><code>%f</code>, <code>%.2f</code></td><td>a <code>double</code>, with 6 or 2 digits after the point</td><td><code>3.141593</code>, <code>3.14</code></td></tr>
+  <tr><td><code>%c</code></td><td>one character</td><td><code>A</code></td></tr>
+  <tr><td><code>%s</code></td><td>a string</td><td><code>Ram</code></td></tr>
+  <tr><td><code>%x</code></td><td>an unsigned number in hexadecimal</td><td><code>printf("%x", 255)</code> → <code>ff</code></td></tr>
+  <tr><td><code>%%</code></td><td>a literal percent sign</td><td><code>%</code></td></tr>
+</table></div>
+<p>Chapter 6 covers <code>printf</code> fully: field widths, alignment, <code>%zu</code> for sizes, <code>%p</code> for addresses and more.</p>
+
+<h3>Escape sequences</h3>
+<p>Some characters cannot be typed directly inside a string, so C uses a backslash followed by a letter:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Escape</th><th>Meaning</th><th>Escape</th><th>Meaning</th></tr>
+  <tr><td><code>\n</code></td><td>new line</td><td><code>\\</code></td><td>a backslash</td></tr>
+  <tr><td><code>\t</code></td><td>tab (jump to next column)</td><td><code>\"</code></td><td>a double quote inside a string</td></tr>
+  <tr><td><code>\0</code></td><td>the zero character that ends every string</td><td><code>\'</code></td><td>a single quote inside a character</td></tr>
+</table></div>
+
+<figure class="code" data-file="escapes.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Name\tBranch\tYear\n");
+    printf("Ram\tCSE\t1\n");
+    printf("She said \"C is fun\"\n");
+    printf("Windows path: C:\\Users\\ram\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Name	Branch	Year
+Ram	CSE	1
+She said "C is fun"
+Windows path: C:\Users\ram</pre></figure>
+
+<div class="box danger"><b>Danger</b><p>The number of <code>%</code> specifiers must match the number of values, and each type must match. <code>printf("%d %d\n", 5);</code> compiles (with a warning) but prints garbage for the second number, because <code>printf</code> reads a value that was never passed. With <code>-Wall</code> the compiler warns you. Format-string bugs are also a real security problem (Chapter 28).</p></div>
+
+<h2>What “standard C” means</h2>
+<p>C is defined by an international standard, written by the ISO committee WG14. Each version is named after its year:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Version</th><th>Year</th><th>Highlights</th></tr>
+  <tr><td>C89 / C90</td><td>1989</td><td>The first standard (“ANSI C”). Declarations only at the start of a block.</td></tr>
+  <tr><td>C99</td><td>1999</td><td><code>//</code> comments, <code>for (int i = …)</code>, <code>bool</code> via <code>&lt;stdbool.h&gt;</code>, <code>long long</code>, variable-length arrays.</td></tr>
+  <tr><td>C11</td><td>2011</td><td>Threads, atomics, <code>_Generic</code>, <code>static_assert</code>, anonymous structs.</td></tr>
+  <tr><td>C17</td><td>2018</td><td>A bug-fix release of C11. A good default today.</td></tr>
+  <tr><td>C23</td><td>2024</td><td><code>bool</code>/<code>true</code>/<code>false</code> as keywords, <code>nullptr</code>, <code>constexpr</code>, <code>typeof</code>, <code>#embed</code>, binary literals <code>0b1010</code>, digit separators <code>1'000'000</code>.</td></tr>
+</table></div>
+<p>This book writes code that works in C17 and points out C23 features when they make life easier. Turbo C, still used in some Indian colleges, predates even C99: avoid it, because <code>&lt;conio.h&gt;</code>, <code>clrscr()</code> and <code>void main()</code> are not standard C.</p>
+
+<div class="box desi"><b>Exam corner</b><p>Is <code>void main()</code> correct? <b>No.</b> The standard says <code>main</code> returns <code>int</code>: write <code>int main(void)</code> or <code>int main(int argc, char *argv[])</code>. Since C99, falling off the end of <code>main</code> without <code>return</code> also returns 0, but writing <code>return 0;</code> is clearer.</p></div>
+
+<h2>Common beginner mistakes</h2>
+<ul>
+  <li><b>Forgetting <code>\n</code>.</b> Output may stay in a buffer and the next text appears on the same line.</li>
+  <li><b>Smart quotes.</b> Copying code from a Word file or WhatsApp turns <code>"</code> into <code>“</code>. The compiler rejects them.</li>
+  <li><b>Saving as <code>hello.c.txt</code>.</b> On Windows, turn on “show file extensions”.</li>
+  <li><b>Running the old program.</b> If you edit the code but forget to recompile, you run the previous executable.</li>
+  <li><b>Ignoring warnings.</b> A warning today is a crash tomorrow.</li>
+</ul>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write a program that prints your name, branch and college on three separate lines.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="ex1_1.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Ram Mukesh Yadav\n");
+    printf("B.Tech CSE\n");
+    printf("NIT Srinagar\n");
+    return 0;
+}
+</script></figure></details></li>
+  <li><span class="lvl e">EASY</span> Print this exact box using only <code>printf</code>:
+    <pre style="font-family:var(--mono);font-size:.9rem">+-------+
+|  C!   |
++-------+</pre>
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="ex1_2.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("+-------+\n");
+    printf("|  C!   |\n");
+    printf("+-------+\n");
+    return 0;
+}
+</script></figure></details></li>
+  <li><span class="lvl e">EASY</span> What is printed by <code>printf("%d\n", 7 / 2);</code> and why is it not 3.5?
+    <details class="ans"><summary>Show answer</summary><p>It prints <code>3</code>. Both 7 and 2 are integers, so C does <b>integer division</b> and throws away the fraction. Write <code>7.0 / 2</code> and use <code>%f</code> to get 3.5. Chapter 3 explains this.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Change <code>squares.c</code> so it also prints the cube of each number in a third column, for n from 1 to 10.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="cubes.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("n\tn*n\tn*n*n\n");
+    for (int n = 1; n <= 10; n = n + 1) {
+        printf("%d\t%d\t%d\n", n, n * n, n * n * n);
+    }
+    return 0;
+}
+</script></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Make <code>main</code> return 3 instead of 0, compile, run it, then type <code>echo $?</code>. What do you see, and what could a script do with that number?
+    <details class="ans"><summary>Show answer</summary><p>You see <code>3</code>. Scripts and tools such as <code>make</code> check the exit status: 0 means success and anything else means failure, so a script can stop or retry when a program fails.</p></details></li>
+  <li><span class="lvl h">HARD</span> Compile <code>hello.c</code> with <code>cc -S</code> and open <code>hello.s</code>. Find the line that calls <code>printf</code> (it may be called <code>puts</code>!). Why might the compiler have replaced <code>printf</code> with <code>puts</code>?
+    <details class="ans"><summary>Show answer</summary><p>Look for <code>call puts</code> (x86) or <code>bl _puts</code> (ARM). When the format string has no <code>%</code> and ends in <code>\n</code>, <code>printf</code> does exactly what <code>puts</code> does, and <code>puts</code> is simpler and faster, so the optimiser swaps it. Compilers may make any change that does not alter what the program visibly does.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>C is a small, fast, compiled language that runs underneath almost everything.</li>
+    <li>Execution starts at <code>int main(void)</code>; <code>return 0;</code> means success.</li>
+    <li>Building a program has four stages: preprocess, compile, assemble, link.</li>
+    <li>Compile with <code>-Wall -Wextra</code>, and read the first error message first.</li>
+    <li><code>printf</code> prints formatted text; <code>%d %f %c %s</code> must match the values you pass.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>8. Strings · C, Clearly</title>
+  <meta name="description" content="Chapter 8 of C, Clearly: strings as char arrays ending in a zero byte, string literals, string.h functions and their dangers, writing your own string functions, ctype.h, snprintf and arrays of strings." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="8">
+<main class="chapter">
+
+<header class="ch-head" data-num="8" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 8</div>
+  <h1>Strings</h1>
+  <p>C has no special string type. A string is just an array of characters with a zero byte at the end. That one idea explains every string function, and every string bug.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>picture a string in memory, terminating <code>'\0'</code> included;</li>
+    <li>tell string literals, <code>char</code> arrays and <code>char</code> pointers apart;</li>
+    <li>use <code>&lt;string.h&gt;</code> correctly, and know which functions are dangerous;</li>
+    <li>write <code>strlen</code>, <code>strcmp</code>, reverse and palindrome checks yourself;</li>
+    <li>build strings safely with <code>snprintf</code> and handle arrays of strings.</li>
+  </ul>
+</div>
+
+<h2>A string is a char array plus '\0'</h2>
+<p>The string <code>"NIT"</code> is stored as four bytes: <code>'N'</code>, <code>'I'</code>, <code>'T'</code> and the <b>null character</b> <code>'\0'</code> (the byte with value 0). Functions find the end of a string by walking until they hit that zero. There is no length stored anywhere.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="t1t">
+  <title id="t1t">char city[10] = "Srinagar" in memory with the terminating zero and unused bytes</title>
+  <g font-family="monospace" font-weight="800" text-anchor="middle">
+    <g font-size="19" fill="#fff">
+      <rect x="20" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="48" y="85">S</text>
+      <rect x="80" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="108" y="85">r</text>
+      <rect x="140" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="168" y="85">i</text>
+      <rect x="200" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="228" y="85">n</text>
+      <rect x="260" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="288" y="85">a</text>
+      <rect x="320" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="348" y="85">g</text>
+      <rect x="380" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="408" y="85">a</text>
+      <rect x="440" y="50" width="56" height="54" rx="7" fill="#2ec4b6"/><text x="468" y="85">r</text>
+      <rect x="500" y="50" width="56" height="54" rx="7" fill="#ff5a5f"/><text x="528" y="85" font-size="16">\0</text>
+      <rect x="560" y="50" width="56" height="54" rx="7" fill="#e9e4d8"/><text x="588" y="85" fill="#7a8396" font-size="16">\0</text>
+    </g>
+    <g font-size="11" fill="#7a8396" font-weight="400">
+      <text x="48" y="40">[0]</text><text x="108" y="40">[1]</text><text x="168" y="40">[2]</text><text x="228" y="40">[3]</text><text x="288" y="40">[4]</text>
+      <text x="348" y="40">[5]</text><text x="408" y="40">[6]</text><text x="468" y="40">[7]</text><text x="528" y="40">[8]</text><text x="588" y="40">[9]</text>
+      <text x="48" y="124">83</text><text x="108" y="124">114</text><text x="168" y="124">105</text><text x="228" y="124">110</text><text x="288" y="124">97</text>
+      <text x="348" y="124">103</text><text x="408" y="124">97</text><text x="468" y="124">114</text><text x="528" y="124">0</text><text x="588" y="124">0</text>
+    </g>
+  </g>
+  <path d="M20 142 h476" stroke="#2ec4b6" stroke-width="4"/>
+  <text x="258" y="164" text-anchor="middle" font-size="13" font-weight="800" fill="#2ec4b6">strlen = 8 characters</text>
+  <path d="M20 180 h596" stroke="#3a86ff" stroke-width="4"/>
+  <text x="318" y="202" text-anchor="middle" font-size="13" font-weight="800" fill="#3a86ff">sizeof city = 10 bytes (the whole array)</text>
+</svg>
+<figcaption><b>Figure 8.1</b> <code>char city[10] = "Srinagar";</code> The red byte ends the string; the array may be bigger than the string.</figcaption>
+</figure>
+
+<figure class="code" data-file="string_basics.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    char city[10] = "Srinagar";
+    char word[] = "NIT";               // size counted for you: 4 (3 letters + '\0')
+
+    printf("%s has %zu letters, array is %zu bytes\n", city, strlen(city), sizeof city);
+    printf("%s: strlen %zu, sizeof %zu\n", word, strlen(word), sizeof word);
+
+    city[0] = 's';                     // a char array is writable
+    printf("%s\n", city);
+    city[4] = '\0';                    // cut the string short
+    printf("%s\n", city);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Srinagar has 8 letters, array is 10 bytes
+NIT: strlen 3, sizeof 4
+srinagar
+srin</pre></figure>
+
+<div class="box danger"><b>Danger: no room for the zero</b><p><code>char code[3] = "NIT";</code> compiles (C allows it), but there is no space for <code>'\0'</code>, so <code>code</code> is <b>not a string</b>. <code>printf("%s", code)</code> keeps reading past the array until it happens to find a zero byte. Always make the array at least <b>length + 1</b>.</p></div>
+
+<h2>Literals, arrays and pointers</h2>
+<p>These two lines look alike but are very different:</p>
+<figure class="code" data-file="literal_vs_array.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    char arr[] = "hello";          // a 6-byte array, a writable COPY of the literal
+    const char *ptr = "hello";     // a pointer to the literal itself (read-only)
+
+    arr[0] = 'j';                  // fine
+    // ptr[0] = 'j';               // error with const; undefined behaviour without it
+    printf("%s %s\n", arr, ptr);
+    printf("sizeof arr = %zu, sizeof ptr = %zu\n", sizeof arr, sizeof ptr);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output on a 64-bit machine</figcaption><pre>jello hello
+sizeof arr = 6, sizeof ptr = 8</pre></figure>
+<ul>
+  <li>A <b>string literal</b> like <code>"hello"</code> is an array stored in read-only memory for the whole run of the program. Modifying it is undefined behaviour (often a crash).</li>
+  <li><code>char arr[] = "hello";</code> creates your own array and copies the characters into it.</li>
+  <li><code>const char *ptr = "hello";</code> stores only the <b>address</b> of the literal. <code>sizeof ptr</code> is the size of an address. Mark such pointers <code>const</code> so the compiler stops you from writing through them.</li>
+</ul>
+
+<h2>The &lt;string.h&gt; toolbox</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Function</th><th>Does</th><th>Watch out</th></tr>
+  <tr><td><code>strlen(s)</code></td><td>number of chars before <code>'\0'</code></td><td>walks the whole string every call: O(n); returns <code>size_t</code></td></tr>
+  <tr><td><code>strcmp(a, b)</code></td><td>&lt;0, 0, &gt;0 by dictionary order</td><td>returns 0 when <b>equal</b>; never use <code>a == b</code></td></tr>
+  <tr><td><code>strncmp(a, b, n)</code></td><td>compares at most n chars</td><td>good for prefixes</td></tr>
+  <tr><td><code>strcpy(dst, src)</code></td><td>copies src into dst</td><td><b>no size check</b>: overflow if dst is small</td></tr>
+  <tr><td><code>strcat(dst, src)</code></td><td>appends src to dst</td><td><b>no size check</b> either</td></tr>
+  <tr><td><code>strncpy(dst, src, n)</code></td><td>copies at most n chars</td><td>may leave dst <b>without</b> <code>'\0'</code>; pads with zeros</td></tr>
+  <tr><td><code>snprintf(dst, size, fmt, …)</code></td><td>formats into dst, never more than size</td><td>the safe way to build strings</td></tr>
+  <tr><td><code>strchr(s, c)</code> / <code>strrchr</code></td><td>pointer to first / last c, or <code>NULL</code></td><td>check for <code>NULL</code></td></tr>
+  <tr><td><code>strstr(hay, needle)</code></td><td>pointer to first occurrence, or <code>NULL</code></td><td></td></tr>
+  <tr><td><code>strcspn(s, set)</code></td><td>length of the prefix with no char from set</td><td>handy to cut off <code>'\n'</code></td></tr>
+  <tr><td><code>memcpy</code>, <code>memset</code>, <code>memcmp</code></td><td>work on raw bytes, ignore <code>'\0'</code></td><td>you give the exact byte count</td></tr>
+</table></div>
+
+<figure class="code" data-file="string_functions.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    char a[] = "apple", b[] = "apricot";
+    int r = strcmp(a, b);
+    printf("strcmp(\"%s\", \"%s\") is %s\n", a, b, r < 0 ? "negative" : r > 0 ? "positive" : "zero");
+    printf("same first two letters? %s\n", strncmp(a, b, 2) == 0 ? "yes" : "no");
+
+    const char *email = "ram.yadav@nitsri.ac.in";
+    const char *at = strchr(email, '@');
+    if (at != NULL) {
+        printf("user part has %d characters, domain is %s\n", (int)(at - email), at + 1);
+    }
+    printf("contains \"nitsri\"? %s\n", strstr(email, "nitsri") ? "yes" : "no");
+
+    char full[32];
+    snprintf(full, sizeof full, "%s %s", "Ram", "Mukesh Yadav");
+    printf("[%s] (%zu chars)\n", full, strlen(full));
+
+    char tiny[8];
+    int needed = snprintf(tiny, sizeof tiny, "%s", "Srinagar, J&K");
+    printf("[%s] cut off: needed %d chars\n", tiny, needed);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>strcmp("apple", "apricot") is negative
+same first two letters? yes
+user part has 9 characters, domain is nitsri.ac.in
+contains "nitsri"? yes
+[Ram Mukesh Yadav] (16 chars)
+[Srinaga] cut off: needed 13 chars</pre></figure>
+<p>Notice the last line: <code>snprintf</code> wrote only 7 characters plus <code>'\0'</code> into the 8-byte <code>tiny</code>, and its return value (13) tells you how long the full result would have been, so you can detect truncation.</p>
+
+<div class="box warn"><b>Watch out: comparing strings</b><p><code>if (name == "Ram")</code> compares two <b>addresses</b>, so it is almost always false. Use <code>if (strcmp(name, "Ram") == 0)</code>. Similarly, <code>dst = src;</code> does not copy a string into an array (it does not even compile); copy the characters.</p></div>
+
+<h2>Writing string functions yourself</h2>
+<p>Every string function is just a loop that stops at <code>'\0'</code>. Writing them yourself is the best way to understand strings, and a very common exam and interview task.</p>
+<figure class="code" data-file="my_strings.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include <ctype.h>
+
+size_t my_strlen(const char *s)
+{
+    size_t n = 0;
+    while (s[n] != '\0') {
+        n++;
+    }
+    return n;
+}
+
+int my_strcmp(const char *a, const char *b)
+{
+    size_t i = 0;
+    while (a[i] != '\0' && a[i] == b[i]) {
+        i++;
+    }
+    return (unsigned char)a[i] - (unsigned char)b[i];
+}
+
+void my_strcpy(char *dst, const char *src)   // caller must make dst big enough
+{
+    size_t i = 0;
+    while ((dst[i] = src[i]) != '\0') {
+        i++;
+    }
+}
+
+void reverse(char *s)
+{
+    size_t n = my_strlen(s);
+    if (n < 2) return;
+    for (size_t i = 0, j = n - 1; i < j; i++, j--) {
+        char t = s[i]; s[i] = s[j]; s[j] = t;
+    }
+}
+
+bool is_palindrome(const char *s)    // ignores case, spaces and punctuation
+{
+    size_t i = 0, j = my_strlen(s);
+    while (i < j) {
+        if (!isalnum((unsigned char)s[i])) { i++; continue; }
+        if (!isalnum((unsigned char)s[j - 1])) { j--; continue; }
+        if (tolower((unsigned char)s[i]) != tolower((unsigned char)s[j - 1])) return false;
+        i++; j--;
+    }
+    return true;
+}
+
+int main(void)
+{
+    char buf[40];
+    my_strcpy(buf, "Kashmir");
+    printf("%s has length %zu\n", buf, my_strlen(buf));
+    reverse(buf);
+    printf("reversed: %s\n", buf);
+    printf("cmp(cat, car) > 0? %d\n", my_strcmp("cat", "car") > 0);
+    printf("\"Never odd or even\" palindrome? %d\n", is_palindrome("Never odd or even"));
+    printf("\"Srinagar\" palindrome? %d\n", is_palindrome("Srinagar"));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Kashmir has length 7
+reversed: rimhsaK
+cmp(cat, car) > 0? 1
+"Never odd or even" palindrome? 1
+"Srinagar" palindrome? 0</pre></figure>
+
+<div class="box note"><b>Why the (unsigned char) casts?</b><p><code>char</code> may be signed, so a byte such as 200 (part of a UTF-8 Hindi or Urdu letter) can be negative. The <code>&lt;ctype.h&gt;</code> functions require a value that fits in <code>unsigned char</code> (or <code>EOF</code>), and passing a negative <code>char</code> is undefined behaviour. Casting to <code>unsigned char</code> first is the correct habit.</p></div>
+
+<h2>&lt;ctype.h&gt;: classifying characters</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Function</th><th>True for</th><th>Function</th><th>Does</th></tr>
+  <tr><td><code>isdigit(c)</code></td><td><code>0</code>–<code>9</code></td><td><code>toupper(c)</code></td><td>lower → upper case</td></tr>
+  <tr><td><code>isalpha(c)</code></td><td>letters</td><td><code>tolower(c)</code></td><td>upper → lower case</td></tr>
+  <tr><td><code>isalnum(c)</code></td><td>letters or digits</td><td><code>isupper(c)</code> / <code>islower(c)</code></td><td>case tests</td></tr>
+  <tr><td><code>isspace(c)</code></td><td>space, tab, newline…</td><td><code>ispunct(c)</code></td><td>punctuation</td></tr>
+</table></div>
+
+<figure class="code" data-file="password_check.c"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+
+void check(const char *pw)
+{
+    int upper = 0, lower = 0, digit = 0, other = 0;
+    for (size_t i = 0; pw[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)pw[i];
+        if (isupper(c)) upper++;
+        else if (islower(c)) lower++;
+        else if (isdigit(c)) digit++;
+        else other++;
+    }
+    int score = (strlen(pw) >= 12) + (upper > 0) + (lower > 0) + (digit > 0) + (other > 0);
+    printf("%-22s upper %d lower %d digit %d other %d -> %s\n", pw, upper, lower, digit, other,
+           score >= 5 ? "strong" : score >= 3 ? "okay" : "weak");
+}
+
+int main(void)
+{
+    check("password");
+    check("Ram2026");
+    check("Dal-Lake#Shikara9");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>password               upper 0 lower 8 digit 0 other 0 -> weak
+Ram2026                upper 1 lower 2 digit 4 other 0 -> okay
+Dal-Lake#Shikara9      upper 3 lower 11 digit 1 other 2 -> strong</pre></figure>
+
+<h2>Numbers and strings</h2>
+<p>To turn a number into text, use <code>snprintf</code>. To turn text into a number, use <code>strtol</code> / <code>strtod</code> (Chapter 6). And to see how they work inside, here is the digit loop from Chapter 4 running on characters:</p>
+<figure class="code" data-file="convert.c"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+
+int to_int(const char *s)          // simple: digits only, no sign or overflow checks
+{
+    int v = 0;
+    for (size_t i = 0; isdigit((unsigned char)s[i]); i++) {
+        v = v * 10 + (s[i] - '0');
+    }
+    return v;
+}
+
+int main(void)
+{
+    printf("%d\n", to_int("2026") + 1);
+
+    char text[16];
+    snprintf(text, sizeof text, "%d", 42 * 1000);
+    printf("as text: \"%s\", first digit '%c'\n", text, text[0]);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2027
+as text: "42000", first digit '4'</pre></figure>
+
+<h2>Arrays of strings</h2>
+<p>There are two common layouts. A <b>2-D char array</b> reserves the same width for every string; an <b>array of pointers</b> stores just the addresses of strings that live elsewhere (often literals).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="t2t">
+  <title id="t2t">A 2-D char array versus an array of pointers to string literals</title>
+  <defs><marker id="t2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <text x="20" y="22" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">char days[3][10]</text>
+  <g font-family="monospace" font-size="13" font-weight="700">
+    <rect x="20" y="34" width="270" height="34" rx="6" fill="#2ec4b6"/><text x="30" y="56" fill="#fff">M o n d a y \0 · · ·</text>
+    <rect x="20" y="72" width="270" height="34" rx="6" fill="#2ec4b6"/><text x="30" y="94" fill="#fff">F r i d a y \0 · · ·</text>
+    <rect x="20" y="110" width="270" height="34" rx="6" fill="#2ec4b6"/><text x="30" y="132" fill="#fff">S u n d a y \0 · · ·</text>
+  </g>
+  <text x="20" y="168" font-size="12" fill="#7a8396">3 × 10 = 30 bytes, every row the same width,</text>
+  <text x="20" y="186" font-size="12" fill="#7a8396">contents can be changed</text>
+  <text x="350" y="22" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">const char *days[3]</text>
+  <g font-family="monospace" font-size="13" font-weight="700" fill="#fff">
+    <rect x="350" y="34" width="60" height="34" rx="6" fill="#3a86ff"/><text x="362" y="56">0x..</text>
+    <rect x="350" y="72" width="60" height="34" rx="6" fill="#3a86ff"/><text x="362" y="94">0x..</text>
+    <rect x="350" y="110" width="60" height="34" rx="6" fill="#3a86ff"/><text x="362" y="132">0x..</text>
+    <rect x="470" y="34" width="150" height="34" rx="6" fill="#8338ec"/><text x="480" y="56">Monday\0</text>
+    <rect x="470" y="72" width="150" height="34" rx="6" fill="#8338ec"/><text x="480" y="94">Friday\0</text>
+    <rect x="470" y="110" width="150" height="34" rx="6" fill="#8338ec"/><text x="480" y="132">Sunday\0</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#t2a)"><path d="M410 51 H466"/><path d="M410 89 H466"/><path d="M410 127 H466"/></g>
+  <text x="350" y="168" font-size="12" fill="#7a8396">3 pointers + the literals,</text>
+  <text x="350" y="186" font-size="12" fill="#7a8396">strings can have any length, read-only</text>
+  <text x="320" y="230" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">Both are indexed the same way: days[1] is "Friday", days[1][0] is 'F'.</text>
+</svg>
+<figcaption><b>Figure 8.2</b> Two ways to store a list of words.</figcaption>
+</figure>
+
+<figure class="code" data-file="word_list.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *branches[] = {"CSE", "ECE", "Mechanical", "Civil", "Chemical"};
+    int n = sizeof branches / sizeof branches[0];
+
+    // find the longest name
+    int longest = 0;
+    for (int i = 1; i < n; i++) {
+        if (strlen(branches[i]) > strlen(branches[longest])) longest = i;
+    }
+    printf("longest: %s\n", branches[longest]);
+
+    // simple selection sort of the pointers, alphabetically
+    for (int i = 0; i < n - 1; i++) {
+        int min = i;
+        for (int j = i + 1; j < n; j++) {
+            if (strcmp(branches[j], branches[min]) < 0) min = j;
+        }
+        const char *t = branches[i]; branches[i] = branches[min]; branches[min] = t;
+    }
+    for (int i = 0; i < n; i++) printf("%d. %s\n", i + 1, branches[i]);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>longest: Mechanical
+1. CSE
+2. Chemical
+3. Civil
+4. ECE
+5. Mechanical</pre></figure>
+<p>Sorting moved only the pointers; the text never moved. (“CSE” comes before “Chemical” because uppercase letters have smaller codes than lowercase ones: <code>'S'</code> is 83, <code>'h'</code> is 104.)</p>
+
+<h2>Splitting a line into words</h2>
+<p>A frequent task is breaking a line into fields. Here is a simple, safe tokenizer that walks the string with two indexes and copies each word out (the standard <code>strtok</code> also exists, but it modifies the string and keeps hidden state, so it is easy to misuse).</p>
+<figure class="code" data-file="split_words.c"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *line = "  roll 21 name   Ram  branch CSE ";
+    char word[32];
+    int count = 0;
+
+    for (size_t i = 0; line[i] != '\0'; ) {
+        while (isspace((unsigned char)line[i])) i++;          // skip spaces
+        if (line[i] == '\0') break;
+        size_t start = i;
+        while (line[i] != '\0' && !isspace((unsigned char)line[i])) i++;
+        size_t len = i - start;
+        if (len >= sizeof word) len = sizeof word - 1;        // never overflow word
+        memcpy(word, line + start, len);
+        word[len] = '\0';
+        printf("word %d: [%s]\n", ++count, word);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>word 1: [roll]
+word 2: [21]
+word 3: [name]
+word 4: [Ram]
+word 5: [branch]
+word 6: [CSE]</pre></figure>
+
+<h2>Common string bugs</h2>
+<ul>
+  <li><b>Forgetting space for <code>'\0'</code></b>: arrays must be length + 1.</li>
+  <li><b><code>==</code> instead of <code>strcmp</code></b>.</li>
+  <li><b><code>strcpy</code>/<code>strcat</code>/<code>gets</code> into a small buffer</b>: use <code>snprintf</code> and <code>fgets</code>. (<code>gets</code> was so dangerous it was removed from C in 2011.)</li>
+  <li><b>Writing to a string literal</b>: declare pointers to literals as <code>const char *</code>.</li>
+  <li><b><code>strlen</code> in a loop condition</b>: <code>for (i = 0; i &lt; strlen(s); i++)</code> walks the whole string every round, turning O(n) into O(n²). Store the length once, or loop until <code>s[i] == '\0'</code>.</li>
+  <li><b>Signed/unsigned mix</b>: <code>strlen</code> returns <code>size_t</code>; <code>strlen(s) - 1</code> on an empty string is a huge number, not −1.</li>
+</ul>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What are <code>sizeof</code> and <code>strlen</code> of <code>char s[] = "C\0lang";</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>sizeof s</code> is 7 (6 written characters plus the final <code>'\0'</code>). <code>strlen(s)</code> is 1, because it stops at the first <code>'\0'</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Count the vowels in <code>"Programming in C"</code>.
+    <details class="ans"><summary>Show answer</summary><p><b>4</b>: Pr<b>o</b>gr<b>a</b>mm<b>i</b>ng <b>i</b>n C. Loop over the string, apply <code>tolower</code>, and count characters for which <code>strchr("aeiou", c)</code> is not <code>NULL</code> (skip <code>'\0'</code>, which <code>strchr</code> would also find).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>void capitalize_words(char *s)</code> that turns <code>"nit srinagar cse"</code> into <code>"Nit Srinagar Cse"</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="capitalize.c"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+
+void capitalize_words(char *s)
+{
+    int at_start = 1;
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (isspace(c)) {
+            at_start = 1;
+        } else if (at_start) {
+            s[i] = (char)toupper(c);
+            at_start = 0;
+        }
+    }
+}
+
+int main(void)
+{
+    char s[] = "nit srinagar cse";
+    capitalize_words(s);
+    printf("%s\n", s);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Nit Srinagar Cse</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Check whether two words are anagrams (<code>"listen"</code>, <code>"silent"</code>) using a counting array of 26 letters.
+    <details class="ans"><summary>Show answer</summary><p>Make <code>int count[26] = {0};</code>, add 1 for each letter of the first word (<code>count[c - 'a']++</code>) and subtract 1 for each letter of the second. They are anagrams if every count is 0 at the end. O(n) time.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write <code>size_t safe_append(char *dst, size_t size, const char *src)</code> that appends <code>src</code> to the string in <code>dst</code> but never writes past <code>size</code> bytes, always keeps <code>dst</code> terminated, and returns the length the result would have had.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="safe_append.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+size_t safe_append(char *dst, size_t size, const char *src)
+{
+    size_t d = strnlen(dst, size), s = strlen(src);
+    if (d == size) return size + s;               // dst was not terminated within size
+    size_t room = size - d - 1;
+    size_t n = s < room ? s : room;
+    memcpy(dst + d, src, n);
+    dst[d + n] = '\0';
+    return d + s;
+}
+
+int main(void)
+{
+    char buf[12] = "Hello";
+    size_t want = safe_append(buf, sizeof buf, ", Srinagar!");
+    printf("[%s] wanted %zu, have %zu\n", buf, want, strlen(buf));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[Hello, Srin] wanted 16, have 11</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A string is a <code>char</code> array ending in <code>'\0'</code>; <code>strlen</code> counts up to it, <code>sizeof</code> measures the array.</li>
+    <li>String literals are read-only; point to them with <code>const char *</code>, or copy them into an array to change them.</li>
+    <li>Compare with <code>strcmp</code>, never <code>==</code>. Build with <code>snprintf</code>, read with <code>fgets</code>; avoid <code>strcpy</code>/<code>strcat</code> into unknown sizes.</li>
+    <li>Every string function is a loop until <code>'\0'</code>; cast to <code>unsigned char</code> before <code>&lt;ctype.h&gt;</code>.</li>
+    <li>Lists of words: a 2-D <code>char</code> array (fixed width, writable) or an array of <code>const char *</code> (flexible, read-only).</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

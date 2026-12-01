@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Hello, C++ · C++, Clearly</title>
+  <meta name="description" content="Chapter 1 of C++, Clearly: what C++ adds to C, iostream input and output, namespaces, compiling with g++ and clang++, and reading compiler errors." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#00599c;--c2:#2ec4b6">
+  <div class="part">Part I · From C to C++ · Chapter 1</div>
+  <h1>Hello, C++</h1>
+  <p>C++ began as “C with classes” and grew into a language for building fast, large systems: game engines, browsers, databases, trading systems and most competitive-programming solutions. If you know C, you already know half of it.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see what C++ adds to C, and what modern C++ means;</li>
+    <li>print with <code>std::cout</code> and read with <code>std::cin</code>;</li>
+    <li>understand namespaces and <code>using</code>;</li>
+    <li>compile and run C++ programs and read their errors.</li>
+  </ul>
+</div>
+
+<h2>C++ in one picture</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="cp1a">
+  <title id="cp1a">C++ contains C and adds classes, references, templates, the standard library, lambdas and more</title>
+  <rect x="20" y="20" width="600" height="180" rx="18" fill="#00599c" opacity=".14" stroke="#00599c"/>
+  <text x="40" y="48" font-size="15" font-weight="800" fill="#00599c">C++</text>
+  <rect x="40" y="62" width="190" height="120" rx="14" fill="#ff5a5f"/>
+  <g fill="#fff" text-anchor="middle"><text x="135" y="94" font-size="15" font-weight="800">C</text>
+    <text x="135" y="118" font-size="12">types, pointers, arrays</text><text x="135" y="136" font-size="12">functions, structs</text><text x="135" y="154" font-size="12">the preprocessor</text></g>
+  <g font-size="12.5" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="250" y="62" width="110" height="34" rx="8" fill="#00599c"/><text x="305" y="84">classes</text>
+    <rect x="370" y="62" width="110" height="34" rx="8" fill="#00599c"/><text x="425" y="84">references</text>
+    <rect x="490" y="62" width="110" height="34" rx="8" fill="#00599c"/><text x="545" y="84">templates</text>
+    <rect x="250" y="105" width="110" height="34" rx="8" fill="#2ec4b6"/><text x="305" y="127">STL</text>
+    <rect x="370" y="105" width="110" height="34" rx="8" fill="#2ec4b6"/><text x="425" y="127">RAII</text>
+    <rect x="490" y="105" width="110" height="34" rx="8" fill="#2ec4b6"/><text x="545" y="127">lambdas</text>
+    <rect x="250" y="148" width="110" height="34" rx="8" fill="#8338ec"/><text x="305" y="170">exceptions</text>
+    <rect x="370" y="148" width="110" height="34" rx="8" fill="#8338ec"/><text x="425" y="170">smart pointers</text>
+    <rect x="490" y="148" width="110" height="34" rx="8" fill="#8338ec"/><text x="545" y="170">move semantics</text>
+  </g>
+</svg>
+<figcaption><b>Figure 1.1</b> Almost every C program is also a C++ program. Modern C++ (C++11 and later) prefers the new tools over raw C techniques.</figcaption>
+</figure>
+<p>This book teaches <b>modern C++ (C++20)</b>. Its central rule: let objects manage resources (memory, files, locks) automatically, so you almost never write <code>new</code>, <code>delete</code>, <code>malloc</code> or <code>free</code>.</p>
+
+<h2>Your first program</h2>
+<figure class="code" data-file="hello.cpp"><script type="text/x-cpp">
+#include <iostream>
+
+int main() {
+    std::cout << "Hello, C++!\n";
+    std::cout << "2 + 3 = " << 2 + 3 << '\n';
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Hello, C++!
+2 + 3 = 5</pre></figure>
+<ul>
+  <li><code>#include &lt;iostream&gt;</code> brings in input/output streams. C++ standard headers have no <code>.h</code>.</li>
+  <li><code>std::cout</code> is the standard output stream; <code>&lt;&lt;</code> sends values into it, in order, with automatic formatting for each type (no format specifiers to get wrong).</li>
+  <li><code>'\n'</code> ends a line. <code>std::endl</code> also works but flushes the buffer every time, which is slow in loops.</li>
+  <li>In C++, <code>int main()</code> means “no parameters” (no <code>void</code> needed).</li>
+</ul>
+<p>Compile on your computer with <code>g++ -std=c++20 -Wall -Wextra -o hello hello.cpp</code> (or <code>clang++</code>), then run <code>./hello</code>. In the Lab, choose C++.</p>
+
+<h2>Input with cin</h2>
+<figure class="code" data-file="input.cpp" data-stdin="Zoya 19 8.75\n"><script type="text/x-cpp">
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string name;
+    int age;
+    double cgpa;
+    if (!(std::cin >> name >> age >> cgpa)) {        // >> reads whitespace-separated values
+        std::cout << "bad input\n";
+        return 1;
+    }
+    std::cout << name << " is " << age << " with CGPA " << cgpa << '\n';
+    std::cout << "next year: " << age + 1 << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Zoya is 19 with CGPA 8.75
+next year: 20</pre></figure>
+<p><code>std::cin &gt;&gt; x</code> reads a value of <code>x</code>'s type and converts it; the whole expression is false if reading failed, so you can check it like <code>scanf</code>'s return value. <code>std::getline(std::cin, s)</code> reads a whole line including spaces. (Reaching the end of <code>main</code> without <code>return</code> returns 0.)</p>
+
+<h2>Namespaces</h2>
+<p>A <b>namespace</b> groups names to avoid clashes between libraries. Everything in the standard library lives in <code>std</code>, hence <code>std::cout</code>, <code>std::string</code>, <code>std::vector</code>.</p>
+<figure class="code" data-file="namespaces.cpp"><script type="text/x-cpp">
+#include <cmath>
+#include <iostream>
+
+namespace physics {
+    constexpr double g = 9.81;
+    double fall_time(double h) { return h > 0 ? std::sqrt(2 * h / g) : 0; }
+}
+
+namespace campus {
+    const char* g = "Gulmarg trip";      // a different g, no clash
+}
+
+int main() {
+    using std::cout;                     // bring just one name into scope
+    cout << physics::g << " " << campus::g << '\n';
+    cout << "a 20 m drop takes " << physics::fall_time(20) << " s\n";
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>9.81 Gulmarg trip
+a 20 m drop takes 2.01928 s</pre></figure>
+<div class="box warn"><b>About using namespace std</b><p><code>using namespace std;</code> imports every standard name and can clash with your own (<code>count</code>, <code>max</code>, <code>data</code>…). It is common in competitive programming (Chapter 8) and short examples, but avoid it in headers and real projects; prefer <code>std::</code> or <code>using std::cout;</code>.</p></div>
+
+<h2>Reading C++ compiler errors</h2>
+<p>C++ errors can be long, especially from templates. Read the <b>first</b> error, look for the line in <b>your</b> file, and ignore the library internals below it. Common ones:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Message</th><th>Usual cause</th></tr>
+  <tr><td><code>'cout' was not declared in this scope</code> / <code>use of undeclared identifier 'cout'</code></td><td>missing <code>#include &lt;iostream&gt;</code> or missing <code>std::</code></td></tr>
+  <tr><td><code>no match for 'operator&lt;&lt;'</code></td><td>printing a type that has no <code>&lt;&lt;</code> (e.g. a whole <code>vector</code>)</td></tr>
+  <tr><td><code>no matching function for call to …</code></td><td>wrong argument types or count; the notes list the candidates</td></tr>
+  <tr><td><code>undefined reference to …</code></td><td>link error: a function declared but never defined (as in C)</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print a small table of n, n² and n³ for n = 1…5 with <code>cout</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>for (int n = 1; n &lt;= 5; ++n) std::cout &lt;&lt; n &lt;&lt; '\t' &lt;&lt; n * n &lt;&lt; '\t' &lt;&lt; n * n * n &lt;&lt; '\n';</code></p></details></li>
+  <li><span class="lvl e">EASY</span> Read a full name with spaces and greet the person.
+    <details class="ans"><summary>Show answer</summary><p><code>std::string name; std::getline(std::cin, name); std::cout &lt;&lt; "Hello, " &lt;&lt; name &lt;&lt; "!\n";</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why does <code>std::cout &lt;&lt; 7 / 2 &lt;&lt; ' ' &lt;&lt; 7 / 2.0;</code> print <code>3 3.5</code>?
+    <details class="ans"><summary>Show answer</summary><p>The same integer-division rules as C (<i>C, Clearly</i> Chapter 3): two ints divide as integers; one double makes it floating point.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>C++ = C + classes, references, templates, the STL, RAII, lambdas and more; this book uses C++20.</li>
+    <li><code>std::cout &lt;&lt;</code> prints, <code>std::cin &gt;&gt;</code> reads, with type-safe formatting; use <code>'\n'</code>.</li>
+    <li>Namespaces prevent clashes; the standard library is in <code>std</code>.</li>
+    <li>Compile with <code>g++ -std=c++20 -Wall -Wextra</code>; read the first error and find your own line.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

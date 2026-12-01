@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. Scope, Closures and this · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 6 of JavaScript, Clearly: block and function scope, hoisting and the temporal dead zone, closures with diagrams, the classic loop-closure bug, and the rules that decide the value of this." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#ff5a5f;--c2:#8338ec">
+  <div class="part">Part II · How JavaScript Really Works · Chapter 6</div>
+  <h1>Scope, Closures and this</h1>
+  <p>Three ideas explain most “weird” JavaScript behaviour: where a name is visible (scope), functions that remember their surroundings (closures), and the special <code>this</code> keyword. They are also interview favourites.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand block scope, function scope and hoisting;</li>
+    <li>picture closures and use them for private state and factories;</li>
+    <li>explain the classic <code>var</code>-in-a-loop bug;</li>
+    <li>predict the value of <code>this</code> in every kind of call.</li>
+  </ul>
+</div>
+
+<h2>Scope and hoisting</h2>
+<p><code>let</code> and <code>const</code> are <b>block-scoped</b>: visible from their declaration to the end of the enclosing <code>{ }</code>. <code>var</code> is function-scoped and <b>hoisted</b>: its declaration moves to the top of the function with the value <code>undefined</code>. <code>let</code>/<code>const</code> are hoisted too, but using them before the declaration line throws a <code>ReferenceError</code> (the “temporal dead zone”).</p>
+<figure class="code" data-file="scope.js"><script type="text/x-js">
+console.log(typeof hoistedVar, hoistedVar);    // declared later with var: exists, but undefined
+var hoistedVar = "now set";
+
+try {
+  console.log(notYet);                          // let: temporal dead zone
+} catch (e) {
+  console.log(e.name);
+}
+let notYet = 1;
+
+console.log(sayHi());                           // function declarations are fully hoisted
+function sayHi() { return "hi from a hoisted function"; }
+
+if (true) {
+  var leaky = "var ignores blocks";
+  let tidy = "let stays inside";
+}
+console.log(leaky, typeof tidy);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>undefined undefined
+ReferenceError
+hi from a hoisted function
+var ignores blocks undefined</pre></figure>
+
+<h2>Closures</h2>
+<p>A function remembers the variables of the scope where it was <b>created</b>, even after that scope has finished. That remembered environment is a <b>closure</b>.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="js6a">
+  <title id="js6a">makeCounter returns a function that keeps a link to its own count variable</title>
+  <defs><marker id="js6m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="30" y="30" width="170" height="50" rx="10" fill="#e0b800"/><text x="115" y="60" fill="#1d2330">const a = makeCounter()</text>
+    <rect x="30" y="130" width="170" height="50" rx="10" fill="#e0b800"/><text x="115" y="160" fill="#1d2330">const b = makeCounter()</text>
+    <rect x="280" y="30" width="140" height="50" rx="10" fill="#8338ec"/><text x="350" y="60">function a</text>
+    <rect x="280" y="130" width="140" height="50" rx="10" fill="#8338ec"/><text x="350" y="160">function b</text>
+    <rect x="490" y="30" width="130" height="50" rx="10" fill="#ff5a5f"/><text x="555" y="60">count = 2</text>
+    <rect x="490" y="130" width="130" height="50" rx="10" fill="#ff5a5f"/><text x="555" y="160">count = 1</text>
+  </g>
+  <g stroke="#ff5a5f" stroke-width="2.4" fill="none" marker-end="url(#js6m)"><path d="M202 55 H276"/><path d="M202 155 H276"/><path d="M422 55 H486"/><path d="M422 155 H486"/></g>
+  <text x="320" y="210" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">Each call to makeCounter creates a new, private count; only its own returned function can reach it.</text>
+</svg>
+<figcaption><b>Figure 6.1</b> Closures give each function its own remembered environment.</figcaption>
+</figure>
+<figure class="code" data-file="closures.js"><script type="text/x-js">
+function makeCounter() {
+  let count = 0;                      // private: nothing outside can touch it
+  return () => ++count;
+}
+const a = makeCounter(), b = makeCounter();
+a(); a();
+b();
+console.log(a(), b());
+
+function makeMultiplier(k) {          // a function factory
+  return (x) => x * k;
+}
+const double = makeMultiplier(2), triple = makeMultiplier(3);
+console.log(double(7), triple(7));
+
+function once(fn) {                   // run a function at most once
+  let done = false, result;
+  return (...args) => {
+    if (!done) { done = true; result = fn(...args); }
+    return result;
+  };
+}
+const init = once(() => { console.log("initialising..."); return 42; });
+console.log(init(), init());
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 2
+14 21
+initialising...
+42 42</pre></figure>
+
+<h3>The classic loop bug</h3>
+<figure class="code" data-file="loopbug.js"><script type="text/x-js">
+const withVar = [], withLet = [];
+for (var i = 0; i < 3; i++) withVar.push(() => i);   // ONE shared i for the whole loop
+for (let j = 0; j < 3; j++) withLet.push(() => j);   // a NEW j for every round
+console.log(withVar.map((f) => f()), withLet.map((f) => f()));
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[3,3,3] [0,1,2]</pre></figure>
+<p>All three <code>var</code> closures share one <code>i</code>, which is 3 when they finally run. <code>let</code> creates a fresh binding each iteration. This exact question appears in countless JavaScript interviews.</p>
+
+<h2>The value of this</h2>
+<p><code>this</code> is decided by <b>how a function is called</b>, not where it is written (except for arrow functions, which take <code>this</code> from their surrounding scope).</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Call</th><th><code>this</code> is</th></tr>
+  <tr><td><code>obj.method()</code></td><td><code>obj</code></td></tr>
+  <tr><td><code>fn()</code> (plain call)</td><td><code>undefined</code> in strict mode/modules (the global object in old sloppy code)</td></tr>
+  <tr><td><code>fn.call(x)</code>, <code>fn.apply(x)</code>, <code>fn.bind(x)()</code></td><td><code>x</code></td></tr>
+  <tr><td><code>new Fn()</code></td><td>the newly created object</td></tr>
+  <tr><td>arrow function</td><td>whatever <code>this</code> was where the arrow was defined</td></tr>
+</table></div>
+<figure class="code" data-file="this.js"><script type="text/x-js">
+"use strict";
+const ram = {
+  name: "Ram",
+  hello() { return `hi, I am ${this?.name}`; },
+  laterArrow() { return [1].map(() => this.name); },             // arrow keeps outer this
+  laterFunction() { return [1].map(function () { return this; }); },   // plain function loses it
+};
+console.log(ram.hello());
+const detached = ram.hello;
+console.log(detached());                         // called without an object: this is undefined
+console.log(detached.call({ name: "Zoya" }));
+const bound = ram.hello.bind({ name: "Aman" });
+console.log(bound(), ram.laterArrow(), ram.laterFunction());
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>hi, I am Ram
+hi, I am undefined
+hi, I am Zoya
+hi, I am Aman ["Ram"] [null]</pre></figure>
+<p>(The last value is <code>undefined</code> inside the array; the Lab prints arrays as JSON, where <code>undefined</code> becomes <code>null</code>.)</p>
+<div class="box tip"><b>Practical rule</b><p>Use normal methods (<code>hello() { … }</code>) on objects and classes, and arrow functions for callbacks inside them. When you pass a method somewhere else (an event handler, <code>setTimeout</code>), either wrap it in an arrow (<code>() =&gt; obj.method()</code>) or <code>bind</code> it.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What does <code>let x = 1; { let x = 2; } console.log(x);</code> print?
+    <details class="ans"><summary>Show answer</summary><p><code>1</code>: the inner <code>x</code> is a different, block-scoped variable.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a <code>bankAccount(initial)</code> factory that returns <code>{ deposit, withdraw, balance }</code> functions sharing a private balance.
+    <details class="ans"><summary>Show answer</summary><p><code>function bankAccount(b) { return { deposit: (x) =&gt; (b += x), withdraw: (x) =&gt; { if (x &gt; b) throw Error("insufficient"); return (b -= x); }, balance: () =&gt; b }; }</code> — <code>b</code> lives only in the closure.</p></details></li>
+  <li><span class="lvl h">HARD</span> Implement <code>debounce(fn, ms)</code>: calls within <code>ms</code> of each other collapse into one call after the last.
+    <details class="ans"><summary>Show answer</summary><p><code>function debounce(fn, ms) { let t; return (...args) =&gt; { clearTimeout(t); t = setTimeout(() =&gt; fn(...args), ms); }; }</code> — the timer id lives in a closure. Used for search boxes and resize handlers.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>let</code>/<code>const</code> are block-scoped with a temporal dead zone; <code>var</code> is function-scoped and hoisted as <code>undefined</code>.</li>
+    <li>Closures remember the variables where a function was created: private state, factories, <code>once</code>, debounce.</li>
+    <li><code>var</code> in a loop shares one variable among closures; <code>let</code> gives each iteration its own.</li>
+    <li><code>this</code> depends on the call; arrow functions inherit it; <code>call</code>/<code>apply</code>/<code>bind</code> set it.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

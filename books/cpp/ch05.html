@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Classes and RAII · C++, Clearly</title>
+  <meta name="description" content="Chapter 5 of C++, Clearly: classes, encapsulation, constructors and destructors, RAII, const member functions, operator overloading and the rule of zero." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#8338ec;--c2:#00599c">
+  <div class="part">Part II · Modern C++ · Chapter 5</div>
+  <h1>Classes and RAII</h1>
+  <p>A class bundles data with the functions that keep it valid. Its constructor sets it up and its destructor cleans up, automatically, at the end of its scope. That one idea, RAII, is the heart of C++.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>write classes with private data and public member functions;</li>
+    <li>use constructors, member initialiser lists and <code>const</code> member functions;</li>
+    <li>see destructors run in reverse order, even during exceptions (RAII);</li>
+    <li>overload operators and follow the rule of zero.</li>
+  </ul>
+</div>
+
+<h2>Encapsulation</h2>
+<p>A class keeps an <b>invariant</b>, a rule that must always be true (here: the balance is never negative). Making the data <code>private</code> means only the member functions can change it, so only they must enforce the rule.</p>
+<figure class="code" data-file="account.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+class Account {
+public:
+    Account(std::string owner, long long balance = 0)
+        : owner_(std::move(owner)), balance_(balance) {        // member initialiser list
+        if (balance < 0) throw std::invalid_argument("negative opening balance");
+    }
+    void deposit(long long amt) {
+        if (amt <= 0) throw std::invalid_argument("deposit must be positive");
+        balance_ += amt;
+    }
+    bool withdraw(long long amt) {
+        if (amt <= 0 || amt > balance_) return false;
+        balance_ -= amt;
+        return true;
+    }
+    long long balance() const { return balance_; }             // const: does not modify
+    const std::string& owner() const { return owner_; }
+private:
+    std::string owner_;
+    long long balance_;
+};
+
+int main() {
+    Account a("Ram", 500);
+    a.deposit(250);
+    std::cout << a.owner() << ": " << a.balance() << '\n';
+    std::cout << std::boolalpha << a.withdraw(1000) << ' ' << a.withdraw(300) << '\n';
+    std::cout << a.balance() << '\n';
+    try { a.deposit(-5); }
+    catch (const std::invalid_argument& e) { std::cout << "error: " << e.what() << '\n'; }
+    // a.balance_ = 1000000;   // error: 'balance_' is a private member
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram: 750
+false true
+450
+error: deposit must be positive</pre></figure>
+<div class="box tip"><b>class vs struct</b><p>They are the same, except members of a <code>struct</code> are public by default and those of a <code>class</code> are private. Convention: <code>struct</code> for plain data with no invariant (a point, a pair of values), <code>class</code> when there is a rule to protect.</p></div>
+
+<h2>Constructors, destructors and RAII</h2>
+<p><b>RAII</b> (“Resource Acquisition Is Initialisation”) means: acquire a resource in a constructor and release it in the destructor. Because C++ always runs destructors when objects go out of scope, in reverse order of creation, and even when an exception is thrown, the resource can never leak.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="cp5a">
+  <title id="cp5a">Objects A and B are constructed in order and destroyed in reverse order at the closing brace</title>
+  <g font-family="monospace" font-size="14" font-weight="800">
+    <text x="20" y="36" fill="#8338ec">{</text>
+    <rect x="50" y="20" width="150" height="30" rx="8" fill="#00599c"/><text x="125" y="40" text-anchor="middle" fill="#fff">Tracer a("A")</text>
+    <rect x="50" y="60" width="150" height="30" rx="8" fill="#2ec4b6"/><text x="125" y="80" text-anchor="middle" fill="#fff">Tracer b("B")</text>
+    <text x="20" y="120" fill="#8338ec">}  ← scope ends</text>
+  </g>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="300" y="20" width="70" height="30" rx="15" fill="#00599c"/><text x="335" y="40">open A</text>
+    <rect x="380" y="20" width="70" height="30" rx="15" fill="#2ec4b6"/><text x="415" y="40">open B</text>
+    <rect x="380" y="104" width="70" height="30" rx="15" fill="#2ec4b6"/><text x="415" y="124">close B</text>
+    <rect x="460" y="104" width="70" height="30" rx="15" fill="#00599c"/><text x="495" y="124">close A</text>
+  </g>
+  <path d="M290 150 H600" stroke="#8338ec" stroke-width="2"/>
+  <text x="560" y="166" font-size="12" class="svg-ink2" fill="#4a5468">time →</text>
+</svg>
+<figcaption><b>Figure 5.1</b> Last constructed, first destroyed: like a stack (<i>C, Clearly</i> Chapter 25).</figcaption>
+</figure>
+<figure class="code" data-file="raii.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <string>
+#include <utility>
+
+class Tracer {
+public:
+    explicit Tracer(std::string name) : name_(std::move(name)) { std::cout << "  open  " << name_ << '\n'; }
+    ~Tracer() { std::cout << "  close " << name_ << '\n'; }     // the destructor
+private:
+    std::string name_;
+};
+
+void work() {
+    Tracer t("file.txt");
+    std::cout << "  working...\n";
+    throw 42;                      // leaving by an exception still runs t's destructor
+}
+
+int main() {
+    std::cout << "start\n";
+    {
+        Tracer a("A");
+        Tracer b("B");
+        std::cout << "  inside block\n";
+    }                              // b then a are destroyed here
+    try { work(); } catch (int) { std::cout << "  caught\n"; }
+    std::cout << "end\n";
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>start
+  open  A
+  open  B
+  inside block
+  close B
+  close A
+  open  file.txt
+  working...
+  close file.txt
+  caught
+end</pre></figure>
+<p>This is why <code>std::string</code>, <code>std::vector</code>, <code>std::ifstream</code> and <code>std::unique_ptr</code> never leak: each is an RAII class. In C you had to remember <code>free</code> and <code>fclose</code> on every exit path; in C++ the destructor remembers for you.</p>
+
+<h2>Operator overloading</h2>
+<figure class="code" data-file="vec2.cpp"><script type="text/x-cpp">
+#include <cmath>
+#include <iostream>
+
+struct Vec2 {
+    double x{}, y{};
+    Vec2 operator+(Vec2 o) const { return {x + o.x, y + o.y}; }
+    Vec2 operator*(double k) const { return {x * k, y * k}; }
+    double length() const { return std::hypot(x, y); }
+    bool operator==(const Vec2&) const = default;        // C++20: compare all members
+};
+
+std::ostream& operator<<(std::ostream& os, Vec2 v) {     // lets cout print a Vec2
+    return os << '(' << v.x << ", " << v.y << ')';
+}
+
+int main() {
+    Vec2 a{3, 4}, b{1, -2};
+    std::cout << a + b << ' ' << a * 2 << ' ' << a.length() << '\n';
+    std::cout << std::boolalpha << (a + b == Vec2{4, 2}) << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>(4, 2) (6, 8) 5
+true</pre></figure>
+<div class="box warn"><b>Watch out: keep operators unsurprising</b><p>Overload an operator only when its meaning is obvious (<code>+</code> for vectors, <code>&lt;</code> for ordering, <code>&lt;&lt;</code> for printing). An <code>operator+</code> that subtracts compiles fine but betrays every reader.</p></div>
+
+<h2>The rule of zero</h2>
+<p>If every member manages itself (<code>string</code>, <code>vector</code>, smart pointers), you write <b>no</b> destructor, copy or move functions: the compiler-generated ones copy, move and destroy each member correctly. Only classes that directly own a raw resource need to write them (the “rule of five”, Chapter 7).</p>
+<figure class="code" data-file="rule_of_zero.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+class Playlist {
+public:
+    explicit Playlist(std::string name) : name_(std::move(name)) {}
+    void add(const std::string& song) { songs_.push_back(song); }
+    void rename(std::string n) { name_ = std::move(n); }
+    std::size_t size() const { return songs_.size(); }
+    const std::string& name() const { return name_; }
+private:
+    std::string name_;
+    std::vector<std::string> songs_;     // members manage their own memory
+};
+
+int main() {
+    Playlist p("Road trip");
+    p.add("Kun Faya Kun");
+    p.add("Ilahi");
+    Playlist copy = p;                   // generated copy constructor: a deep, independent copy
+    copy.rename("Copy");
+    copy.add("Safarnama");
+    std::cout << p.name() << ": " << p.size() << " songs\n";
+    std::cout << copy.name() << ": " << copy.size() << " songs\n";
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Road trip: 2 songs
+Copy: 3 songs</pre></figure>
+
+<div class="box desi"><b>Exam corner</b><p>Favourite questions: the four pillars (encapsulation, abstraction, inheritance, polymorphism); order of constructor and destructor calls; what <code>const</code> after a member function means; difference between <code>class</code> and <code>struct</code>; what RAII is and why it prevents leaks.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write a <code>Rectangle</code> class with private width and height, a constructor that rejects non-positive sizes, and <code>area()</code>/<code>perimeter()</code> as const members.
+    <details class="ans"><summary>Show answer</summary><p>Throw <code>std::invalid_argument</code> in the constructor if <code>w &lt;= 0 || h &lt;= 0</code>; <code>double area() const { return w_ * h_; }</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Give a <code>Fraction</code> class <code>operator+</code>, <code>operator==</code> and <code>operator&lt;&lt;</code>, always storing it reduced by the gcd.
+    <details class="ans"><summary>Show answer</summary><p>In the constructor divide numerator and denominator by <code>std::gcd(n, d)</code> (from <code>&lt;numeric&gt;</code>) and keep the denominator positive; <code>a/b + c/d = (ad + cb)/bd</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> In what order are members destroyed?
+    <details class="ans"><summary>Show answer</summary><p>In reverse order of declaration, after the class's own destructor body runs. Members are constructed in declaration order (not the order of the initialiser list).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Classes protect invariants: private data, public member functions; <code>const</code> members only read.</li>
+    <li>Constructors (with initialiser lists) set up; destructors clean up, in reverse order, even during exceptions: RAII.</li>
+    <li>Overload operators only with their obvious meaning; <code>= default</code> generates <code>==</code>.</li>
+    <li>Rule of zero: build classes from self-managing members and write no special functions.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

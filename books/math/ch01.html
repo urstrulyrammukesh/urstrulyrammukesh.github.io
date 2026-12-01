@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Logic, Sets and Proof · Math for Programmers, Clearly</title>
+  <meta name="description" content="Chapter 1 of Math for Programmers, Clearly: propositions, truth tables, implication, De Morgan's laws, sets and set operations, inclusion-exclusion, and proof by induction, with Python." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#06a77d;--c2:#3a86ff">
+  <div class="part">Part I · Discrete Math for DSA · Chapter 1</div>
+  <h1>Logic, Sets and Proof</h1>
+  <p>Every <code>if</code> you write is logic, every “distinct elements” problem is about sets, and every claim that an algorithm is correct needs a proof. This chapter gives you the three tools, each checked by Python.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>read and build truth tables, including the tricky “implies”;</li>
+    <li>use De Morgan's laws to simplify conditions in code;</li>
+    <li>work with sets, subsets and inclusion–exclusion;</li>
+    <li>prove statements by induction and check them by computation.</li>
+  </ul>
+</div>
+
+<h2>Propositions and truth tables</h2>
+<p>A <b>proposition</b> is a statement that is true or false. We combine them with NOT (¬), AND (∧), OR (∨) and IMPLIES (→). “p → q” means “if p then q”: it is false <i>only</i> when p is true and q is false.</p>
+<figure class="code" data-file="truth_table.py"><script type="text/x-python">
+from itertools import product
+
+def implies(p, q):
+    return (not p) or q
+
+print(" p     q     p and q  p or q  p -> q")
+for p, q in product([True, False], repeat=2):
+    print(f" {p!s:5} {q!s:5} {p and q!s:8} {p or q!s:7} {implies(p, q)!s}")
+
+# De Morgan's laws hold for every combination
+ok = all((not (p and q)) == ((not p) or (not q)) and
+         (not (p or q)) == ((not p) and (not q))
+         for p, q in product([True, False], repeat=2))
+print("De Morgan holds:", ok)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre> p     q     p and q  p or q  p -&gt; q
+ True  True  True     True    True
+ True  False False    True    False
+ False True  False    True    True
+ False False False    False   True
+De Morgan holds: True</pre></figure>
+<div class="box tip"><b>De Morgan in code</b><p><code>not (age &gt;= 18 and has_id)</code> is the same as <code>age &lt; 18 or not has_id</code>. Negating a condition flips AND↔OR and negates each part. This is how you rewrite loop conditions like “keep going while not (found or at end)” as “while not found and not at end”.</p></div>
+
+<h2>Sets</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="m1a">
+  <title id="m1a">Venn diagram of sets A and B showing A only, the intersection, and B only</title>
+  <circle cx="250" cy="95" r="80" fill="#06a77d" opacity=".35" stroke="#06a77d" stroke-width="2"/>
+  <circle cx="360" cy="95" r="80" fill="#3a86ff" opacity=".35" stroke="#3a86ff" stroke-width="2"/>
+  <g font-size="14" font-weight="800" text-anchor="middle">
+    <text x="200" y="100" fill="#06a77d">A − B</text><text x="305" y="100" class="svg-ink" fill="#1a2233">A ∩ B</text><text x="410" y="100" fill="#3a86ff">B − A</text>
+    <text x="180" y="30" fill="#06a77d">A</text><text x="430" y="30" fill="#3a86ff">B</text>
+  </g>
+  <text x="305" y="186" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">|A ∪ B| = |A| + |B| − |A ∩ B|   (the overlap was counted twice)</text>
+</svg>
+<figcaption><b>Figure 1.1</b> Union is everything in either circle; intersection is the overlap.</figcaption>
+</figure>
+<figure class="code" data-file="sets.py"><script type="text/x-python">
+from itertools import combinations
+
+A = {1, 2, 3, 4, 5}
+B = {4, 5, 6, 7}
+print("A | B =", A | B)          # union
+print("A & B =", A & B)          # intersection
+print("A - B =", A - B)          # difference
+print("A ^ B =", A ^ B)          # symmetric difference
+print({4, 5} <= A, len(A | B) == len(A) + len(B) - len(A & B))
+
+# A set of n elements has 2**n subsets
+S = ["a", "b", "c"]
+subsets = ["{" + ",".join(c) + "}" for r in range(len(S) + 1) for c in combinations(S, r)]
+print(len(subsets), "subsets:", subsets)
+
+# Inclusion-exclusion: how many numbers 1..100 are divisible by 3 or 5?
+direct = sum(1 for n in range(1, 101) if n % 3 == 0 or n % 5 == 0)
+formula = 100 // 3 + 100 // 5 - 100 // 15
+print(direct, formula)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>A | B = {1, 2, 3, 4, 5, 6, 7}
+A &amp; B = {4, 5}
+A - B = {1, 2, 3}
+A ^ B = {1, 2, 3, 6, 7}
+True True
+8 subsets: ['{}', '{a}', '{b}', '{c}', '{a,b}', '{a,c}', '{b,c}', '{a,b,c}']
+47 47</pre></figure>
+
+<h2>Proof by induction</h2>
+<p>To prove a statement P(n) for every n ≥ 1, prove two things: the <b>base case</b> P(1), and the <b>step</b> “if P(k) is true then P(k + 1) is true”. Like dominoes: the first falls, and each one knocks over the next, so all fall.</p>
+<div class="box note"><b>Example: 1 + 2 + … + n = n(n + 1)/2</b><p><b>Base:</b> n = 1: left side 1, right side 1·2/2 = 1. ✓<br><b>Step:</b> assume 1 + … + k = k(k + 1)/2. Then 1 + … + k + (k + 1) = k(k + 1)/2 + (k + 1) = (k + 1)(k + 2)/2, which is the formula for n = k + 1. ✓ So it holds for all n.</p></div>
+<figure class="code" data-file="induction_check.py"><script type="text/x-python">
+# A computer cannot check infinitely many n, but it can catch a false formula quickly.
+def check(name, formula, direct, upto=1000):
+    bad = next((n for n in range(1, upto + 1) if formula(n) != direct(n)), None)
+    print(f"{name}: " + ("holds for n = 1..%d" % upto if bad is None else f"FAILS at n = {bad}"))
+
+check("sum of 1..n", lambda n: n * (n + 1) // 2, lambda n: sum(range(1, n + 1)))
+check("sum of odd numbers", lambda n: n * n, lambda n: sum(2 * i - 1 for i in range(1, n + 1)))
+check("sum of squares", lambda n: n * (n + 1) * (2 * n + 1) // 6, lambda n: sum(i * i for i in range(1, n + 1)))
+check("n*n - n + 41 is prime", lambda n: all((n * n - n + 41) % d for d in range(2, int((n * n - n + 41) ** 0.5) + 1)),
+      lambda n: True)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sum of 1..n: holds for n = 1..1000
+sum of odd numbers: holds for n = 1..1000
+sum of squares: holds for n = 1..1000
+n*n - n + 41 is prime: FAILS at n = 41</pre></figure>
+<div class="box warn"><b>Watch out: examples are not proofs</b><p>The last formula, n² − n + 41, gives primes for n = 1 to 40, then fails. Checking many cases builds confidence and finds counterexamples; only a proof covers all n. In DSA, the same idea proves loops correct: a <b>loop invariant</b> is true before the loop (base) and each iteration keeps it true (step).</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Simplify <code>not (x &lt; 0 or x &gt; 100)</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>x &gt;= 0 and x &lt;= 100</code>, i.e. <code>0 &lt;= x &lt;= 100</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> How many numbers from 1 to 1000 are divisible by 2, 3 or 5? Use inclusion–exclusion, then check with Python.
+    <details class="ans"><summary>Show answer</summary><p>500 + 333 + 200 − 166 − 100 − 66 + 33 = 734.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Prove by induction that 2⁰ + 2¹ + … + 2ⁿ = 2ⁿ⁺¹ − 1.
+    <details class="ans"><summary>Show answer</summary><p>Base n = 0: 1 = 2 − 1. Step: (2ᵏ⁺¹ − 1) + 2ᵏ⁺¹ = 2·2ᵏ⁺¹ − 1 = 2ᵏ⁺² − 1. ✓</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>p → q is false only when p is true and q is false; De Morgan flips AND/OR under NOT.</li>
+    <li>Sets: union, intersection, difference; n elements have 2ⁿ subsets; |A ∪ B| = |A| + |B| − |A ∩ B|.</li>
+    <li>Induction = base case + step; loop invariants are induction for code.</li>
+    <li>Testing many cases finds counterexamples but is not a proof.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

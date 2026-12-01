@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>19. Linked Lists · C, Clearly</title>
+  <meta name="description" content="Chapter 19 of C, Clearly: singly linked lists with diagrams: insert at the front and back, search, delete with a pointer to pointer, reverse, find the middle, detect cycles, free the list, and doubly linked lists." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="19">
+<main class="chapter">
+
+<header class="ch-head" data-num="19" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 19</div>
+  <h1>Linked Lists</h1>
+  <p>A linked list is a chain of nodes on the heap, each holding a value and a pointer to the next. It combines everything from Part II: structs, pointers and dynamic memory. Master it and every other data structure feels familiar.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>build a singly linked list and draw every operation;</li>
+    <li>insert at the front, at the back and in sorted order;</li>
+    <li>search, delete (with the pointer-to-pointer trick) and free a list;</li>
+    <li>reverse a list, find its middle, and detect cycles with two pointers;</li>
+    <li>build a doubly linked list and compare lists with arrays.</li>
+  </ul>
+</div>
+
+<h2>Nodes and links</h2>
+<p>An array stores its elements side by side. A <b>linked list</b> stores each element in its own <b>node</b>, anywhere in memory, and each node remembers where the next one is. The list itself is just a pointer to the first node, called the <b>head</b>. The last node's <code>next</code> is <code>NULL</code>.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="l19a">
+  <title id="l19a">A singly linked list: head points to 10, which points to 20, then 30, then NULL</title>
+  <defs><marker id="l19m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <rect x="10" y="62" width="70" height="44" rx="8" fill="#3a86ff"/><text x="45" y="89" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">head</text>
+  <g font-family="monospace" font-weight="800">
+    <rect x="130" y="58" width="64" height="52" rx="8" fill="#06a77d"/><text x="162" y="91" text-anchor="middle" fill="#fff" font-size="20">10</text>
+    <rect x="194" y="58" width="44" height="52" rx="8" fill="#2ec4b6"/><circle cx="216" cy="84" r="5" fill="#fff"/>
+    <rect x="290" y="58" width="64" height="52" rx="8" fill="#06a77d"/><text x="322" y="91" text-anchor="middle" fill="#fff" font-size="20">20</text>
+    <rect x="354" y="58" width="44" height="52" rx="8" fill="#2ec4b6"/><circle cx="376" cy="84" r="5" fill="#fff"/>
+    <rect x="450" y="58" width="64" height="52" rx="8" fill="#06a77d"/><text x="482" y="91" text-anchor="middle" fill="#fff" font-size="20">30</text>
+    <rect x="514" y="58" width="44" height="52" rx="8" fill="#2ec4b6"/><text x="536" y="89" text-anchor="middle" fill="#fff" font-size="11">NULL</text>
+  </g>
+  <g stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#l19m)"><path d="M80 84 H126"/><path d="M221 84 H286"/><path d="M381 84 H446"/></g>
+  <g font-size="12" fill="#7a8396" text-anchor="middle"><text x="162" y="130">value</text><text x="216" y="130">next</text><text x="322" y="130">(anywhere</text><text x="322" y="146">on the heap)</text></g>
+</svg>
+<figcaption><b>Figure 19.1</b> Each node = a value + a pointer to the next node. Follow the arrows from <code>head</code> to <code>NULL</code>.</figcaption>
+</figure>
+
+<figure class="code" data-file="list_basics.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node {
+    int value;
+    struct Node *next;       // a pointer to the same struct type
+} Node;
+
+Node *new_node(int value)
+{
+    Node *n = malloc(sizeof *n);
+    if (n == NULL) {
+        fprintf(stderr, "out of memory\n");
+        exit(1);
+    }
+    n->value = value;
+    n->next = NULL;
+    return n;
+}
+
+void print_list(const Node *head)
+{
+    for (const Node *p = head; p != NULL; p = p->next) {
+        printf("%d -> ", p->value);
+    }
+    printf("NULL\n");
+}
+
+void free_list(Node *head)
+{
+    while (head != NULL) {
+        Node *next = head->next;   // remember the rest BEFORE freeing
+        free(head);
+        head = next;
+    }
+}
+
+int main(void)
+{
+    Node *head = new_node(10);
+    head->next = new_node(20);
+    head->next->next = new_node(30);
+    print_list(head);
+    free_list(head);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>10 -> 20 -> 30 -> NULL</pre></figure>
+<p>The loop <code>for (p = head; p != NULL; p = p-&gt;next)</code> is the heartbeat of every list algorithm: start at the head, follow <code>next</code>, stop at <code>NULL</code>. And note how <code>free_list</code> saves <code>head-&gt;next</code> <b>before</b> freeing the node: after <code>free</code>, reading <code>head-&gt;next</code> would be a use-after-free.</p>
+
+<h2>Inserting</h2>
+<h3>At the front: O(1)</h3>
+<p>To add a node at the front, point the new node at the old head, then make it the new head. The function must change the caller's <code>head</code>, so it takes a <code>Node **</code> (Chapter 10).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="l19b">
+  <title id="l19b">push_front: new node 5 points to old first node 10, head moves to 5</title>
+  <defs><marker id="l19n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker>
+        <marker id="l19o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a86ff"/></marker></defs>
+  <rect x="10" y="20" width="70" height="40" rx="8" fill="#3a86ff"/><text x="45" y="45" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">head</text>
+  <g font-family="monospace" font-weight="800">
+    <rect x="120" y="110" width="56" height="46" rx="8" fill="#ff9f1c"/><text x="148" y="140" text-anchor="middle" fill="#fff" font-size="18">5</text>
+    <rect x="176" y="110" width="36" height="46" rx="8" fill="#ffb84d"/><circle cx="194" cy="133" r="5" fill="#fff"/>
+    <rect x="280" y="20" width="56" height="46" rx="8" fill="#06a77d"/><text x="308" y="50" text-anchor="middle" fill="#fff" font-size="18">10</text>
+    <rect x="336" y="20" width="36" height="46" rx="8" fill="#2ec4b6"/><circle cx="354" cy="43" r="5" fill="#fff"/>
+    <rect x="430" y="20" width="56" height="46" rx="8" fill="#06a77d"/><text x="458" y="50" text-anchor="middle" fill="#fff" font-size="18">20</text>
+    <rect x="486" y="20" width="36" height="46" rx="8" fill="#2ec4b6"/><text x="504" y="48" text-anchor="middle" fill="#fff" font-size="10">NULL</text>
+  </g>
+  <path d="M359 43 H426" stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#l19n)"/>
+  <path d="M80 40 H276" stroke="#7a8396" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="178" y="32" text-anchor="middle" font-size="11" fill="#7a8396">old link (replaced)</text>
+  <path d="M199 133 C240 133 260 100 300 70" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#l19n)"/>
+  <path d="M45 60 C45 110 70 133 116 133" stroke="#3a86ff" stroke-width="3" fill="none" marker-end="url(#l19o)"/>
+  <g font-size="12.5" font-weight="800"><text x="250" y="122" fill="#ff5a5f">① n-&gt;next = *head</text><text x="20" y="186" fill="#3a86ff">② *head = n</text></g>
+  <text x="360" y="150" font-size="12.5" class="svg-ink2" fill="#4a5468">Order matters: do ① before ②,</text>
+  <text x="360" y="170" font-size="12.5" class="svg-ink2" fill="#4a5468">or you lose the rest of the list.</text>
+</svg>
+<figcaption><b>Figure 19.2</b> Inserting at the front: link the new node first, then move the head.</figcaption>
+</figure>
+
+<h3>At the back and in sorted order</h3>
+<p>To append, walk to the last node (O(n)), or keep a <code>tail</code> pointer to make it O(1). To keep a list sorted, walk until the next node is not smaller, then splice the new node in.</p>
+<p>Both, and deletion, become short and free of special cases with one trick: walk with a <b>pointer to the link</b> (<code>Node **link</code>) instead of a pointer to the node. <code>link</code> starts at <code>&amp;head</code> and moves to <code>&amp;node-&gt;next</code>. Changing <code>*link</code> changes either the head or some node's <code>next</code>: the code does not care which.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="l19c">
+  <title id="l19c">A pointer to the link: link points to the next field of node 20, so *link = new node inserts after 20</title>
+  <defs><marker id="l19p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker>
+        <marker id="l19q" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8338ec"/></marker></defs>
+  <g font-family="monospace" font-weight="800">
+    <rect x="20" y="40" width="70" height="40" rx="8" fill="#3a86ff"/><text x="55" y="65" text-anchor="middle" fill="#fff" font-size="13">head</text>
+    <rect x="140" y="38" width="56" height="44" rx="8" fill="#06a77d"/><text x="168" y="67" text-anchor="middle" fill="#fff" font-size="18">10</text>
+    <rect x="196" y="38" width="36" height="44" rx="8" fill="#2ec4b6"/><circle cx="214" cy="60" r="5" fill="#fff"/>
+    <rect x="290" y="38" width="56" height="44" rx="8" fill="#06a77d"/><text x="318" y="67" text-anchor="middle" fill="#fff" font-size="18">20</text>
+    <rect x="346" y="38" width="36" height="44" rx="8" fill="#8338ec"/><circle cx="364" cy="60" r="5" fill="#fff"/>
+    <rect x="460" y="38" width="56" height="44" rx="8" fill="#06a77d"/><text x="488" y="67" text-anchor="middle" fill="#fff" font-size="18">40</text>
+    <rect x="516" y="38" width="36" height="44" rx="8" fill="#2ec4b6"/><text x="534" y="65" text-anchor="middle" fill="#fff" font-size="10">NULL</text>
+    <rect x="390" y="128" width="56" height="44" rx="8" fill="#ff9f1c"/><text x="418" y="157" text-anchor="middle" fill="#fff" font-size="18">30</text>
+    <rect x="446" y="128" width="36" height="44" rx="8" fill="#ffb84d"/>
+  </g>
+  <g stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#l19p)"><path d="M90 60 H136"/><path d="M219 60 H286"/></g>
+  <path d="M369 60 H456" stroke="#ff5a5f" stroke-width="2" stroke-dasharray="6 5"/>
+  <path d="M369 66 C380 110 386 140 388 146" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#l19p)"/>
+  <path d="M464 150 C520 150 500 100 490 86" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#l19p)"/>
+  <rect x="210" y="128" width="90" height="40" rx="8" fill="#8338ec"/><text x="255" y="153" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">link</text>
+  <path d="M290 128 C330 110 350 95 360 86" stroke="#8338ec" stroke-width="2.5" fill="none" marker-end="url(#l19q)"/>
+  <text x="20" y="128" font-size="12" class="svg-ink2" fill="#4a5468">link = &amp;(node 20)-&gt;next</text>
+  <text x="20" y="182" font-size="12" class="svg-ink2" fill="#4a5468">n-&gt;next = *link; *link = n;</text>
+</svg>
+<figcaption><b>Figure 19.3</b> <code>link</code> points at a <b>link field</b> (purple). Rewriting <code>*link</code> splices 30 in between 20 and 40.</figcaption>
+</figure>
+
+<figure class="code" data-file="list_ops.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct Node {
+    int value;
+    struct Node *next;
+} Node;
+
+static Node *new_node(int value, Node *next)
+{
+    Node *n = malloc(sizeof *n);
+    if (!n) { fprintf(stderr, "out of memory\n"); exit(1); }
+    n->value = value;
+    n->next = next;
+    return n;
+}
+
+void push_front(Node **head, int value)
+{
+    *head = new_node(value, *head);          // steps ① and ② of Figure 19.2 in one line
+}
+
+void push_back(Node **head, int value)
+{
+    Node **link = head;
+    while (*link != NULL) {                  // walk to the final NULL link
+        link = &(*link)->next;
+    }
+    *link = new_node(value, NULL);
+}
+
+void insert_sorted(Node **head, int value)
+{
+    Node **link = head;
+    while (*link != NULL && (*link)->value < value) {
+        link = &(*link)->next;
+    }
+    *link = new_node(value, *link);          // splice in before *link
+}
+
+bool remove_value(Node **head, int value)    // removes the first match
+{
+    for (Node **link = head; *link != NULL; link = &(*link)->next) {
+        if ((*link)->value == value) {
+            Node *dead = *link;
+            *link = dead->next;              // bypass it
+            free(dead);
+            return true;
+        }
+    }
+    return false;
+}
+
+Node *find(Node *head, int value)
+{
+    while (head != NULL && head->value != value) {
+        head = head->next;
+    }
+    return head;                             // NULL if not found
+}
+
+int length(const Node *head)
+{
+    int n = 0;
+    for (; head; head = head->next) n++;
+    return n;
+}
+
+void print_list(const Node *head)
+{
+    for (; head; head = head->next) printf("%d -> ", head->value);
+    printf("NULL\n");
+}
+
+void free_list(Node **head)
+{
+    while (*head) {
+        Node *next = (*head)->next;
+        free(*head);
+        *head = next;
+    }
+}
+
+int main(void)
+{
+    Node *list = NULL;                       // the empty list
+    push_back(&list, 20);
+    push_back(&list, 40);
+    push_front(&list, 10);
+    insert_sorted(&list, 30);
+    insert_sorted(&list, 5);
+    insert_sorted(&list, 50);
+    print_list(list);
+    printf("length %d, find(30) %s, find(35) %s\n", length(list),
+           find(list, 30) ? "yes" : "no", find(list, 35) ? "yes" : "no");
+
+    remove_value(&list, 5);                  // the head
+    remove_value(&list, 30);                 // the middle
+    remove_value(&list, 50);                 // the tail
+    printf("removed 99? %s\n", remove_value(&list, 99) ? "yes" : "no");
+    print_list(list);
+
+    free_list(&list);
+    print_list(list);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5 -> 10 -> 20 -> 30 -> 40 -> 50 -> NULL
+length 6, find(30) yes, find(35) no
+removed 99? no
+10 -> 20 -> 40 -> NULL
+NULL</pre></figure>
+<div class="box note"><b>Why Node **link removes the special cases</b><p>Without it, deleting the <b>head</b> needs different code (change <code>head</code>) from deleting any other node (change <code>prev-&gt;next</code>), and you must carry a <code>prev</code> pointer. With <code>Node **link</code>, the head pointer and every <code>next</code> field are just “links”, and one line, <code>*link = dead-&gt;next;</code>, handles all positions. Linus Torvalds famously calls this “good taste” in code.</p></div>
+
+<h2>Reversing a list</h2>
+<p>Reversal is the most asked linked-list question. Walk the list once with three pointers, turning each arrow around: <code>prev</code> (already reversed part), <code>cur</code> (the node being turned), and <code>next</code> (saved so we do not lose the rest).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="l19d">
+  <title id="l19d">Reversing step by step: arrows turn around one at a time using prev, cur and next</title>
+  <defs><marker id="l19r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker>
+        <marker id="l19s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#06a77d"/></marker></defs>
+  <g font-size="12" font-weight="800" fill="#7a8396"><text x="10" y="44">start</text><text x="10" y="114">step 1</text><text x="10" y="184">step 2</text></g>
+  <g font-family="monospace" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="90" y="24" width="50" height="34" rx="7" fill="#06a77d"/><text x="115" y="47">1</text>
+    <rect x="200" y="24" width="50" height="34" rx="7" fill="#06a77d"/><text x="225" y="47">2</text>
+    <rect x="310" y="24" width="50" height="34" rx="7" fill="#06a77d"/><text x="335" y="47">3</text>
+    <rect x="90" y="94" width="50" height="34" rx="7" fill="#ff9f1c"/><text x="115" y="117">1</text>
+    <rect x="200" y="94" width="50" height="34" rx="7" fill="#06a77d"/><text x="225" y="117">2</text>
+    <rect x="310" y="94" width="50" height="34" rx="7" fill="#06a77d"/><text x="335" y="117">3</text>
+    <rect x="90" y="164" width="50" height="34" rx="7" fill="#ff9f1c"/><text x="115" y="187">1</text>
+    <rect x="200" y="164" width="50" height="34" rx="7" fill="#ff9f1c"/><text x="225" y="187">2</text>
+    <rect x="310" y="164" width="50" height="34" rx="7" fill="#06a77d"/><text x="335" y="187">3</text>
+  </g>
+  <g stroke-width="2.4" fill="none">
+    <path d="M142 41 H196" stroke="#ff5a5f" marker-end="url(#l19r)"/><path d="M252 41 H306" stroke="#ff5a5f" marker-end="url(#l19r)"/>
+    <path d="M88 111 H52" stroke="#06a77d" marker-end="url(#l19s)"/><path d="M252 111 H306" stroke="#ff5a5f" marker-end="url(#l19r)"/>
+    <path d="M88 181 H52" stroke="#06a77d" marker-end="url(#l19s)"/><path d="M198 181 H144" stroke="#06a77d" marker-end="url(#l19s)"/>
+  </g>
+  <g font-size="11" font-family="monospace" fill="#7a8396"><text x="22" y="138">NULL</text><text x="22" y="208">NULL</text></g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="390" y="40">prev = NULL, cur = 1</text>
+    <text x="390" y="104">next = cur-&gt;next (save 2)</text>
+    <text x="390" y="122">cur-&gt;next = prev (1 → NULL)</text>
+    <text x="390" y="140">prev = cur; cur = next</text>
+    <text x="390" y="184">same again: 2 → 1</text>
+    <text x="390" y="222">when cur is NULL, prev is the new head</text>
+  </g>
+</svg>
+<figcaption><b>Figure 19.4</b> Reversal in place, O(n) time and O(1) extra memory. Orange nodes are already reversed.</figcaption>
+</figure>
+
+<h2>Two-pointer techniques</h2>
+<p>Two pointers moving at different speeds solve several classic problems in one pass:</p>
+<ul>
+  <li><b>Middle node</b>: <code>slow</code> moves 1 step, <code>fast</code> moves 2. When <code>fast</code> reaches the end, <code>slow</code> is in the middle.</li>
+  <li><b>Cycle detection</b> (Floyd's “tortoise and hare”): if the list loops back on itself, <code>fast</code> eventually laps <code>slow</code> and they meet; if not, <code>fast</code> reaches <code>NULL</code>.</li>
+  <li><b>k-th node from the end</b>: move <code>fast</code> k steps ahead, then move both until <code>fast</code> hits the end.</li>
+</ul>
+<figure class="code" data-file="list_algos.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct Node { int value; struct Node *next; } Node;
+
+Node *build(const int *a, int n)              // build a list from an array
+{
+    Node *head = NULL, **link = &head;
+    for (int i = 0; i < n; i++) {
+        Node *nd = malloc(sizeof *nd);
+        if (!nd) exit(1);
+        nd->value = a[i];
+        nd->next = NULL;
+        *link = nd;
+        link = &nd->next;
+    }
+    return head;
+}
+
+void print_list(const Node *p)
+{
+    for (; p; p = p->next) printf("%d%s", p->value, p->next ? " -> " : "\n");
+}
+
+Node *reverse(Node *head)                     // Figure 19.4
+{
+    Node *prev = NULL, *cur = head;
+    while (cur != NULL) {
+        Node *next = cur->next;
+        cur->next = prev;
+        prev = cur;
+        cur = next;
+    }
+    return prev;
+}
+
+Node *middle(Node *head)
+{
+    Node *slow = head, *fast = head;
+    while (fast != NULL && fast->next != NULL) {
+        slow = slow->next;
+        fast = fast->next->next;
+    }
+    return slow;
+}
+
+bool has_cycle(const Node *head)
+{
+    const Node *slow = head, *fast = head;
+    while (fast != NULL && fast->next != NULL) {
+        slow = slow->next;
+        fast = fast->next->next;
+        if (slow == fast) return true;
+    }
+    return false;
+}
+
+Node *merge_sorted(Node *a, Node *b)          // merge two sorted lists without new nodes
+{
+    Node *head = NULL, **link = &head;
+    while (a && b) {
+        Node **smaller = a->value <= b->value ? &a : &b;
+        *link = *smaller;
+        link = &(*smaller)->next;
+        *smaller = (*smaller)->next;
+    }
+    *link = a ? a : b;
+    return head;
+}
+
+void free_list(Node *p)
+{
+    while (p) { Node *n = p->next; free(p); p = n; }
+}
+
+int main(void)
+{
+    int v[] = {1, 2, 3, 4, 5};
+    Node *list = build(v, 5);
+    printf("middle of 1..5: %d\n", middle(list)->value);
+    list = reverse(list);
+    printf("reversed: ");
+    print_list(list);
+
+    printf("cycle? %s\n", has_cycle(list) ? "yes" : "no");
+    Node *last = list;
+    while (last->next) last = last->next;
+    last->next = list->next;                  // create a cycle on purpose
+    printf("cycle after linking the tail back? %s\n", has_cycle(list) ? "yes" : "no");
+    last->next = NULL;                        // undo it before freeing!
+    free_list(list);
+
+    int x[] = {1, 4, 9}, y[] = {2, 3, 10, 12};
+    Node *m = merge_sorted(build(x, 3), build(y, 4));
+    printf("merged: ");
+    print_list(m);
+    free_list(m);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>middle of 1..5: 3
+reversed: 5 -> 4 -> 3 -> 2 -> 1
+cycle? no
+cycle after linking the tail back? yes
+merged: 1 -> 2 -> 3 -> 4 -> 9 -> 10 -> 12</pre></figure>
+
+<h2>Doubly linked lists</h2>
+<p>A <b>doubly linked list</b> gives each node a <code>prev</code> pointer too. It costs one more pointer per node, but you can walk backwards and remove a node in O(1) when you already have a pointer to it. Browser history, music playlists and the LRU caches inside operating systems use them.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="l19e">
+  <title id="l19e">A doubly linked list with next arrows forward and prev arrows backward</title>
+  <defs><marker id="l19t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker>
+        <marker id="l19u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a86ff"/></marker></defs>
+  <g font-family="monospace" font-weight="800" font-size="16" fill="#fff" text-anchor="middle">
+    <rect x="60" y="40" width="110" height="54" rx="9" fill="#06a77d"/><text x="115" y="73">A</text>
+    <rect x="265" y="40" width="110" height="54" rx="9" fill="#06a77d"/><text x="320" y="73">B</text>
+    <rect x="470" y="40" width="110" height="54" rx="9" fill="#06a77d"/><text x="525" y="73">C</text>
+  </g>
+  <g stroke-width="2.4" fill="none">
+    <path d="M172 56 H261" stroke="#ff5a5f" marker-end="url(#l19t)"/><path d="M377 56 H466" stroke="#ff5a5f" marker-end="url(#l19t)"/>
+    <path d="M263 80 H174" stroke="#3a86ff" marker-end="url(#l19u)"/><path d="M468 80 H379" stroke="#3a86ff" marker-end="url(#l19u)"/>
+  </g>
+  <g font-size="11" font-family="monospace" fill="#7a8396"><text x="14" y="72">NULL</text><text x="590" y="72">NULL</text></g>
+  <g font-size="12.5" font-weight="800"><text x="200" y="122" fill="#ff5a5f">next →</text><text x="400" y="122" fill="#3a86ff">← prev</text></g>
+</svg>
+<figcaption><b>Figure 19.5</b> Every link is stored twice, once in each direction.</figcaption>
+</figure>
+
+<figure class="code" data-file="dlist.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct DNode {
+    const char *song;
+    struct DNode *prev, *next;
+} DNode;
+
+typedef struct { DNode *head, *tail; } Playlist;
+
+void append(Playlist *pl, const char *song)
+{
+    DNode *n = malloc(sizeof *n);
+    if (!n) exit(1);
+    n->song = song;
+    n->next = NULL;
+    n->prev = pl->tail;
+    if (pl->tail) pl->tail->next = n; else pl->head = n;
+    pl->tail = n;
+}
+
+void unlink_node(Playlist *pl, DNode *n)     // O(1): no searching for the previous node
+{
+    if (n->prev) n->prev->next = n->next; else pl->head = n->next;
+    if (n->next) n->next->prev = n->prev; else pl->tail = n->prev;
+    free(n);
+}
+
+int main(void)
+{
+    Playlist pl = {0};
+    const char *songs[] = {"Bumbro", "Kun Faya Kun", "Roshe Valo", "Chaiyya Chaiyya"};
+    for (int i = 0; i < 4; i++) append(&pl, songs[i]);
+
+    unlink_node(&pl, pl.head->next);          // remove the 2nd song
+
+    printf("forward: ");
+    for (DNode *p = pl.head; p; p = p->next) printf("[%s] ", p->song);
+    printf("\nbackward: ");
+    for (DNode *p = pl.tail; p; p = p->prev) printf("[%s] ", p->song);
+    printf("\n");
+
+    while (pl.head) unlink_node(&pl, pl.head);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>forward: [Bumbro] [Roshe Valo] [Chaiyya Chaiyya]
+backward: [Chaiyya Chaiyya] [Roshe Valo] [Bumbro]</pre></figure>
+
+<h2>Arrays or linked lists?</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Operation</th><th>Array / growable array</th><th>Singly linked list</th></tr>
+  <tr><td>access the i-th element</td><td><b>O(1)</b></td><td>O(n): walk from the head</td></tr>
+  <tr><td>insert / delete at the front</td><td>O(n): shift everything</td><td><b>O(1)</b></td></tr>
+  <tr><td>insert / delete at the back</td><td><b>O(1)</b> amortised</td><td>O(n), or O(1) with a tail pointer (insert only)</td></tr>
+  <tr><td>insert / delete in the middle (position known)</td><td>O(n)</td><td><b>O(1)</b> (doubly linked for delete)</td></tr>
+  <tr><td>search</td><td>O(n), O(log n) if sorted</td><td>O(n) even if sorted</td></tr>
+  <tr><td>memory</td><td>compact, cache-friendly</td><td>extra pointer per node, nodes scattered</td></tr>
+</table></div>
+<div class="box tip"><b>In practice</b><p>Because modern CPUs read memory in cache lines, a plain array is often faster than a linked list even for insertions in the middle, up to fairly large sizes. Reach for linked lists when you need O(1) splicing with stable node addresses (schedulers, LRU caches, free lists inside allocators), and for learning pointers, where they are unbeatable.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>int sum_list(const Node *head)</code> and <code>int count_if(const Node *head, int threshold)</code> (values greater than the threshold).
+    <details class="ans"><summary>Show answer</summary><p>Both are the standard loop: <code>for (; head; head = head-&gt;next) { … }</code>, adding <code>head-&gt;value</code> or counting when <code>head-&gt;value &gt; threshold</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> What is wrong with <code>for (Node *p = head; p; p = p-&gt;next) free(p);</code>?
+    <details class="ans"><summary>Show answer</summary><p>After <code>free(p)</code>, the update <code>p = p-&gt;next</code> reads freed memory (use-after-free). Save <code>next</code> before freeing, as <code>free_list</code> does.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Remove the k-th node from the end in one pass (LeetCode 19).
+    <details class="ans"><summary>Show answer</summary><p>Move a <code>fast</code> pointer k nodes ahead. Then walk <code>Node **link = &amp;head</code> and <code>fast</code> together until <code>fast</code> is <code>NULL</code>; now <code>*link</code> is the node to remove: <code>Node *d = *link; *link = d-&gt;next; free(d);</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Check whether a list is a palindrome in O(n) time and O(1) extra memory.
+    <details class="ans"><summary>Show answer</summary><p>Find the middle with slow/fast pointers, reverse the second half, compare the two halves node by node, then reverse the second half back to restore the list.</p></details></li>
+  <li><span class="lvl h">HARD</span> After Floyd's algorithm detects a cycle, how do you find the node where the cycle <b>starts</b>?
+    <details class="ans"><summary>Show answer</summary><p>When <code>slow</code> and <code>fast</code> meet, move one pointer back to the head and advance both one step at a time; they meet exactly at the start of the cycle. (If the tail is μ nodes from the head and the cycle has length λ, the meeting point is μ steps before the cycle start, going around the cycle.) The same idea solves LeetCode 142 and 287.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A list is a head pointer plus nodes of <code>{value, next}</code>, ending in <code>NULL</code>; the empty list is <code>NULL</code>.</li>
+    <li>Functions that change the head take <code>Node **</code>; walking with <code>Node **link</code> removes all head/middle special cases.</li>
+    <li>Front insert is O(1); search and indexing are O(n). Always save <code>next</code> before <code>free</code>.</li>
+    <li>Reverse with prev/cur/next; slow/fast pointers find the middle and detect cycles.</li>
+    <li>Doubly linked lists allow O(1) removal and backward walks; arrays win for indexing and cache speed.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

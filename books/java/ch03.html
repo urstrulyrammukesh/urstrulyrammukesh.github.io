@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. Control Flow and Methods · Java, Clearly</title>
+  <meta name="description" content="Chapter 3 of Java, Clearly: if and else, switch statements and switch expressions, while, do-while, for and for-each loops, labelled break, static methods, overloading and recursion." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="3">
+<main class="chapter">
+
+<header class="ch-head" data-num="3" style="--c1:#e76f00;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 3</div>
+  <h1>Control Flow and Methods</h1>
+  <p>Java's <code>if</code> and loops look like C's, with a few modern upgrades: the for-each loop, switch <b>expressions</b>, and methods that can be overloaded by parameter types.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>branch with <code>if</code> and modern <code>switch</code> expressions;</li>
+    <li>loop with <code>while</code>, <code>do-while</code>, <code>for</code> and for-each, and break out of nested loops;</li>
+    <li>write static methods, overload them, and understand pass-by-value in Java;</li>
+    <li>write recursive methods.</li>
+  </ul>
+</div>
+
+<h2>Decisions</h2>
+<figure class="code" data-file="Decisions.java"><script type="text/x-java">
+public class Main {
+    static String grade(int marks) {
+        if (marks >= 90) return "S";
+        else if (marks >= 75) return "A";
+        else if (marks >= 60) return "B";
+        else if (marks >= 40) return "C";
+        else return "F";
+    }
+
+    static String dayType(String day) {
+        return switch (day) {                     // switch expression (Java 14+)
+            case "SAT", "SUN" -> "weekend";
+            case "MON", "TUE", "WED", "THU", "FRI" -> "weekday";
+            default -> "unknown";
+        };
+    }
+
+    public static void main(String[] args) {
+        for (int m : new int[]{95, 75, 59, 12}) {
+            System.out.print(m + ":" + grade(m) + " ");
+        }
+        System.out.println();
+        System.out.println(dayType("SUN") + " " + dayType("WED") + " " + dayType("XYZ"));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>95:S 75:A 59:C 12:F
+weekend weekday unknown</pre></figure>
+<p>The arrow form of <code>switch</code> has <b>no fall-through</b> (no forgotten <code>break</code> bugs), can match strings, lets several labels share a case, and produces a value. The old colon form with <code>break</code> still exists, as in C.</p>
+
+<h2>Loops</h2>
+<figure class="code" data-file="Loops.java"><script type="text/x-java">
+public class Main {
+    public static void main(String[] args) {
+        int sum = 0;
+        for (int i = 1; i <= 100; i++) sum += i;
+        System.out.println("sum 1..100 = " + sum);
+
+        int n = 90210, digits = 0, rev = 0;
+        while (n > 0) { rev = rev * 10 + n % 10; n /= 10; digits++; }
+        System.out.println(digits + " digits, reversed " + rev);
+
+        String[] subjects = {"C", "Java", "Maths"};
+        for (String s : subjects) System.out.print(s + " ");     // for-each
+        System.out.println();
+
+        outer:                                                    // a label for the outer loop
+        for (int i = 2; i < 10; i++) {
+            for (int j = 2; j < 10; j++) {
+                if (i * j == 42) {
+                    System.out.println("found " + i + " x " + j);
+                    break outer;                                  // leave BOTH loops
+                }
+            }
+        }
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sum 1..100 = 5050
+5 digits, reversed 1209
+C Java Maths
+found 6 x 7</pre></figure>
+
+<h2>Methods</h2>
+<p>A method is Java's name for a function. Until Chapter 5 all our methods are <code>static</code>: they belong to the class, not to an object. A method's <b>signature</b> is its name plus its parameter types; methods with the same name but different parameter types are <b>overloaded</b>.</p>
+<figure class="code" data-file="Methods.java"><script type="text/x-java">
+public class Main {
+    static int max(int a, int b) { return a > b ? a : b; }
+    static double max(double a, double b) { return a > b ? a : b; }       // overload by type
+    static int max(int a, int b, int c) { return max(max(a, b), c); }     // overload by count
+
+    static int sum(int... numbers) {                                       // varargs
+        int s = 0;
+        for (int x : numbers) s += x;
+        return s;
+    }
+
+    static void tryToChange(int x, int[] arr) {
+        x = 99;              // changes only the local copy
+        arr[0] = 99;         // changes the array the caller also sees
+    }
+
+    public static void main(String[] args) {
+        System.out.println(max(3, 7) + " " + max(2.5, 1.5) + " " + max(4, 9, 6));
+        System.out.println(sum() + " " + sum(1, 2, 3, 4));
+        int a = 1;
+        int[] arr = {1, 2, 3};
+        tryToChange(a, arr);
+        System.out.println(a + " " + arr[0]);
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>7 2.5 9
+0 10
+1 99</pre></figure>
+<div class="box note"><b>Java is always pass-by-value</b><p>Like C, Java copies every argument. For a primitive that copy is the value; for an object or array it is the <b>reference</b>, so the method can modify the shared object but cannot make the caller's variable point somewhere else. This is the same rule as Python's (Python book, Chapter 4) and C's pointers (<i>C, Clearly</i> Chapter 9).</p></div>
+
+<h2>Recursion</h2>
+<figure class="code" data-file="Recursion.java"><script type="text/x-java">
+public class Main {
+    static long factorial(int n) { return n <= 1 ? 1 : n * factorial(n - 1); }
+
+    static long[] memo = new long[91];
+    static long fib(int n) {
+        if (n < 2) return n;
+        if (memo[n] != 0) return memo[n];
+        return memo[n] = fib(n - 1) + fib(n - 2);
+    }
+
+    static int gcd(int a, int b) { return b == 0 ? a : gcd(b, a % b); }
+
+    static String binary(int n) { return n < 2 ? String.valueOf(n) : binary(n / 2) + (n % 2); }
+
+    public static void main(String[] args) {
+        System.out.println(factorial(20) + " " + fib(90));
+        System.out.println(gcd(252, 105) + " " + binary(13) + " " + binary(255));
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2432902008176640000 2880067194370816120
+21 1101 11111111</pre></figure>
+<p>Deep recursion throws <code>StackOverflowError</code>; for thousands of levels use loops.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>static boolean isPrime(int n)</code> and print the primes below 30.
+    <details class="ans"><summary>Show answer</summary><p>Return false for n &lt; 2; loop <code>for (int d = 2; (long) d * d &lt;= n; d++) if (n % d == 0) return false;</code>; return true. Primes: 2 3 5 7 11 13 17 19 23 29.</p></details></li>
+  <li><span class="lvl e">EASY</span> Rewrite a classic <code>switch</code> on an <code>int</code> month (1–12) as a switch expression returning the number of days (ignore leap years).
+    <details class="ans"><summary>Show answer</summary><p><code>int days = switch (m) { case 2 -&gt; 28; case 4, 6, 9, 11 -&gt; 30; default -&gt; 31; };</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Print a pyramid of stars of height 5 with nested loops.
+    <details class="ans"><summary>Show answer</summary><p>For each row r from 1 to 5: print <code>" ".repeat(5 - r)</code> then <code>"*".repeat(2 * r - 1)</code>. (<code>String.repeat</code> exists since Java 11.)</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>if/else</code> as in C; arrow-style <code>switch</code> expressions have no fall-through and return values.</li>
+    <li><code>for</code>, <code>while</code>, <code>do-while</code>, the for-each loop, and labelled <code>break</code> for nested loops.</li>
+    <li>Static methods, overloading by parameter types, varargs (<code>int...</code>).</li>
+    <li>Java passes everything by value: primitives are copied, references to objects are copied.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

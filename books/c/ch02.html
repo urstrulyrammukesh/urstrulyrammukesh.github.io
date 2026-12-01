@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Values, Types and Variables · C, Clearly</title>
+  <meta name="description" content="Chapter 2 of C, Clearly: bits and bytes, binary and hexadecimal, variables, integer and floating types, char, bool, constants and sizeof." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#ff5a5f;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 2</div>
+  <h1>Values, Types and Variables</h1>
+  <p>Everything in a computer is bits. Types tell C how many bits a value uses and what those bits mean. Get this right and the rest of C is much easier.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>count in binary and hexadecimal, and see how a byte stores a number;</li>
+    <li>declare, initialise and assign variables, and picture them as boxes in memory;</li>
+    <li>choose between <code>char</code>, <code>int</code>, <code>long</code>, <code>double</code> and friends, and know their ranges;</li>
+    <li>understand signed and unsigned numbers, overflow, and floating-point rounding;</li>
+    <li>use <code>sizeof</code>, <code>&lt;limits.h&gt;</code>, <code>&lt;stdint.h&gt;</code>, <code>bool</code> and constants.</li>
+  </ul>
+</div>
+
+<h2>Bits and bytes</h2>
+<p>A <b>bit</b> is a single 0 or 1. Eight bits make a <b>byte</b>, the smallest piece of memory that has its own address. With 8 bits you can write 2<sup>8</sup> = 256 different patterns, so one byte can hold a number from 0 to 255.</p>
+<p>Binary works exactly like decimal, but each place is worth twice the place to its right instead of ten times. Here is how the byte <code>00001101</code> means 13:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="b1t">
+  <title id="b1t">The bits of one byte with their place values; 00001101 equals 13</title>
+  <g font-size="13" text-anchor="middle" font-weight="700">
+    <g fill="#7a8396">
+      <text x="80" y="30">128</text><text x="150" y="30">64</text><text x="220" y="30">32</text><text x="290" y="30">16</text>
+      <text x="360" y="30">8</text><text x="430" y="30">4</text><text x="500" y="30">2</text><text x="570" y="30">1</text>
+    </g>
+    <g fill="#7a8396" font-weight="400" font-size="11">
+      <text x="80" y="46">2⁷</text><text x="150" y="46">2⁶</text><text x="220" y="46">2⁵</text><text x="290" y="46">2⁴</text>
+      <text x="360" y="46">2³</text><text x="430" y="46">2²</text><text x="500" y="46">2¹</text><text x="570" y="46">2⁰</text>
+    </g>
+    <g>
+      <rect x="52" y="56" width="56" height="56" rx="10" fill="#e9e4d8"/><rect x="122" y="56" width="56" height="56" rx="10" fill="#e9e4d8"/>
+      <rect x="192" y="56" width="56" height="56" rx="10" fill="#e9e4d8"/><rect x="262" y="56" width="56" height="56" rx="10" fill="#e9e4d8"/>
+      <rect x="332" y="56" width="56" height="56" rx="10" fill="#ff5a5f"/><rect x="402" y="56" width="56" height="56" rx="10" fill="#ff9f1c"/>
+      <rect x="472" y="56" width="56" height="56" rx="10" fill="#e9e4d8"/><rect x="542" y="56" width="56" height="56" rx="10" fill="#2ec4b6"/>
+    </g>
+    <g font-size="26" font-family="monospace">
+      <text x="80" y="94" fill="#7a8396">0</text><text x="150" y="94" fill="#7a8396">0</text><text x="220" y="94" fill="#7a8396">0</text><text x="290" y="94" fill="#7a8396">0</text>
+      <text x="360" y="94" fill="#fff">1</text><text x="430" y="94" fill="#fff">1</text><text x="500" y="94" fill="#7a8396">0</text><text x="570" y="94" fill="#fff">1</text>
+    </g>
+  </g>
+  <text x="320" y="150" text-anchor="middle" font-size="18" font-weight="800" fill="#1d2330" class="svg-ink">
+    <tspan fill="#ff5a5f">8</tspan> + <tspan fill="#ff9f1c">4</tspan> + <tspan fill="#2ec4b6">1</tspan> = 13
+  </text>
+  <text x="320" y="180" text-anchor="middle" font-size="13" fill="#7a8396">most significant bit on the left · least significant bit on the right</text>
+</svg>
+<figcaption><b>Figure 2.1</b> Each bit that is 1 adds its place value.</figcaption>
+</figure>
+
+<h3>Hexadecimal: binary for humans</h3>
+<p>Long binary numbers are hard to read, so programmers use <b>hexadecimal</b> (base 16). The digits are 0–9 and then a–f for 10–15. One hex digit is exactly four bits, so one byte is exactly two hex digits. In C, hex numbers start with <code>0x</code>.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Decimal</th><th>Binary</th><th>Hex</th><th>Decimal</th><th>Binary</th><th>Hex</th></tr>
+  <tr><td>0</td><td><code>0000</code></td><td><code>0x0</code></td><td>8</td><td><code>1000</code></td><td><code>0x8</code></td></tr>
+  <tr><td>1</td><td><code>0001</code></td><td><code>0x1</code></td><td>9</td><td><code>1001</code></td><td><code>0x9</code></td></tr>
+  <tr><td>2</td><td><code>0010</code></td><td><code>0x2</code></td><td>10</td><td><code>1010</code></td><td><code>0xa</code></td></tr>
+  <tr><td>3</td><td><code>0011</code></td><td><code>0x3</code></td><td>11</td><td><code>1011</code></td><td><code>0xb</code></td></tr>
+  <tr><td>4</td><td><code>0100</code></td><td><code>0x4</code></td><td>12</td><td><code>1100</code></td><td><code>0xc</code></td></tr>
+  <tr><td>5</td><td><code>0101</code></td><td><code>0x5</code></td><td>13</td><td><code>1101</code></td><td><code>0xd</code></td></tr>
+  <tr><td>6</td><td><code>0110</code></td><td><code>0x6</code></td><td>14</td><td><code>1110</code></td><td><code>0xe</code></td></tr>
+  <tr><td>7</td><td><code>0111</code></td><td><code>0x7</code></td><td>15</td><td><code>1111</code></td><td><code>0xf</code></td></tr>
+</table></div>
+<p>So <code>0xff</code> = <code>1111 1111</code> = 255, and <code>0x2a</code> = <code>0010 1010</code> = 42. Memory addresses, colours (<code>#ff5a5f</code>), network packets and machine code are all usually shown in hex.</p>
+
+<figure class="code" data-file="bases.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int n = 42;
+    printf("decimal %d\n", n);
+    printf("hex     %x (or %#x)\n", n, n);
+    printf("octal   %o\n", n);
+    printf("0xff is %d, 017 is %d\n", 0xff, 017);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>decimal 42
+hex     2a (or 0x2a)
+octal   52
+0xff is 255, 017 is 15</pre></figure>
+
+<div class="box warn"><b>Watch out: the leading zero</b><p>A number that starts with <code>0</code> is <b>octal</b> (base 8) in C, so <code>017</code> is 15, not 17. Never pad numbers with zeros in your code, for example when writing PIN codes or dates.</p></div>
+
+<h2>Variables are named boxes</h2>
+<p>A <b>variable</b> is a named piece of memory that holds a value of a particular <b>type</b>. You create one with a <b>declaration</b>:</p>
+
+<figure class="code" data-file="variables.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int age = 18;          // declaration with initialisation
+    double height_m;       // declaration only: value not set yet
+    height_m = 1.74;       // assignment: store a new value
+    age = age + 1;         // read the old value, store a new one
+
+    printf("age %d, height %.2f m\n", age, height_m);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>age 19, height 1.74 m</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="b2t">
+  <title id="b2t">Variables as labelled boxes at memory addresses</title>
+  <g font-family="monospace" font-size="12" fill="#7a8396" text-anchor="end">
+    <text x="104" y="62">0x7ffc10</text><text x="104" y="132">0x7ffc18</text>
+  </g>
+  <rect x="116" y="38" width="160" height="40" rx="8" fill="#ff5a5f"/>
+  <text x="196" y="64" text-anchor="middle" fill="#fff" font-size="18" font-weight="800" font-family="monospace">19</text>
+  <text x="290" y="54" font-size="14" font-weight="800" class="svg-ink" fill="#1d2330">age</text>
+  <text x="290" y="72" font-size="12" fill="#7a8396">type int · 4 bytes</text>
+  <rect x="116" y="108" width="320" height="40" rx="8" fill="#3a86ff"/>
+  <text x="276" y="134" text-anchor="middle" fill="#fff" font-size="18" font-weight="800" font-family="monospace">1.74</text>
+  <text x="450" y="124" font-size="14" font-weight="800" class="svg-ink" fill="#1d2330">height_m</text>
+  <text x="450" y="142" font-size="12" fill="#7a8396">type double · 8 bytes</text>
+  <text x="320" y="185" text-anchor="middle" font-size="12.5" fill="#7a8396">A variable = a name + a type + an address + a value. (Addresses are made up for the picture.)</text>
+</svg>
+<figcaption><b>Figure 2.2</b> Each variable occupies some bytes at some address. The type fixes how many bytes, and how to read them.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Declaration</b> <code>double height_m;</code> reserves the box. <b>Initialisation</b> <code>int age = 18;</code> fills it at the same moment.</li>
+  <li><b>Assignment</b> <code>height_m = 1.74;</code> replaces whatever was in the box. The old value is gone.</li>
+  <li>In <code>age = age + 1;</code> the right side is evaluated first (18 + 1), then stored on the left. The <code>=</code> means “store”, not “equals”.</li>
+</ul>
+
+<div class="box danger"><b>Danger: uninitialised variables</b><p>A local variable that you declare without a value holds <b>whatever bits were left in that memory</b>. Reading it is undefined behaviour: it may print 0 on your laptop and 32767 in the exam lab. Always initialise variables, for example <code>int total = 0;</code>. The <code>-Wall</code> flag warns about many of these cases.</p></div>
+
+<h3>Naming rules</h3>
+<ul>
+  <li>Names use letters, digits and <code>_</code>, and must not start with a digit: <code>marks2</code> is fine, <code>2marks</code> is not.</li>
+  <li>Keywords such as <code>int</code>, <code>for</code> and <code>return</code> cannot be names.</li>
+  <li>Names are case-sensitive: <code>total</code> and <code>Total</code> are two variables.</li>
+  <li>Avoid names that start with an underscore followed by a capital letter or another underscore (<code>_Count</code>, <code>__x</code>): they are reserved for the compiler and library.</li>
+  <li>Choose meaningful names: <code>marks_total</code> beats <code>mt</code>. Common styles are <code>snake_case</code> (most C code) and <code>camelCase</code>.</li>
+</ul>
+
+<h2>Integer types</h2>
+<p>C has several integer types of different sizes. The standard only gives <b>minimum</b> sizes; the real sizes depend on the platform. The table shows what you get on almost every 64-bit Linux and macOS machine today (64-bit Windows differs only in <code>long</code>, which stays 4 bytes there).</p>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>Bytes</th><th>Range (signed)</th><th>Use it for</th></tr>
+  <tr><td><code>char</code></td><td>1</td><td>−128 … 127 (or 0 … 255)</td><td>characters, raw bytes</td></tr>
+  <tr><td><code>short</code></td><td>2</td><td>−32 768 … 32 767</td><td>rarely; saving memory in big arrays</td></tr>
+  <tr><td><code>int</code></td><td>4</td><td>−2 147 483 648 … 2 147 483 647</td><td>the default for whole numbers</td></tr>
+  <tr><td><code>long</code></td><td>8 (4 on Windows)</td><td>about ±9.2 × 10<sup>18</sup></td><td>large counts, file sizes</td></tr>
+  <tr><td><code>long long</code></td><td>8</td><td>−9 223 372 036 854 775 808 … 9 223 372 036 854 775 807</td><td>when you need 64 bits everywhere</td></tr>
+</table></div>
+<p>Each has an <code>unsigned</code> version that drops negative numbers and doubles the positive range: <code>unsigned int</code> goes from 0 to 4 294 967 295. The type <code>size_t</code> is the unsigned type used for sizes and array indexes; <code>sizeof</code> gives you a <code>size_t</code>, which you print with <code>%zu</code>.</p>
+
+<figure class="code" data-file="sizes.c"><script type="text/x-c">
+#include <stdio.h>
+#include <limits.h>
+
+int main(void)
+{
+    printf("char      %zu byte\n", sizeof(char));
+    printf("short     %zu bytes\n", sizeof(short));
+    printf("int       %zu bytes, max %d\n", sizeof(int), INT_MAX);
+    printf("long      %zu bytes\n", sizeof(long));
+    printf("long long %zu bytes, max %lld\n", sizeof(long long), LLONG_MAX);
+    printf("double    %zu bytes\n", sizeof(double));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output on 64-bit Linux or macOS</figcaption><pre>char      1 byte
+short     2 bytes
+int       4 bytes, max 2147483647
+long      8 bytes
+long long 8 bytes, max 9223372036854775807
+double    8 bytes</pre></figure>
+
+<div class="box tip"><b>Fixed-width types</b><p>When the exact size matters (file formats, network protocols, hashing), include <code>&lt;stdint.h&gt;</code> and use <code>int8_t</code>, <code>uint8_t</code>, <code>int32_t</code>, <code>uint64_t</code> and so on. They have the same size on every platform.</p></div>
+
+<h2>Signed numbers and overflow</h2>
+<p>How does a byte store −1? Almost every computer uses <b>two's complement</b>: the top bit counts as a <i>negative</i> place value. For an 8-bit signed number the left-most bit is worth −128 instead of +128.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 300" role="img" aria-labelledby="b3t">
+  <title id="b3t">An 8-bit number wheel: unsigned values on the outside, signed values on the inside</title>
+  <circle cx="200" cy="150" r="120" fill="none" stroke="#e4ddcf" stroke-width="30"/>
+  <path d="M200 30 A120 120 0 0 1 200 270" fill="none" stroke="#2ec4b6" stroke-width="30"/>
+  <path d="M200 270 A120 120 0 0 1 200 30" fill="none" stroke="#ff5a5f" stroke-width="30"/>
+  <g font-family="monospace" font-size="12" font-weight="700" text-anchor="middle">
+    <text x="200" y="22" fill="#1d2330" class="svg-ink">00000000</text>
+    <text x="200" y="292" fill="#1d2330" class="svg-ink">10000000</text>
+    <text x="345" y="154" fill="#1d2330" class="svg-ink" text-anchor="start">01000000</text>
+    <text x="55" y="154" fill="#1d2330" class="svg-ink" text-anchor="end">11000000</text>
+  </g>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <text x="200" y="36">0</text><text x="200" y="276">128 / −128</text>
+    <text x="320" y="154">64</text><text x="80" y="154">192 / −64</text>
+  </g>
+  <text x="200" y="146" text-anchor="middle" font-size="13" fill="#7a8396">count up</text>
+  <text x="200" y="164" text-anchor="middle" font-size="13" fill="#7a8396">clockwise ↻</text>
+  <g font-size="13" class="svg-ink2" fill="#4a5468">
+    <rect x="410" y="60" width="18" height="18" rx="4" fill="#2ec4b6"/><text x="436" y="74">0 … 127: same as unsigned</text>
+    <rect x="410" y="92" width="18" height="18" rx="4" fill="#ff5a5f"/><text x="436" y="106">top bit set: negative</text>
+    <text x="410" y="146">11111111 = 255 unsigned</text>
+    <text x="410" y="166">11111111 = −1 signed</text>
+    <text x="410" y="206">One step past the end</text>
+    <text x="410" y="226">wraps to the other side.</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.3</b> Fixed-size numbers live on a wheel, not a line. Adding 1 to the largest value wraps around.</figcaption>
+</figure>
+
+<p>Because the number of bits is fixed, arithmetic can <b>overflow</b>. For <b>unsigned</b> types C defines the result: it wraps around modulo 2<sup>N</sup>, like a car's odometer. For <b>signed</b> types, overflow is <b>undefined behaviour</b>: the program is no longer valid C, and the compiler is allowed to assume it never happens.</p>
+
+<figure class="code" data-file="wrap.c"><script type="text/x-c">
+#include <stdio.h>
+#include <limits.h>
+
+int main(void)
+{
+    unsigned char b = 250;
+    b = b + 10;                      // 260 does not fit: wraps to 260 - 256
+    printf("unsigned char: %d\n", b);
+
+    unsigned int u = 0;
+    u = u - 1;                       // wraps to the largest unsigned int
+    printf("0u - 1 = %u\n", u);
+
+    int big = INT_MAX;
+    printf("INT_MAX = %d\n", big);
+    // big + 1 would be signed overflow: undefined behaviour. Check first:
+    if (big > INT_MAX - 1) {
+        printf("adding 1 would overflow\n");
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>unsigned char: 4
+0u - 1 = 4294967295
+INT_MAX = 2147483647
+adding 1 would overflow</pre></figure>
+
+<div class="box desi"><b>Exam corner</b><p>Range of an N-bit <b>signed</b> integer in two's complement: −2<sup>N−1</sup> to 2<sup>N−1</sup>−1. For <b>unsigned</b>: 0 to 2<sup>N</sup>−1. To negate a number in two's complement, invert all bits and add 1: 5 = <code>00000101</code> → <code>11111010</code> + 1 = <code>11111011</code> = −5.</p></div>
+
+<h2>Floating-point numbers</h2>
+<p>For numbers with a fractional part, C has <code>float</code> (usually 4 bytes, about 7 significant digits), <code>double</code> (8 bytes, about 15–16 digits) and <code>long double</code>. Use <code>double</code> by default. Floating-point values are stored in binary scientific notation: a sign, an exponent and a fraction (the IEEE 754 format).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="b4t">
+  <title id="b4t">Layout of a 64-bit double: 1 sign bit, 11 exponent bits, 52 fraction bits</title>
+  <rect x="20" y="30" width="30" height="50" rx="6" fill="#ff5a5f"/>
+  <rect x="54" y="30" width="150" height="50" rx="6" fill="#ff9f1c"/>
+  <rect x="208" y="30" width="412" height="50" rx="6" fill="#3a86ff"/>
+  <g fill="#fff" font-weight="800" font-size="14" text-anchor="middle">
+    <text x="35" y="60">S</text><text x="129" y="60">exponent (11)</text><text x="414" y="60">fraction (52 bits)</text>
+  </g>
+  <text x="320" y="112" text-anchor="middle" font-size="14" class="svg-ink" fill="#1d2330">value = (−1)<tspan baseline-shift="super" font-size="10">S</tspan> × 1.fraction × 2<tspan baseline-shift="super" font-size="10">exponent − 1023</tspan></text>
+</svg>
+<figcaption><b>Figure 2.4</b> A <code>double</code> is binary scientific notation in 64 bits.</figcaption>
+</figure>
+
+<p>Most decimal fractions, such as 0.1, have no exact binary form, just as 1/3 has no exact decimal form. So tiny rounding errors appear:</p>
+
+<figure class="code" data-file="float_trap.c"><script type="text/x-c">
+#include <stdio.h>
+#include <math.h>
+
+int main(void)
+{
+    double a = 0.1 + 0.2;
+    printf("0.1 + 0.2 = %.17f\n", a);
+    printf("equal to 0.3? %s\n", a == 0.3 ? "yes" : "no");
+    printf("close to 0.3? %s\n", fabs(a - 0.3) < 1e-9 ? "yes" : "no");
+
+    float f = 16777216.0f;           // 2 to the power 24
+    printf("float: %.1f + 1 = %.1f\n", f, f + 1.0f);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0.1 + 0.2 = 0.30000000000000004
+equal to 0.3? no
+close to 0.3? yes
+float: 16777216.0 + 1 = 16777216.0</pre></figure>
+
+<div class="box warn"><b>Watch out</b><p>Never compare floating-point values with <code>==</code>. Check whether they are <b>close</b>, as above. And never use <code>float</code> or <code>double</code> for money: store paise in an integer instead (₹12.50 → <code>1250</code>).</p></div>
+
+<h2>Characters</h2>
+<p>A <code>char</code> is a small integer, one byte. Characters are stored by their code in a table, almost always <b>ASCII</b> (or UTF-8, which starts with ASCII). A character constant in single quotes, like <code>'A'</code>, is just that number.</p>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Char</th><th>Code</th><th>Char</th><th>Code</th><th>Char</th><th>Code</th></tr>
+  <tr><td><code>'0'</code></td><td>48</td><td><code>'A'</code></td><td>65</td><td><code>'a'</code></td><td>97</td></tr>
+  <tr><td><code>'9'</code></td><td>57</td><td><code>'Z'</code></td><td>90</td><td><code>'z'</code></td><td>122</td></tr>
+  <tr><td><code>' '</code> (space)</td><td>32</td><td><code>'\n'</code></td><td>10</td><td><code>'\0'</code></td><td>0</td></tr>
+</table></div>
+
+<figure class="code" data-file="chars.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    char c = 'A';
+    printf("%c has code %d\n", c, c);
+    printf("next letter: %c\n", c + 1);
+    printf("lower case: %c\n", c + ('a' - 'A'));
+
+    char digit = '7';
+    int value = digit - '0';         // '7' is 55, '0' is 48
+    printf("digit '%c' as a number: %d\n", digit, value);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>A has code 65
+next letter: B
+lower case: a
+digit '7' as a number: 7</pre></figure>
+<p>The trick <code>digit - '0'</code> turns a digit character into its value. You will use it in Chapter 8 when you convert strings like <code>"2026"</code> into numbers. Note the difference: <code>'A'</code> (single quotes) is one character; <code>"A"</code> (double quotes) is a string of two bytes, <code>'A'</code> and <code>'\0'</code>.</p>
+
+<h2>Booleans</h2>
+<p>In C, any non-zero value counts as <b>true</b> and zero is <b>false</b>. Comparisons such as <code>x &gt; 3</code> produce the <code>int</code> 1 or 0. For clarity, use <code>bool</code>: include <code>&lt;stdbool.h&gt;</code> in C99–C17; in C23, <code>bool</code>, <code>true</code> and <code>false</code> are built-in keywords.</p>
+
+<figure class="code" data-file="booleans.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+int main(void)
+{
+    int marks = 72;
+    bool passed = marks >= 40;
+    bool distinction = marks >= 75;
+
+    printf("passed: %d, distinction: %d\n", passed, distinction);
+    printf("as words: %s\n", passed ? "pass" : "fail");
+    printf("sizeof(bool) = %zu\n", sizeof(bool));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>passed: 1, distinction: 0
+as words: pass
+sizeof(bool) = 1</pre></figure>
+
+<h2>Constants and literals</h2>
+<p>A <b>literal</b> is a value written directly in the code. Its form decides its type:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Literal</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>42</code>, <code>-7</code></td><td><code>int</code></td><td>a bigger value automatically becomes <code>long</code> or <code>long long</code></td></tr>
+  <tr><td><code>42u</code>, <code>42L</code>, <code>42LL</code>, <code>42ULL</code></td><td>unsigned / long / long long</td><td>suffixes in either case</td></tr>
+  <tr><td><code>0x2a</code>, <code>052</code>, <code>0b101010</code></td><td><code>int</code></td><td>hex, octal, binary (binary is C23, but gcc and clang accept it earlier)</td></tr>
+  <tr><td><code>3.14</code>, <code>1e-9</code>, <code>6.02e23</code></td><td><code>double</code></td><td><code>e</code> means “times ten to the power”</td></tr>
+  <tr><td><code>3.14f</code></td><td><code>float</code></td><td>the <code>f</code> suffix</td></tr>
+  <tr><td><code>'x'</code>, <code>'\n'</code></td><td><code>int</code> (a character code)</td><td>single quotes</td></tr>
+  <tr><td><code>"hello"</code></td><td>array of <code>char</code></td><td>double quotes, ends with <code>'\0'</code></td></tr>
+</table></div>
+
+<p>Give important numbers a name instead of scattering them through your code. There are three ways:</p>
+<figure class="code" data-file="constants.c"><script type="text/x-c">
+#include <stdio.h>
+
+#define MAX_STUDENTS 60          // preprocessor: text replacement
+enum { DAYS_IN_WEEK = 7 };       // an integer constant with a type
+
+int main(void)
+{
+    const double PI = 3.14159265358979;   // a read-only variable
+    double r = 2.0;
+
+    printf("seats: %d, days: %d\n", MAX_STUDENTS, DAYS_IN_WEEK);
+    printf("area of circle r=%.1f: %.3f\n", r, PI * r * r);
+    // PI = 3;   // error: assignment of read-only variable 'PI'
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>seats: 60, days: 7
+area of circle r=2.0: 12.566</pre></figure>
+<p><code>#define</code> is replaced before compilation and has no type; <code>const</code> makes a typed variable you cannot change; <code>enum</code> creates true integer constants that can size arrays. C23 adds <code>constexpr</code> for typed compile-time constants (Chapter 25).</p>
+
+<h2>Choosing the right type</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>You need…</th><th>Use</th></tr>
+  <tr><td>a count, an index, marks, a loop counter</td><td><code>int</code> (or <code>size_t</code> for sizes and indexes of big arrays)</td></tr>
+  <tr><td>a value that may exceed 2 billion (population, bytes in a file, factorials)</td><td><code>long long</code> or <code>int64_t</code></td></tr>
+  <tr><td>a measurement with a fraction (distance, CGPA, temperature)</td><td><code>double</code></td></tr>
+  <tr><td>a single character or a raw byte</td><td><code>char</code> / <code>unsigned char</code> / <code>uint8_t</code></td></tr>
+  <tr><td>yes/no</td><td><code>bool</code></td></tr>
+  <tr><td>money</td><td>an integer number of paise (<code>long long</code>)</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Convert by hand, then check with a program: 29 to binary and hex; <code>0x3c</code> to decimal; <code>10110110</code> to decimal and hex.
+    <details class="ans"><summary>Show answer</summary><p>29 = <code>11101</code> = <code>0x1d</code>. <code>0x3c</code> = 3·16 + 12 = 60. <code>10110110</code> = 128+32+16+4+2 = 182 = <code>0xb6</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Which of these names are valid? <code>roll_no</code>, <code>2nd_year</code>, <code>_temp</code>, <code>float</code>, <code>totalMarks</code>, <code>marks-1</code>.
+    <details class="ans"><summary>Show answer</summary><p>Valid: <code>roll_no</code>, <code>_temp</code> (allowed, but avoid leading underscores), <code>totalMarks</code>. Invalid: <code>2nd_year</code> (starts with a digit), <code>float</code> (keyword), <code>marks-1</code> (minus is an operator).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a program that reads nothing, but prints the minimum and maximum values of <code>signed char</code>, <code>short</code>, <code>int</code> and <code>unsigned int</code> using the macros in <code>&lt;limits.h&gt;</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="limits.c"><script type="text/x-c">
+#include <stdio.h>
+#include <limits.h>
+
+int main(void)
+{
+    printf("signed char:  %d .. %d\n", SCHAR_MIN, SCHAR_MAX);
+    printf("short:        %d .. %d\n", SHRT_MIN, SHRT_MAX);
+    printf("int:          %d .. %d\n", INT_MIN, INT_MAX);
+    printf("unsigned int: 0 .. %u\n", UINT_MAX);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>signed char:  -128 .. 127
+short:        -32768 .. 32767
+int:          -2147483648 .. 2147483647
+unsigned int: 0 .. 4294967295</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> What does this print, and why? <code>unsigned char x = 200; x = x * 2; printf("%d\n", x);</code>
+    <details class="ans"><summary>Show answer</summary><p><code>144</code>. 200 × 2 = 400, which does not fit in a byte, so it wraps: 400 − 256 = 144.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>-6</code> as an 8-bit two's-complement number. Check: what is <code>(unsigned char)-6</code>?
+    <details class="ans"><summary>Show answer</summary><p>6 = <code>00000110</code>; invert: <code>11111001</code>; add 1: <code>11111010</code>. As unsigned that is 250 = 256 − 6.</p></details></li>
+  <li><span class="lvl h">HARD</span> Add 0.1 to a <code>double</code> ten times starting from 0. Print the result with <code>%.17f</code> and compare it with 1.0 using <code>==</code>. Then fix the comparison.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="tenths.c"><script type="text/x-c">
+#include <stdio.h>
+#include <math.h>
+
+int main(void)
+{
+    double sum = 0.0;
+    for (int i = 0; i < 10; i = i + 1) {
+        sum = sum + 0.1;
+    }
+    printf("%.17f\n", sum);
+    printf("== 1.0: %s\n", sum == 1.0 ? "yes" : "no");
+    printf("close:  %s\n", fabs(sum - 1.0) < 1e-12 ? "yes" : "no");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0.99999999999999989
+== 1.0: no
+close:  yes</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>8 bits = 1 byte = 2 hex digits. <code>0x</code> starts hex; a leading <code>0</code> means octal.</li>
+    <li>A variable is a typed, named box in memory. Always initialise it.</li>
+    <li>Integer types have fixed sizes; unsigned overflow wraps, signed overflow is undefined behaviour.</li>
+    <li><code>double</code> is approximate: compare with a tolerance and never use it for money.</li>
+    <li><code>char</code> is a small integer; <code>'7' - '0'</code> is 7. Use <code>bool</code>, <code>const</code>, <code>enum</code> and <code>&lt;stdint.h&gt;</code> to make intent clear.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

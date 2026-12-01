@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>14. The Preprocessor and Multi-file Projects · C, Clearly</title>
+  <meta name="description" content="Chapter 14 of C, Clearly: #include, object-like and function-like macros and their pitfalls, conditional compilation, header guards, separate compilation, linking and Makefiles." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="14">
+<main class="chapter">
+
+<header class="ch-head" data-num="14" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Building Real Programs · Chapter 14</div>
+  <h1>The Preprocessor and Multi-file Projects</h1>
+  <p>Real programs are not one file. Learn what the preprocessor does before compilation, how to write headers that work, and how many <code>.c</code> files become one program.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand <code>#include</code>, <code>#define</code> and conditional compilation;</li>
+    <li>write function-like macros without the classic bugs (or replace them with functions);</li>
+    <li>split a program into a header, an implementation file and a main file;</li>
+    <li>follow separate compilation and linking, and read linker errors;</li>
+    <li>build projects with a Makefile.</li>
+  </ul>
+</div>
+
+<h2>What the preprocessor does</h2>
+<p>Before the compiler sees your code, the <b>preprocessor</b> edits it as text (stage 1 in Figure 1.2). Every line that starts with <code>#</code> is a <b>directive</b> for it. It knows nothing about C types or functions; it only copies, replaces and deletes text. You can see its output with <code>cc -E file.c</code>.</p>
+
+<h3>#include</h3>
+<p><code>#include &lt;stdio.h&gt;</code> searches the system's include directories; <code>#include "mathx.h"</code> searches the current directory first. In both cases the file's text is pasted in place of the line.</p>
+
+<h3>Object-like macros</h3>
+<figure class="code" data-file="macros_basic.c"><script type="text/x-c">
+#include <stdio.h>
+
+#define PI 3.14159265358979
+#define MAX_STUDENTS 60
+#define GREETING "Welcome to NIT Srinagar"
+
+int main(void)
+{
+    double r = 2.0;
+    printf("%s\n", GREETING);
+    printf("area = %.3f, seats = %d\n", PI * r * r, MAX_STUDENTS);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Welcome to NIT Srinagar
+area = 12.566, seats = 60</pre></figure>
+<p>By convention, macro names are in <code>UPPER_CASE</code> so readers know they are text replacements. For typed constants, prefer <code>const</code>, <code>enum</code> or C23 <code>constexpr</code>; use macros when you need something the language cannot express otherwise.</p>
+
+<h2>Function-like macros and their traps</h2>
+<p>A macro can take parameters. It looks like a function call, but it is pure text substitution, which leads to three famous bugs:</p>
+<figure class="code" data-file="macro_traps.c" data-flags="-Wno-unsequenced"><script type="text/x-c">
+#include <stdio.h>
+
+#define SQUARE_BAD(x) x * x
+#define SQUARE(x) ((x) * (x))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+static inline int max_int(int a, int b) { return a > b ? a : b; }
+
+int main(void)
+{
+    printf("SQUARE_BAD(1 + 2) = %d\n", SQUARE_BAD(1 + 2));   // 1 + 2 * 1 + 2
+    printf("SQUARE(1 + 2)     = %d\n", SQUARE(1 + 2));       // ((1 + 2) * (1 + 2))
+    printf("100 / SQUARE(5)   = %d\n", 100 / SQUARE(5));
+
+    int i = 5, j = 5;
+    int m1 = MAX(i++, 3);        // i++ appears twice in the expansion!
+    int m2 = max_int(j++, 3);    // a function evaluates its argument once
+    printf("macro: m1=%d i=%d | function: m2=%d j=%d\n", m1, i, m2, j);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>SQUARE_BAD(1 + 2) = 5
+SQUARE(1 + 2)     = 9
+100 / SQUARE(5)   = 4
+macro: m1=6 i=7 | function: m2=5 j=6</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="pp1">
+  <title id="pp1">Macro expansion of MAX(i++, 3) evaluates i++ twice</title>
+  <defs><marker id="pp1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <rect x="20" y="20" width="200" height="44" rx="10" fill="#8338ec"/>
+  <text x="120" y="48" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" font-family="monospace">MAX(i++, 3)</text>
+  <path d="M222 42 H270" stroke="#4a5468" stroke-width="2" marker-end="url(#pp1m)"/>
+  <text x="246" y="34" text-anchor="middle" font-size="11" fill="#7a8396">expands</text>
+  <rect x="274" y="20" width="346" height="44" rx="10" fill="#1d2330"/>
+  <text x="447" y="48" text-anchor="middle" fill="#e6edf3" font-size="14" font-family="monospace">((<tspan fill="#ff5a5f" font-weight="800">i++</tspan>) &gt; (3) ? (<tspan fill="#ff5a5f" font-weight="800">i++</tspan>) : (3))</text>
+  <g font-size="13.5" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="104">1. compare: i++ gives 5 (5 &gt; 3 is true), i becomes 6</text>
+    <text x="20" y="128">2. pick the true branch: i++ gives 6, i becomes 7</text>
+    <text x="20" y="152">3. m1 = 6, and i was incremented TWICE</text>
+  </g>
+  <text x="20" y="190" font-size="13.5" font-weight="800" fill="#06a77d">Rule: parenthesise every parameter and the whole body, and never pass side effects to a macro.</text>
+</svg>
+<figcaption><b>Figure 14.1</b> Macros copy their arguments as text, so side effects can run more than once.</figcaption>
+</figure>
+<div class="box tip"><b>Prefer functions</b><p>A <code>static inline</code> function is just as fast as a macro (the compiler inlines it), checks argument types, and evaluates each argument once. Use macros only for things functions cannot do: stringising, token pasting, conditional compilation, or C11 <code>_Generic</code> dispatch (Chapter 26).</p></div>
+
+<h3># and ##</h3>
+<p>Inside a macro, <code>#x</code> turns the argument into a string literal and <code>a##b</code> glues two tokens into one. Together with the predefined macros <code>__FILE__</code>, <code>__LINE__</code> and <code>__func__</code>, they make great debugging helpers:</p>
+<figure class="code" data-file="stringize.c"><script type="text/x-c">
+#include <stdio.h>
+
+#define SHOW_INT(expr) printf("%s = %d\n", #expr, (expr))
+#define MAKE_GETTER(field) int get_##field(void) { return field; }
+
+int roll = 21, year = 1;
+MAKE_GETTER(roll)        // defines int get_roll(void)
+MAKE_GETTER(year)        // defines int get_year(void)
+
+int main(void)
+{
+    SHOW_INT(6 * 7);
+    SHOW_INT(get_roll() + get_year());
+    printf("this is line %d of %s, in %s()\n", __LINE__, __FILE__, __func__);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>6 * 7 = 42
+get_roll() + get_year() = 22
+this is line 14 of stringize.c, in main()</pre></figure>
+
+<h2>Conditional compilation</h2>
+<p><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#else</code> and <code>#endif</code> include or drop blocks of code before compilation. Typical uses: debug output, platform differences, and header guards.</p>
+<figure class="code" data-file="debug_log.c" data-flags="-DDEBUG"><script type="text/x-c">
+#include <stdio.h>
+
+#ifdef DEBUG
+#define LOG(msg) fprintf(stdout, "[debug %s:%d] %s\n", __FILE__, __LINE__, msg)
+#else
+#define LOG(msg) ((void)0)       // compiles to nothing in release builds
+#endif
+
+int main(void)
+{
+    LOG("starting");
+#if defined(_WIN32)
+    printf("running on Windows\n");
+#elif defined(__APPLE__)
+    printf("running on macOS\n");
+#elif defined(__linux__)
+    printf("running on Linux\n");
+#else
+    printf("running somewhere else\n");
+#endif
+    LOG("done");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output with cc -DDEBUG on a Mac</figcaption><pre>[debug debug_log.c:11] starting
+running on macOS
+[debug debug_log.c:21] done</pre></figure>
+<p>The flag <code>-DDEBUG</code> defines <code>DEBUG</code> from the command line, so you can switch logging on and off without editing the code. The standard <code>assert</code> macro works the same way: it disappears when <code>NDEBUG</code> is defined.</p>
+
+<h2>Splitting a program into files</h2>
+<p>Once a program grows past a few hundred lines, split it into <b>modules</b>. Each module has two files:</p>
+<ul>
+  <li>a <b>header</b> (<code>.h</code>) with the <b>interface</b>: types, constants and function prototypes that other files may use;</li>
+  <li>an <b>implementation</b> (<code>.c</code>) with the function definitions and private helpers.</li>
+</ul>
+<p>Here is a small statistics module used by a main program.</p>
+
+<figure class="code" data-file="stats.h"><script type="text/x-c">
+#ifndef STATS_H            // header guard: include the body only once
+#define STATS_H
+
+#include <stddef.h>
+
+typedef struct {
+    double mean, min, max;
+} Summary;
+
+Summary summarize(const double *data, size_t n);
+double median(double *data, size_t n);     // sorts data in place
+
+#endif
+</script></figure>
+
+<figure class="code" data-file="stats.c"><script type="text/x-c">
+#include "stats.h"
+
+static void sort(double *a, size_t n)      // static: private to this file
+{
+    for (size_t i = 1; i < n; i++) {
+        double key = a[i];
+        size_t j = i;
+        while (j > 0 && a[j - 1] > key) {
+            a[j] = a[j - 1];
+            j--;
+        }
+        a[j] = key;
+    }
+}
+
+Summary summarize(const double *data, size_t n)
+{
+    Summary s = {0, data[0], data[0]};
+    double total = 0;
+    for (size_t i = 0; i < n; i++) {
+        total += data[i];
+        if (data[i] < s.min) s.min = data[i];
+        if (data[i] > s.max) s.max = data[i];
+    }
+    s.mean = total / (double)n;
+    return s;
+}
+
+double median(double *data, size_t n)
+{
+    sort(data, n);
+    return n % 2 ? data[n / 2] : (data[n / 2 - 1] + data[n / 2]) / 2.0;
+}
+</script></figure>
+
+<figure class="code" data-file="main.c" data-with="stats.c"><script type="text/x-c">
+#include <stdio.h>
+#include "stats.h"
+
+int main(void)
+{
+    double temps[] = {12.5, 9.0, 15.25, 11.0, 7.5, 13.0};
+    size_t n = sizeof temps / sizeof temps[0];
+
+    Summary s = summarize(temps, n);
+    printf("Srinagar week: mean %.2f, min %.2f, max %.2f\n", s.mean, s.min, s.max);
+    printf("median %.2f\n", median(temps, n));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output (cc -o weather main.c stats.c)</figcaption><pre>Srinagar week: mean 11.38, min 7.50, max 15.25
+median 11.75</pre></figure>
+<p>The <b>Run in Lab</b> button works on single files, so to try this module in the Lab, paste the three parts into one file (the header's content first, then <code>stats.c</code> without its <code>#include</code>, then <code>main</code>).</p>
+
+<h3>Header guards</h3>
+<p>If two headers both include <code>stats.h</code>, its text would be pasted twice and the <code>typedef</code> would be defined twice: an error. The <code>#ifndef STATS_H / #define STATS_H / #endif</code> pattern makes the second inclusion empty. Most compilers also accept the shorter (non-standard) <code>#pragma once</code>.</p>
+
+<h2>Separate compilation and linking</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="pp2">
+  <title id="pp2">main.c and stats.c compile separately to object files, which the linker joins with the C library</title>
+  <defs><marker id="pp2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="30" width="120" height="46" rx="10" fill="#ff9f1c"/><text x="80" y="58">main.c</text>
+    <rect x="20" y="140" width="120" height="46" rx="10" fill="#ff9f1c"/><text x="80" y="168">stats.c</text>
+    <rect x="200" y="85" width="110" height="46" rx="10" fill="#8338ec" opacity=".9"/><text x="255" y="113">stats.h</text>
+    <rect x="360" y="30" width="110" height="46" rx="10" fill="#3a86ff"/><text x="415" y="58">main.o</text>
+    <rect x="360" y="140" width="110" height="46" rx="10" fill="#3a86ff"/><text x="415" y="168">stats.o</text>
+    <rect x="520" y="85" width="100" height="46" rx="10" fill="#06a77d"/><text x="570" y="113">weather</text>
+    <rect x="360" y="206" width="110" height="40" rx="10" fill="#7a8396"/><text x="415" y="231">libc</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#pp2m)">
+    <path d="M142 53 H356"/><path d="M142 163 H356"/>
+    <path d="M200 100 C170 80 160 70 142 62" stroke-dasharray="4 4"/><path d="M200 116 C170 136 160 146 142 154" stroke-dasharray="4 4"/>
+    <path d="M472 53 C500 53 500 100 516 104"/><path d="M472 163 C500 163 500 116 516 112"/><path d="M472 226 C530 226 560 170 566 134"/>
+  </g>
+  <g font-size="11.5" fill="#7a8396"><text x="230" y="44">cc -c main.c</text><text x="230" y="182">cc -c stats.c</text><text x="500" y="72">cc main.o stats.o -o weather</text><text x="150" y="80">#include</text></g>
+</svg>
+<figcaption><b>Figure 14.2</b> Each <code>.c</code> file is a separate <b>translation unit</b>. The linker connects calls in one object file to definitions in another.</figcaption>
+</figure>
+<p>When you change only <code>stats.c</code>, only <code>stats.o</code> needs to be rebuilt, which is why big projects compile each file separately. Two kinds of errors appear at different stages:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Error</th><th>Stage</th><th>Meaning</th></tr>
+  <tr><td><code>implicit declaration of function 'median'</code></td><td>compile</td><td>you forgot <code>#include "stats.h"</code></td></tr>
+  <tr><td><code>undefined reference to 'median'</code> / <code>Undefined symbols</code></td><td>link</td><td>declared but never defined, or you forgot to compile/link <code>stats.c</code></td></tr>
+  <tr><td><code>multiple definition of 'counter'</code> / <code>duplicate symbol</code></td><td>link</td><td>a variable or function is <b>defined</b> in a header included by two files</td></tr>
+</table></div>
+<div class="box warn"><b>Headers declare, .c files define</b><p>Put <b>declarations</b> (prototypes, <code>extern int counter;</code>, types, macros) in headers, and <b>definitions</b> (function bodies, <code>int counter = 0;</code>) in exactly one <code>.c</code> file. Mark helpers and file-level variables <code>static</code> so they stay private to their file (Chapter 15).</p></div>
+
+<h2>Building with make</h2>
+<p>Typing compile commands gets old fast. A <b>Makefile</b> lists targets, what they depend on, and how to build them; <code>make</code> rebuilds only what changed.</p>
+<figure class="out" style="border-radius:14px;border-top:1px solid #12301d"><figcaption>Makefile</figcaption><pre>CC      = cc
+CFLAGS  = -std=c17 -Wall -Wextra -O2
+OBJS    = main.o stats.o
+
+weather: $(OBJS)
+	$(CC) $(CFLAGS) -o weather $(OBJS)
+
+main.o: main.c stats.h
+stats.o: stats.c stats.h
+
+clean:
+	rm -f weather $(OBJS)</pre></figure>
+<p>Commands under a target must start with a <b>tab</b>, not spaces. <code>make</code> builds the first target, <code>make clean</code> deletes the build outputs. Bigger projects use tools such as CMake or Meson that generate build files for you.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What does <code>#define DOUBLE(x) x + x</code> give for <code>3 * DOUBLE(2)</code>? Fix the macro.
+    <details class="ans"><summary>Show answer</summary><p>It expands to <code>3 * 2 + 2</code> = 8 instead of 12. Fix: <code>#define DOUBLE(x) ((x) + (x))</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write a macro <code>ARRAY_LEN(a)</code> and explain why it gives a wrong answer when used on a function parameter.
+    <details class="ans"><summary>Show answer</summary><p><code>#define ARRAY_LEN(a) (sizeof (a) / sizeof (a)[0])</code>. On a parameter, <code>a</code> is a pointer (Chapter 10), so it divides the size of a pointer by the size of an element.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add a <code>double stddev(const double *data, size_t n)</code> function to the stats module. Which files change?
+    <details class="ans"><summary>Show answer</summary><p>Add the prototype to <code>stats.h</code> and the definition to <code>stats.c</code> (√(Σ(x − mean)² / n), using <code>sqrt</code> from <code>&lt;math.h&gt;</code> and linking with <code>-lm</code> on Linux). <code>main.c</code> just calls it; with <code>make</code>, both object files are rebuilt because both depend on <code>stats.h</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Two files both contain <code>int count = 0;</code> at file level. What error do you get, and give two fixes.
+    <details class="ans"><summary>Show answer</summary><p>A link error: multiple definition of <code>count</code>. Fix 1: if each file needs its own private counter, make both <code>static int count = 0;</code>. Fix 2: if they should share one, define it in one file and write <code>extern int count;</code> in a header included by the other.</p></details></li>
+  <li><span class="lvl h">HARD</span> Use <code>#</code> to write <code>CHECK(cond)</code> that prints <code>check failed: x &gt; 0 (file.c:12)</code> and returns 1 from the current function when <code>cond</code> is false. Why should it be wrapped in <code>do { … } while (0)</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "check failed: %s (%s:%d)\n", #cond, __FILE__, __LINE__); return 1; } } while (0)</code>. The <code>do … while (0)</code> makes the macro a single statement that needs a semicolon, so it behaves correctly inside <code>if (...) CHECK(x); else ...</code> without breaking the <code>else</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>The preprocessor edits text: <code>#include</code> pastes files, <code>#define</code> replaces names, <code>#if</code> keeps or drops code.</li>
+    <li>Parenthesise macro parameters and bodies; never pass side effects; prefer <code>static inline</code> functions.</li>
+    <li>A module = a header (interface, with a guard) + a <code>.c</code> file (implementation, private parts <code>static</code>).</li>
+    <li>Each <code>.c</code> compiles to an object file; the linker joins them. “Undefined reference” is a link error.</li>
+    <li>Use <code>make</code> (or CMake) to rebuild only what changed.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

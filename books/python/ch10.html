@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>10. DSA and Interview Patterns in Python · Python, Clearly</title>
+  <meta name="description" content="Chapter 10 of Python, Clearly: the cost of Python operations, deque, heapq and bisect, BFS on a grid, and the core interview patterns: two pointers, sliding window, prefix sums, binary search on the answer, backtracking and dynamic programming." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="10">
+<main class="chapter">
+
+<header class="ch-head" data-num="10" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Going Further · Chapter 10</div>
+  <h1>DSA and Interview Patterns in Python</h1>
+  <p>Most coding-interview and LeetCode problems are variations of a dozen patterns. Python's standard library gives you the data structures; this chapter gives you the patterns, each with a solved problem.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>know the time cost of common Python operations;</li>
+    <li>use <code>deque</code>, <code>heapq</code> and <code>bisect</code>;</li>
+    <li>solve problems with two pointers, sliding windows and prefix sums;</li>
+    <li>apply BFS, binary search on the answer and backtracking;</li>
+    <li>write your first dynamic-programming solutions.</li>
+  </ul>
+</div>
+
+<h2>What things cost</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Operation</th><th>Cost</th><th>Operation</th><th>Cost</th></tr>
+  <tr><td><code>lst[i]</code>, <code>lst.append(x)</code>, <code>lst.pop()</code></td><td>O(1)</td><td><code>x in lst</code>, <code>lst.index(x)</code>, <code>lst.insert(0, x)</code>, <code>lst.pop(0)</code></td><td>O(n)</td></tr>
+  <tr><td><code>d[k]</code>, <code>k in d</code>, <code>x in s</code> (dict/set)</td><td>O(1) average</td><td><code>sorted(lst)</code>, <code>lst.sort()</code></td><td>O(n log n)</td></tr>
+  <tr><td><code>deque.append/appendleft/pop/popleft</code></td><td>O(1)</td><td><code>heapq.heappush/heappop</code></td><td>O(log n)</td></tr>
+  <tr><td><code>bisect.bisect_left</code> on a sorted list</td><td>O(log n)</td><td><code>s1 + s2</code> on strings, <code>lst[a:b]</code></td><td>O(length)</td></tr>
+</table></div>
+<div class="box warn"><b>Watch out: hidden O(n)</b><p>A loop that does <code>if x in my_list</code> or <code>my_list.pop(0)</code> each round is O(n²). Switching to a <code>set</code> or a <code>deque</code> often turns a “Time Limit Exceeded” into an accepted solution.</p></div>
+
+<h2>deque, heapq and bisect</h2>
+<figure class="code" data-file="stdlib_ds.py"><script type="text/x-python">
+from collections import deque
+import heapq, bisect
+
+q = deque([1, 2, 3])
+q.append(4); q.appendleft(0)
+print(q.popleft(), q.pop(), list(q))         # queue at one end, stack at the other
+
+marks = [67, 92, 45, 88, 73, 99, 51]
+print(heapq.nlargest(3, marks), heapq.nsmallest(2, marks))
+heap = []
+for m in marks:
+    heapq.heappush(heap, m)                    # a min-heap
+print([heapq.heappop(heap) for _ in range(3)])
+
+tasks = []                                     # priority queue of (priority, name)
+heapq.heappush(tasks, (2, "write report"))
+heapq.heappush(tasks, (1, "fix server"))
+heapq.heappush(tasks, (3, "lunch"))
+print(heapq.heappop(tasks)[1])
+
+cutoffs = [40, 60, 75, 90]                     # grade boundaries, sorted
+grades = "FCBAS"
+print([grades[bisect.bisect_right(cutoffs, m)] for m in (39, 40, 74, 90, 100)])
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0 4 [1, 2, 3]
+[99, 92, 88] [45, 51]
+[45, 51, 67]
+fix server
+['F', 'C', 'B', 'S', 'S']</pre></figure>
+
+<h2>Pattern 1: two pointers</h2>
+<p>On a <b>sorted</b> array, move one pointer from each end towards the middle. Each step discards possibilities, giving O(n) instead of O(n²).</p>
+<figure class="code" data-file="two_pointers.py"><script type="text/x-python">
+def pair_with_sum(sorted_nums, target):
+    i, j = 0, len(sorted_nums) - 1
+    while i < j:
+        s = sorted_nums[i] + sorted_nums[j]
+        if s == target:
+            return sorted_nums[i], sorted_nums[j]
+        if s < target:
+            i += 1          # need a bigger sum
+        else:
+            j -= 1          # need a smaller sum
+    return None
+
+def max_water(heights):     # LeetCode 11: container with most water
+    i, j, best = 0, len(heights) - 1, 0
+    while i < j:
+        best = max(best, (j - i) * min(heights[i], heights[j]))
+        if heights[i] < heights[j]:
+            i += 1
+        else:
+            j -= 1
+    return best
+
+print(pair_with_sum([1, 3, 4, 6, 8, 11], 10), max_water([1, 8, 6, 2, 5, 4, 8, 3, 7]))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>(4, 6) 49</pre></figure>
+
+<h2>Pattern 2: sliding window</h2>
+<p>For “best contiguous subarray/substring” problems, keep a window <code>[left, right]</code>, extend it on the right, and shrink it from the left when it breaks a rule. Every index enters and leaves once: O(n).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 150" role="img" aria-labelledby="py10a">
+  <title id="py10a">A window over the string abcabcbb moving right and shrinking when a character repeats</title>
+  <g font-family="monospace" font-size="18" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="60" y="40" width="56" height="44" rx="6" fill="#7a8396"/><text x="88" y="69">a</text>
+    <rect x="120" y="40" width="56" height="44" rx="6" fill="#7a8396"/><text x="148" y="69">b</text>
+    <rect x="180" y="40" width="56" height="44" rx="6" fill="#8338ec"/><text x="208" y="69">c</text>
+    <rect x="240" y="40" width="56" height="44" rx="6" fill="#8338ec"/><text x="268" y="69">a</text>
+    <rect x="300" y="40" width="56" height="44" rx="6" fill="#8338ec"/><text x="328" y="69">b</text>
+    <rect x="360" y="40" width="56" height="44" rx="6" fill="#e9e4d8"/><text x="388" y="69" fill="#7a8396">c</text>
+    <rect x="420" y="40" width="56" height="44" rx="6" fill="#e9e4d8"/><text x="448" y="69" fill="#7a8396">b</text>
+    <rect x="480" y="40" width="56" height="44" rx="6" fill="#e9e4d8"/><text x="508" y="69" fill="#7a8396">b</text>
+  </g>
+  <rect x="176" y="34" width="184" height="56" rx="10" fill="none" stroke="#ff9f1c" stroke-width="3"/>
+  <g font-size="12.5" font-weight="800"><text x="176" y="112" fill="#ff9f1c">left</text><text x="330" y="112" fill="#ff9f1c">right</text></g>
+  <text x="60" y="138" font-size="12.5" class="svg-ink2" fill="#4a5468">The window holds no repeated letter. When "c" arrives at the right, left jumps past the old "c".</text>
+</svg>
+<figcaption><b>Figure 10.1</b> Sliding window for “longest substring without repeating characters”.</figcaption>
+</figure>
+
+<figure class="code" data-file="sliding_window.py"><script type="text/x-python">
+def longest_unique(s):                 # LeetCode 3
+    last, left, best = {}, 0, 0
+    for right, ch in enumerate(s):
+        if ch in last and last[ch] >= left:
+            left = last[ch] + 1        # shrink past the previous copy
+        last[ch] = right
+        best = max(best, right - left + 1)
+    return best
+
+def max_sum_k(nums, k):                # best sum of any k consecutive numbers
+    window = best = sum(nums[:k])
+    for i in range(k, len(nums)):
+        window += nums[i] - nums[i - k]
+        best = max(best, window)
+    return best
+
+print(longest_unique("abcabcbb"), longest_unique("pwwkew"), max_sum_k([2, 1, 5, 1, 3, 2], 3))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 3 9</pre></figure>
+
+<h2>Pattern 3: prefix sums</h2>
+<p>Store running totals once; then the sum of any range is a subtraction. Combined with a dictionary of earlier prefix sums, it counts subarrays with a given sum in O(n).</p>
+<figure class="code" data-file="prefix.py"><script type="text/x-python">
+from itertools import accumulate
+from collections import Counter
+
+nums = [3, 1, 4, 1, 5, 9, 2, 6]
+prefix = [0] + list(accumulate(nums))         # prefix[i] = sum of nums[:i]
+print(prefix[5] - prefix[2])                  # sum of nums[2:5] = 4 + 1 + 5
+
+def count_subarrays(nums, k):                 # LeetCode 560
+    seen, total, count = Counter({0: 1}), 0, 0
+    for x in nums:
+        total += x
+        count += seen[total - k]
+        seen[total] += 1
+    return count
+
+print(count_subarrays([1, 1, 1], 2), count_subarrays([1, 2, 3, -3, 3], 3))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>10
+2 5</pre></figure>
+
+<h2>Pattern 4: BFS on a grid</h2>
+<figure class="code" data-file="grid_bfs.py"><script type="text/x-python">
+from collections import deque
+
+def shortest_path(grid):
+    rows, cols = len(grid), len(grid[0])
+    start = next((r, c) for r in range(rows) for c in range(cols) if grid[r][c] == "S")
+    queue, dist = deque([start]), {start: 0}
+    while queue:
+        r, c = queue.popleft()
+        if grid[r][c] == "E":
+            return dist[(r, c)]
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != "#" and (nr, nc) not in dist:
+                dist[(nr, nc)] = dist[(r, c)] + 1
+                queue.append((nr, nc))
+    return -1
+
+maze = ["S.#....",
+        ".##.##.",
+        "....#..",
+        "#.#...E"]
+print(shortest_path(maze))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>9</pre></figure>
+
+<h2>Pattern 5: binary search on the answer</h2>
+<p>If “can we do it with value x?” is false and then true as x grows, binary-search x itself.</p>
+<figure class="code" data-file="search_answer.py"><script type="text/x-python">
+import math
+
+def min_eating_speed(piles, hours):      # LeetCode 875 (Koko eating bananas)
+    def can(speed):
+        return sum(math.ceil(p / speed) for p in piles) <= hours
+    lo, hi = 1, max(piles)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if can(mid):
+            hi = mid                     # works: try slower
+        else:
+            lo = mid + 1                 # too slow
+    return lo
+
+print(min_eating_speed([3, 6, 7, 11], 8), min_eating_speed([30, 11, 23, 4, 20], 5))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>4 30</pre></figure>
+
+<h2>Pattern 6: backtracking</h2>
+<p>Build a solution step by step; when a choice leads nowhere, undo it and try the next one. Subsets, permutations, N-Queens and Sudoku all follow this template.</p>
+<figure class="code" data-file="backtracking.py"><script type="text/x-python">
+def subsets(items):
+    result, chosen = [], []
+    def go(i):
+        if i == len(items):
+            result.append(chosen.copy())
+            return
+        go(i + 1)                    # skip items[i]
+        chosen.append(items[i])      # take items[i]
+        go(i + 1)
+        chosen.pop()                 # undo the choice
+    go(0)
+    return result
+
+def permutations(items):
+    if len(items) <= 1:
+        return [items[:]]
+    out = []
+    for i, x in enumerate(items):
+        for rest in permutations(items[:i] + items[i + 1:]):
+            out.append([x] + rest)
+    return out
+
+print(subsets([1, 2, 3]))
+print(permutations(["a", "b", "c"]))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[[], [3], [2], [2, 3], [1], [1, 3], [1, 2], [1, 2, 3]]
+[['a', 'b', 'c'], ['a', 'c', 'b'], ['b', 'a', 'c'], ['b', 'c', 'a'], ['c', 'a', 'b'], ['c', 'b', 'a']]</pre></figure>
+
+<h2>Pattern 7: dynamic programming</h2>
+<p>When a problem's answer is built from answers to smaller overlapping subproblems, store those answers in a table instead of recomputing them (memoisation, Chapter 4, is the top-down version).</p>
+<figure class="code" data-file="dp.py"><script type="text/x-python">
+def min_coins(coins, amount):            # LeetCode 322
+    INF = float("inf")
+    dp = [0] + [INF] * amount            # dp[a] = fewest coins to make a
+    for a in range(1, amount + 1):
+        for c in coins:
+            if c <= a and dp[a - c] + 1 < dp[a]:
+                dp[a] = dp[a - c] + 1
+    return dp[amount] if dp[amount] != INF else -1
+
+def climb_stairs(n):                     # LeetCode 70: 1 or 2 steps at a time
+    a, b = 1, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+def lcs(x, y):                           # longest common subsequence length
+    dp = [[0] * (len(y) + 1) for _ in range(len(x) + 1)]
+    for i in range(1, len(x) + 1):
+        for j in range(1, len(y) + 1):
+            dp[i][j] = dp[i - 1][j - 1] + 1 if x[i - 1] == y[j - 1] else max(dp[i - 1][j], dp[i][j - 1])
+    return dp[-1][-1]
+
+print(min_coins([1, 2, 5], 11), min_coins([2], 3), climb_stairs(10), lcs("kashmir", "kanpur"))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 -1 89 3</pre></figure>
+
+<div class="box desi"><b>Interview corner: recognising the pattern</b><p><b>Sorted array, pairs</b> → two pointers. <b>Contiguous subarray/substring</b> → sliding window or prefix sums. <b>Shortest steps on a grid/graph</b> → BFS. <b>“Minimum largest” / “maximum smallest”</b> → binary search on the answer. <b>All combinations</b> → backtracking. <b>Count ways / best value with choices</b> → DP. <b>Top k / k-th</b> → heap. <b>Seen before? Count?</b> → dict/set. Practise these in this site's DSA Lab and on LeetCode.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Use a <code>deque</code> to keep only the last 3 items of a stream (<code>deque(maxlen=3)</code>). What does it hold after appending 1..6?
+    <details class="ans"><summary>Show answer</summary><p><code>deque([4, 5, 6], maxlen=3)</code>: old items fall off the other end automatically.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Merge k sorted lists with <code>heapq.merge</code> and with your own heap of <code>(value, list_index, element_index)</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>list(heapq.merge(*lists))</code> is the one-liner. By hand: push the first element of each list, repeatedly pop the smallest and push the next element from the same list. O(N log k).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the islands in a grid of '1' and '0' with BFS or DFS (LeetCode 200).
+    <details class="ans"><summary>Show answer</summary><p>Scan every cell; on an unvisited '1', increase the count and BFS from it, marking every connected '1' as visited. O(rows × cols).</p></details></li>
+  <li><span class="lvl h">HARD</span> Longest increasing subsequence in O(n log n) using <code>bisect</code> (LeetCode 300).
+    <details class="ans"><summary>Show answer</summary><p>Keep <code>tails</code>, where <code>tails[k]</code> is the smallest possible tail of an increasing subsequence of length k+1. For each x: <code>i = bisect_left(tails, x)</code>; if <code>i == len(tails)</code> append, else <code>tails[i] = x</code>. The answer is <code>len(tails)</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Know the costs: list ends are cheap, list fronts and <code>in</code> are O(n); dict/set lookups are O(1).</li>
+    <li><code>deque</code> for queues, <code>heapq</code> for priority queues and top-k, <code>bisect</code> for sorted lists.</li>
+    <li>Patterns: two pointers, sliding window, prefix sums, BFS, binary search on the answer, backtracking, DP.</li>
+    <li>Recognise the pattern from the problem's shape, then code the template.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

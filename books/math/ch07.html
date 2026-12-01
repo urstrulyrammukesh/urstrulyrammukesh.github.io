@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Probability and Statistics · Math for Programmers, Clearly</title>
+  <meta name="description" content="Chapter 7 of Math for Programmers, Clearly: mean, median, variance and standard deviation, probability rules, expected value, simulation, conditional probability and Bayes' theorem, the normal distribution and the birthday paradox, in Python." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#3a86ff;--c2:#ff9f1c">
+  <div class="part">Part II · Math for Machine Learning · Chapter 7</div>
+  <h1>Probability and Statistics</h1>
+  <p>Machine learning models output probabilities, randomised algorithms rely on chance, and every dataset needs summarising. This chapter covers the statistics you will use daily, and shows a programmer's superpower: when the math is hard, simulate.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>summarise data with mean, median, variance and standard deviation;</li>
+    <li>use the basic rules of probability and expected value;</li>
+    <li>check answers by simulation with a fixed random seed;</li>
+    <li>apply Bayes' theorem and meet the normal distribution.</li>
+  </ul>
+</div>
+
+<h2>Describing data</h2>
+<figure class="code" data-file="describe.py"><script type="text/x-python">
+import statistics as st
+
+marks = [62, 71, 75, 75, 80, 84, 88, 91, 95, 38]
+print("mean   ", st.mean(marks))
+print("median ", st.median(marks))
+print("mode   ", st.mode(marks))
+print("stdev  ", round(st.pstdev(marks), 2), "(population)")
+print("range  ", max(marks) - min(marks))
+
+# One outlier moves the mean but barely moves the median
+with_outlier = marks[:-1] + [0]
+print("mean", st.mean(with_outlier), "median", st.median(with_outlier))
+
+# z-score: how many standard deviations from the mean
+mu, sigma = st.mean(marks), st.pstdev(marks)
+print("z-score of 95:", round((95 - mu) / sigma, 2))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>mean    75.9
+median  77.5
+mode    75
+stdev   15.74 (population)
+range   57
+mean 72.1 median 77.5
+z-score of 95: 1.21</pre></figure>
+<p>The <b>variance</b> is the average squared distance from the mean; the <b>standard deviation</b> σ is its square root, in the data's own units. Use the median when outliers (one zero, one billionaire) would distort the mean.</p>
+
+<h2>Probability rules and expected value</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Rule</th><th>Formula</th><th>Example</th></tr>
+  <tr><td>Equally likely outcomes</td><td>P(A) = favourable / total</td><td>P(die shows 5 or 6) = 2/6</td></tr>
+  <tr><td>Complement</td><td>P(not A) = 1 − P(A)</td><td>P(at least one six in 4 rolls) = 1 − (5/6)⁴</td></tr>
+  <tr><td>Independent events</td><td>P(A and B) = P(A)·P(B)</td><td>two heads: ½ · ½</td></tr>
+  <tr><td>Either event</td><td>P(A or B) = P(A) + P(B) − P(A and B)</td><td>inclusion–exclusion, Chapter 1</td></tr>
+  <tr><td>Expected value</td><td>E[X] = Σ x · P(x)</td><td>a fair die: 3.5</td></tr>
+</table></div>
+<figure class="code" data-file="simulate.py"><script type="text/x-python">
+import random
+from fractions import Fraction
+
+rng = random.Random(2026)            # fixed seed: the same "random" results every run
+N = 100_000
+
+exact = 1 - Fraction(5, 6) ** 4
+hits = sum(any(rng.randint(1, 6) == 6 for _ in range(4)) for _ in range(N))
+print(f"P(at least one 6 in 4 rolls): exact {float(exact):.4f}, simulated {hits / N:.4f}")
+
+totals = [rng.randint(1, 6) + rng.randint(1, 6) for _ in range(N)]
+print(f"E[sum of two dice]: exact 7, simulated {sum(totals) / N:.3f}")
+print("most common total:", max(range(2, 13), key=totals.count))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>P(at least one 6 in 4 rolls): exact 0.5177, simulated 0.5172
+E[sum of two dice]: exact 7, simulated 7.000
+most common total: 7</pre></figure>
+
+<h2>Conditional probability and Bayes</h2>
+<p>P(A | B), “A given B”, is the probability of A when you already know B happened: P(A | B) = P(A and B) / P(B). <b>Bayes' theorem</b> turns it around: P(A | B) = P(B | A) · P(A) / P(B). It is how a spam filter updates “spam?” after seeing a word, and why rare events stay unlikely even after a positive test.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="m7a">
+  <title id="m7a">Out of 10000 people, 100 have the disease and 9900 do not; the test flags 99 of the sick and 495 of the healthy, so only 99 of 594 positives are sick</title>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="250" y="10" width="140" height="36" rx="10" fill="#1a2233"/><text x="320" y="33">10,000 people</text>
+    <rect x="80" y="80" width="170" height="36" rx="10" fill="#ff5a5f"/><text x="165" y="103">100 have it (1%)</text>
+    <rect x="390" y="80" width="190" height="36" rx="10" fill="#06a77d"/><text x="485" y="103">9,900 do not</text>
+    <rect x="20" y="160" width="130" height="36" rx="10" fill="#ff5a5f"/><text x="85" y="183">99 test +</text>
+    <rect x="160" y="160" width="110" height="36" rx="10" fill="#ff5a5f" opacity=".45"/><text x="215" y="183">1 test −</text>
+    <rect x="360" y="160" width="130" height="36" rx="10" fill="#ff9f1c"/><text x="425" y="183">495 test +</text>
+    <rect x="500" y="160" width="130" height="36" rx="10" fill="#06a77d" opacity=".55"/><text x="565" y="183">9,405 test −</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M300 46 L180 78"/><path d="M340 46 L470 78"/><path d="M140 116 L95 158"/><path d="M190 116 L210 158"/><path d="M460 116 L430 158"/><path d="M510 116 L560 158"/></g>
+  <text x="320" y="140" text-anchor="middle" font-size="12.5" font-weight="700" fill="#8338ec">99% sensitive, 5% false positives → P(sick | +) = 99 / (99 + 495) ≈ 17%</text>
+</svg>
+<figcaption><b>Figure 7.1</b> Counting people instead of probabilities makes Bayes obvious: most positives come from the huge healthy group.</figcaption>
+</figure>
+<figure class="code" data-file="bayes.py"><script type="text/x-python">
+p_sick = 0.01
+p_pos_given_sick = 0.99
+p_pos_given_healthy = 0.05
+
+p_pos = p_pos_given_sick * p_sick + p_pos_given_healthy * (1 - p_sick)   # total probability
+p_sick_given_pos = p_pos_given_sick * p_sick / p_pos                      # Bayes
+print(f"P(positive)        = {p_pos:.4f}")
+print(f"P(sick | positive) = {p_sick_given_pos:.3f}")
+
+# A second, independent positive test: yesterday's answer becomes today's prior
+prior = p_sick_given_pos
+p_pos2 = p_pos_given_sick * prior + p_pos_given_healthy * (1 - prior)
+print(f"after two positives = {p_pos_given_sick * prior / p_pos2:.3f}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>P(positive)        = 0.0594
+P(sick | positive) = 0.167
+after two positives = 0.798</pre></figure>
+
+<h2>The normal distribution</h2>
+<p>Heights, measurement errors and averages of many random things follow the bell-shaped <b>normal distribution</b>. About 68% of values lie within 1σ of the mean, 95% within 2σ and 99.7% within 3σ. Neural-network weights are often initialised from it.</p>
+<figure class="code" data-file="normal.py"><script type="text/x-python">
+import random
+import statistics as st
+
+rng = random.Random(7)
+heights = [rng.gauss(170, 8) for _ in range(100_000)]     # mean 170 cm, sigma 8 cm
+mu, sigma = st.mean(heights), st.pstdev(heights)
+print(f"mean {mu:.2f}, stdev {sigma:.2f}")
+for k in (1, 2, 3):
+    share = sum(abs(h - mu) <= k * sigma for h in heights) / len(heights)
+    print(f"within {k} sigma: {share:.1%}")
+
+# Birthday paradox: chance that 23 people include a shared birthday
+p_distinct = 1.0
+for i in range(23):
+    p_distinct *= (365 - i) / 365
+print(f"P(shared birthday among 23) = {1 - p_distinct:.3f}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>mean 170.02, stdev 7.99
+within 1 sigma: 68.2%
+within 2 sigma: 95.5%
+within 3 sigma: 99.8%
+P(shared birthday among 23) = 0.507</pre></figure>
+<div class="box warn"><b>Watch out: correlation is not causation</b><p>Two columns that rise together (ice-cream sales and drownings) may both be caused by a third (summer). A model trained on such data can learn the shortcut instead of the real cause, which is one reason careful validation matters in ML.</p></div>
+<div class="box tip"><b>Go deeper</b><p><a href="https://www.khanacademy.org/math/statistics-probability" target="_blank" rel="noopener">Khan Academy Statistics and Probability</a> for practice, and chapter 6 of <a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> for probability in ML. <i>Think Stats</i> by Allen Downey is free online and teaches statistics through Python.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> What is P(sum of two dice = 7)? Check with the simulation.
+    <details class="ans"><summary>Show answer</summary><p>6 of 36 outcomes: 1/6 ≈ 0.167. In the program: <code>totals.count(7) / N</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> A coin is flipped until heads. What is the expected number of flips? Simulate it.
+    <details class="ans"><summary>Show answer</summary><p>2. (Geometric distribution with p = ½: E = 1/p.)</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> With 50 people, what is the chance of a shared birthday?
+    <details class="ans"><summary>Show answer</summary><p>Change 23 to 50 in the loop: about 0.970.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Mean, median, mode; variance and σ measure spread; the median resists outliers.</li>
+    <li>Complement, product (independent) and inclusion–exclusion rules; E[X] = Σ x·P(x).</li>
+    <li>Simulate with a seeded generator to check any probability.</li>
+    <li>Bayes: P(A | B) = P(B | A)·P(A)/P(B); base rates matter. Normal: 68–95–99.7.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

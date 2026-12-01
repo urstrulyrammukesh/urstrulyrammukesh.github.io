@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>11. Structures, Unions and Enums · C, Clearly</title>
+  <meta name="description" content="Chapter 11 of C, Clearly: defining structs, the dot and arrow operators, typedef, structs and functions, arrays of structs, padding and alignment, enums, unions and tagged unions." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="11">
+<main class="chapter">
+
+<header class="ch-head" data-num="11" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 11</div>
+  <h1>Structures, Unions and Enums</h1>
+  <p>Real data comes in groups: a student has a name, a roll number and marks. A <code>struct</code> keeps them together, an <code>enum</code> names a set of choices, and a <code>union</code> lets one piece of memory hold one of several types.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>define structs, initialise them, and access members with <code>.</code> and <code>-&gt;</code>;</li>
+    <li>pass structs to functions efficiently and build arrays of records;</li>
+    <li>understand padding, alignment and <code>offsetof</code>;</li>
+    <li>use <code>enum</code> for named constants and states;</li>
+    <li>build a tagged union, the C way to store “one of several kinds”.</li>
+  </ul>
+</div>
+
+<h2>Defining and using a struct</h2>
+<figure class="code" data-file="student.c"><script type="text/x-c">
+#include <stdio.h>
+
+struct student {
+    int roll;
+    char name[32];
+    double cgpa;
+};
+
+int main(void)
+{
+    struct student a = {21, "Ram", 8.6};                          // in order
+    struct student b = {.name = "Zoya", .cgpa = 9.1, .roll = 7};  // designated (C99)
+    struct student c = a;                                         // copies every member
+
+    c.roll = 22;
+    c.cgpa += 0.2;
+    printf("%d %s %.1f\n", a.roll, a.name, a.cgpa);
+    printf("%d %s %.1f\n", b.roll, b.name, b.cgpa);
+    printf("%d %s %.1f\n", c.roll, c.name, c.cgpa);
+    printf("sizeof(struct student) = %zu\n", sizeof(struct student));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>21 Ram 8.6
+7 Zoya 9.1
+22 Ram 8.8
+sizeof(struct student) = 48</pre></figure>
+<ul>
+  <li><code>struct student { … };</code> defines a new <b>type</b>; it does not create a variable. Note the semicolon after the closing brace.</li>
+  <li>Members are accessed with the <b>dot</b>: <code>a.roll</code>.</li>
+  <li>Unlike arrays, structs <b>can</b> be assigned (<code>c = a</code> copies all members, even the array inside), passed and returned by value. They cannot be compared with <code>==</code>.</li>
+  <li>Members you leave out of an initialiser are set to zero.</li>
+</ul>
+
+<h3>typedef</h3>
+<p><code>typedef</code> gives a type a shorter name. It is very common with structs:</p>
+<figure class="code" data-file="typedef.c"><script type="text/x-c">
+#include <stdio.h>
+
+typedef struct {
+    double x, y;
+} Point;
+
+typedef unsigned long long u64;
+
+int main(void)
+{
+    Point p = {3.0, 4.0};
+    u64 big = 1ULL << 40;
+    printf("p = (%.1f, %.1f), big = %llu\n", p.x, p.y, big);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>p = (3.0, 4.0), big = 1099511627776</pre></figure>
+
+<h2>Pointers to structs and the arrow</h2>
+<p>Passing a struct by value copies all of it. For anything bigger than a few members, pass a <b>pointer</b> instead (with <code>const</code> if the function only reads). Through a pointer, <code>p-&gt;member</code> is shorthand for <code>(*p).member</code>.</p>
+<figure class="code" data-file="arrow.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    int roll;
+    char name[32];
+    double cgpa;
+} Student;
+
+void print_student(const Student *s)
+{
+    printf("#%-3d %-10s %.2f\n", s->roll, s->name, s->cgpa);   // s->roll means (*s).roll
+}
+
+void rename_student(Student *s, const char *new_name)
+{
+    snprintf(s->name, sizeof s->name, "%s", new_name);
+}
+
+Student make_student(int roll, const char *name, double cgpa)   // return by value is fine
+{
+    Student s = {.roll = roll, .cgpa = cgpa};
+    snprintf(s.name, sizeof s.name, "%s", name);
+    return s;
+}
+
+int main(void)
+{
+    Student s = make_student(42, "Aman", 7.9);
+    print_student(&s);
+    rename_student(&s, "Aman Bhat");
+    print_student(&s);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>#42  Aman       7.90
+#42  Aman Bhat  7.90</pre></figure>
+
+<h2>Arrays of structs</h2>
+<p>An array of structs is the C version of a table or a spreadsheet: one struct per row.</p>
+<figure class="code" data-file="class_list.c"><script type="text/x-c">
+#include <stdio.h>
+
+typedef struct {
+    int roll;
+    const char *name;
+    double cgpa;
+} Student;
+
+int main(void)
+{
+    Student cls[] = {
+        {11, "Aditi", 9.4}, {12, "Bilal", 7.2}, {13, "Chirag", 8.8},
+        {14, "Divya", 6.9}, {15, "Ehsan", 8.1},
+    };
+    int n = sizeof cls / sizeof cls[0];
+
+    // insertion sort by cgpa, highest first
+    for (int i = 1; i < n; i++) {
+        Student key = cls[i];
+        int j = i - 1;
+        while (j >= 0 && cls[j].cgpa < key.cgpa) {
+            cls[j + 1] = cls[j];
+            j--;
+        }
+        cls[j + 1] = key;
+    }
+
+    double total = 0;
+    for (int i = 0; i < n; i++) {
+        printf("%d. %-7s (roll %d) %.1f\n", i + 1, cls[i].name, cls[i].roll, cls[i].cgpa);
+        total += cls[i].cgpa;
+    }
+    printf("class average %.2f\n", total / n);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1. Aditi   (roll 11) 9.4
+2. Chirag  (roll 13) 8.8
+3. Ehsan   (roll 15) 8.1
+4. Bilal   (roll 12) 7.2
+5. Divya   (roll 14) 6.9
+class average 8.08</pre></figure>
+
+<h2>Padding and alignment</h2>
+<p>CPUs read memory fastest when a value of size N sits at an address that is a multiple of N (its <b>alignment</b>). So the compiler may insert unused <b>padding</b> bytes between members, and at the end of a struct. The order of members therefore changes the size.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="s11a">
+  <title id="s11a">Two orderings of the same members: 24 bytes with padding versus 16 bytes</title>
+  <text x="20" y="24" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">struct { char a; double b; char c; }   → 24 bytes</text>
+  <g font-family="monospace" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="36" width="24" height="40" rx="4" fill="#ff5a5f"/><text x="32" y="61">a</text>
+    <rect x="46" y="36" width="166" height="40" rx="4" fill="#e9e4d8"/><text x="129" y="61" fill="#7a8396">7 bytes padding</text>
+    <rect x="214" y="36" width="190" height="40" rx="4" fill="#3a86ff"/><text x="309" y="61">b (8 bytes)</text>
+    <rect x="406" y="36" width="24" height="40" rx="4" fill="#ff9f1c"/><text x="418" y="61">c</text>
+    <rect x="432" y="36" width="166" height="40" rx="4" fill="#e9e4d8"/><text x="515" y="61" fill="#7a8396">7 bytes padding</text>
+  </g>
+  <text x="20" y="124" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">struct { double b; char a; char c; }   → 16 bytes</text>
+  <g font-family="monospace" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="136" width="190" height="40" rx="4" fill="#3a86ff"/><text x="115" y="161">b (8 bytes)</text>
+    <rect x="212" y="136" width="24" height="40" rx="4" fill="#ff5a5f"/><text x="224" y="161">a</text>
+    <rect x="238" y="136" width="24" height="40" rx="4" fill="#ff9f1c"/><text x="250" y="161">c</text>
+    <rect x="264" y="136" width="142" height="40" rx="4" fill="#e9e4d8"/><text x="335" y="161" fill="#7a8396">6 bytes padding</text>
+  </g>
+  <text x="20" y="210" font-size="13" class="svg-ink2" fill="#4a5468">Rule of thumb: order members from largest to smallest alignment to waste the least space.</text>
+</svg>
+<figcaption><b>Figure 11.1</b> Same members, different order, different size (typical 64-bit layout).</figcaption>
+</figure>
+
+<figure class="code" data-file="padding.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stddef.h>
+
+struct bad  { char a; double b; char c; };
+struct good { double b; char a; char c; };
+
+int main(void)
+{
+    printf("bad:  %zu bytes (b at offset %zu, c at %zu)\n",
+           sizeof(struct bad), offsetof(struct bad, b), offsetof(struct bad, c));
+    printf("good: %zu bytes (a at offset %zu, c at %zu)\n",
+           sizeof(struct good), offsetof(struct good, a), offsetof(struct good, c));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>bad:  24 bytes (b at offset 8, c at 16)
+good: 16 bytes (a at offset 8, c at 9)</pre></figure>
+<div class="box warn"><b>Watch out</b><p>Because of padding (and byte order, Chapter 9), never write a struct to a file or a network socket with one <code>fwrite</code> and expect another program or machine to read it back correctly. Write the members one by one in a defined format (Chapter 16).</p></div>
+
+<h2>Enumerations</h2>
+<p>An <code>enum</code> defines a set of named integer constants. They make code read like the problem it solves, and <code>switch</code> statements over enums get compiler warnings if you forget a case.</p>
+<figure class="code" data-file="traffic.c"><script type="text/x-c">
+#include <stdio.h>
+
+enum light { RED, YELLOW, GREEN };              // 0, 1, 2
+enum weekday { MON = 1, TUE, WED, THU, FRI, SAT, SUN };   // 1..7
+
+enum light next(enum light l)
+{
+    switch (l) {
+    case RED:    return GREEN;
+    case GREEN:  return YELLOW;
+    case YELLOW: return RED;
+    }
+    return RED;                                  // not reached
+}
+
+const char *name(enum light l)
+{
+    static const char *names[] = {"RED", "YELLOW", "GREEN"};
+    return names[l];
+}
+
+int main(void)
+{
+    enum light l = RED;
+    for (int i = 0; i < 4; i++) {
+        printf("%s -> ", name(l));
+        l = next(l);
+    }
+    printf("%s\n", name(l));
+    printf("FRI is day %d, weekend starts at %d\n", FRI, SAT);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>RED -> GREEN -> YELLOW -> RED -> GREEN
+FRI is day 5, weekend starts at 6</pre></figure>
+<p>Enum constants are plain <code>int</code>s, so they can index an array of names. Giving the first one a value (<code>MON = 1</code>) makes the rest count up from there.</p>
+
+<h2>Unions</h2>
+<p>A <code>union</code> looks like a struct, but all members <b>share the same memory</b>. Its size is the size of the largest member, and only one member holds a meaningful value at a time. Unions save memory and let you look at the same bytes in two ways.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="s11b">
+  <title id="s11b">Struct members side by side versus union members overlapping</title>
+  <text x="20" y="22" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">struct { int i; float f; char c; } — each member has its own place</text>
+  <g font-family="monospace" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="32" width="120" height="36" rx="5" fill="#2ec4b6"/><text x="80" y="55">int i</text>
+    <rect x="142" y="32" width="120" height="36" rx="5" fill="#3a86ff"/><text x="202" y="55">float f</text>
+    <rect x="264" y="32" width="30" height="36" rx="5" fill="#ff9f1c"/><text x="279" y="55">c</text>
+  </g>
+  <text x="20" y="104" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">union { int i; float f; char c; } — all members start at the same byte</text>
+  <g font-family="monospace" font-size="12" font-weight="800" fill="#fff">
+    <rect x="20" y="114" width="120" height="44" rx="5" fill="#2ec4b6" opacity=".85"/>
+    <rect x="20" y="114" width="120" height="30" rx="5" fill="#3a86ff" opacity=".85"/>
+    <rect x="20" y="114" width="30" height="18" rx="4" fill="#ff9f1c"/>
+    <text x="160" y="140" fill="#4a5468" class="svg-ink2" font-weight="700" font-family="sans-serif">size = 4 bytes: writing f overwrites i and c</text>
+  </g>
+</svg>
+<figcaption><b>Figure 11.2</b> A struct holds all of its members; a union holds one at a time.</figcaption>
+</figure>
+
+<h3>Tagged unions</h3>
+<p>Since a union does not remember which member is valid, pair it with an <code>enum</code> <b>tag</b> in a struct. This pattern, a <b>tagged union</b>, is how C programs store values of several kinds: JSON values, tokens in a compiler, shapes in a drawing program.</p>
+<figure class="code" data-file="shapes.c"><script type="text/x-c">
+#include <stdio.h>
+
+typedef enum { CIRCLE, RECT, TRIANGLE } Kind;
+
+typedef struct {
+    Kind kind;                     // the tag says which member is valid
+    union {
+        struct { double r; } circle;
+        struct { double w, h; } rect;
+        struct { double base, height; } tri;
+    } u;
+} Shape;
+
+double area(const Shape *s)
+{
+    switch (s->kind) {
+    case CIRCLE:   return 3.141592653589793 * s->u.circle.r * s->u.circle.r;
+    case RECT:     return s->u.rect.w * s->u.rect.h;
+    case TRIANGLE: return 0.5 * s->u.tri.base * s->u.tri.height;
+    }
+    return 0.0;
+}
+
+int main(void)
+{
+    Shape shapes[] = {
+        {.kind = CIRCLE, .u.circle = {1.5}},
+        {.kind = RECT, .u.rect = {3, 4}},
+        {.kind = TRIANGLE, .u.tri = {6, 2.5}},
+    };
+    const char *names[] = {"circle", "rectangle", "triangle"};
+    for (int i = 0; i < 3; i++) {
+        printf("%-9s area %6.2f\n", names[shapes[i].kind], area(&shapes[i]));
+    }
+    printf("sizeof(Shape) = %zu\n", sizeof(Shape));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>circle    area   7.07
+rectangle area  12.00
+triangle  area   7.50
+sizeof(Shape) = 24</pre></figure>
+
+<h2>Bit-fields</h2>
+<p>Struct members can be given a width in bits, which packs several small values into one integer. They are handy for flags and hardware registers, but their exact layout is implementation-defined, so do not use them for file formats.</p>
+<figure class="code" data-file="bitfields.c"><script type="text/x-c">
+#include <stdio.h>
+
+struct permissions {
+    unsigned read  : 1;
+    unsigned write : 1;
+    unsigned exec  : 1;
+    unsigned level : 3;     // 0..7
+};
+
+int main(void)
+{
+    struct permissions p = {.read = 1, .exec = 1, .level = 5};
+    printf("r=%u w=%u x=%u level=%u, size %zu bytes\n", p.read, p.write, p.exec, p.level, sizeof p);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>r=1 w=0 x=1 level=5, size 4 bytes</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Define a <code>struct date { int d, m, y; }</code> and write <code>int compare_dates(const struct date *a, const struct date *b)</code> returning −1, 0 or 1.
+    <details class="ans"><summary>Show answer</summary><p>Compare <code>y</code>, then <code>m</code>, then <code>d</code>: <code>if (a-&gt;y != b-&gt;y) return a-&gt;y &lt; b-&gt;y ? -1 : 1;</code> and the same for <code>m</code> and <code>d</code>; return 0 at the end.</p></details></li>
+  <li><span class="lvl e">EASY</span> Why is <code>s-&gt;name</code> correct but <code>*s.name</code> wrong for <code>Student *s</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>.</code> binds tighter than <code>*</code>, so <code>*s.name</code> means <code>*(s.name)</code>, and <code>s</code> is a pointer, not a struct. The correct long form is <code>(*s).name</code>, which <code>s-&gt;name</code> abbreviates.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Predict <code>sizeof</code> of <code>struct { char a; int b; char c; short d; }</code> on a typical 64-bit machine, then reorder it to be as small as possible.
+    <details class="ans"><summary>Show answer</summary><p>a at 0, padding 1–3, b at 4–7, c at 8, padding 9, d at 10–11: <b>12</b> bytes. Reordered <code>{ int b; short d; char a; char c; }</code> is <b>8</b> bytes.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a struct for a complex number with functions to add, multiply and print it. Compute (1 + 2i)(3 − i).
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="complex.c"><script type="text/x-c">
+#include <stdio.h>
+
+typedef struct { double re, im; } Complex;
+
+Complex cmul(Complex a, Complex b)
+{
+    return (Complex){a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
+}
+
+int main(void)
+{
+    Complex z = cmul((Complex){1, 2}, (Complex){3, -1});
+    printf("%.0f %+.0fi\n", z.re, z.im);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5 +5i</pre></figure>
+<p><code>(Complex){1, 2}</code> is a <b>compound literal</b>: an unnamed struct value created on the spot (C99).</p></details></li>
+  <li><span class="lvl h">HARD</span> Add a <code>SQUARE</code> kind to the shapes example. Which places in the code must change, and how would <code>-Wswitch</code> help you find them?
+    <details class="ans"><summary>Show answer</summary><p>Add <code>SQUARE</code> to the enum, a <code>struct { double side; } square;</code> member to the union, a case in <code>area</code>, and a name in <code>names</code>. With <code>-Wall</code> (which includes <code>-Wswitch</code>) the compiler warns that the <code>switch</code> in <code>area</code> does not handle <code>SQUARE</code> — as long as you do not add a <code>default:</code> that hides it.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A struct groups named members; use <code>.</code> on structs and <code>-&gt;</code> on pointers to structs.</li>
+    <li>Structs can be copied, passed and returned by value; pass <code>const T *</code> for large ones.</li>
+    <li>Padding aligns members; order them largest first; never <code>fwrite</code> structs as a file format.</li>
+    <li><code>enum</code> names integer constants; pair it with <code>switch</code> and let the compiler warn about missing cases.</li>
+    <li>A union stores one member at a time; a tagged union (enum + union) stores “one of several kinds” safely.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

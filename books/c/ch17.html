@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>17. Debugging and Testing · C, Clearly</title>
+  <meta name="description" content="Chapter 17 of C, Clearly: compiler warnings, assert, printing to stderr, gdb and lldb, AddressSanitizer and UBSan, valgrind, and writing small unit tests with edge cases." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="17">
+<main class="chapter">
+
+<header class="ch-head" data-num="17" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Building Real Programs · Chapter 17</div>
+  <h1>Debugging and Testing</h1>
+  <p>Everyone writes bugs. Good programmers find them fast, with a toolbox: warnings, assertions, a debugger, sanitizers, and tests that catch the bug before anyone else does.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>let the compiler find bugs for you with warnings and static checks;</li>
+    <li>state your assumptions with <code>assert</code>;</li>
+    <li>step through a program with gdb or lldb;</li>
+    <li>catch memory and undefined-behaviour bugs with sanitizers and valgrind;</li>
+    <li>write small, automatic unit tests and choose good edge cases.</li>
+  </ul>
+</div>
+
+<h2>A method, not luck</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="d17a">
+  <title id="d17a">The debugging loop: reproduce, isolate, understand, fix, test</title>
+  <defs><marker id="d17m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="10" y="40" width="110" height="56" rx="12" fill="#ff5a5f"/><text x="65" y="66">1. Reproduce</text><text x="65" y="84" font-weight="400" font-size="11">same input, same bug</text>
+    <rect x="137" y="40" width="110" height="56" rx="12" fill="#ff9f1c"/><text x="192" y="66">2. Isolate</text><text x="192" y="84" font-weight="400" font-size="11">smallest failing case</text>
+    <rect x="264" y="40" width="110" height="56" rx="12" fill="#8338ec"/><text x="319" y="66">3. Understand</text><text x="319" y="84" font-weight="400" font-size="11">why, not just where</text>
+    <rect x="391" y="40" width="110" height="56" rx="12" fill="#3a86ff"/><text x="446" y="66">4. Fix</text><text x="446" y="84" font-weight="400" font-size="11">the cause</text>
+    <rect x="518" y="40" width="110" height="56" rx="12" fill="#06a77d"/><text x="573" y="66">5. Test</text><text x="573" y="84" font-weight="400" font-size="11">add it as a test</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#d17m)"><path d="M120 68 H135"/><path d="M247 68 H262"/><path d="M374 68 H389"/><path d="M501 68 H516"/></g>
+  <text x="320" y="140" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">Changing code at random until the symptom disappears is not debugging: the bug usually just moves.</text>
+</svg>
+<figcaption><b>Figure 17.1</b> The debugging loop. Step 5 makes sure the same bug never returns.</figcaption>
+</figure>
+
+<h2>Let the compiler help</h2>
+<p>The cheapest bugs to fix are the ones the compiler reports. A good set of flags for learning and development:</p>
+<figure class="out" style="border-radius:14px;border-top:1px solid #12301d"><figcaption>Recommended flags</figcaption><pre>cc -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -g -fsanitize=address,undefined prog.c</pre></figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Flag</th><th>Catches</th></tr>
+  <tr><td><code>-Wall -Wextra</code></td><td>unused variables, missing returns, <code>if (x = 5)</code>, format mismatches, sign comparisons</td></tr>
+  <tr><td><code>-Wpedantic</code></td><td>non-standard extensions</td></tr>
+  <tr><td><code>-Wshadow</code></td><td>a local that hides another variable</td></tr>
+  <tr><td><code>-Wconversion</code></td><td>silent conversions that may lose data (<code>int</code> → <code>char</code>, <code>double</code> → <code>int</code>)</td></tr>
+  <tr><td><code>-g</code></td><td>adds debug information: line numbers and variable names for debuggers and sanitizers</td></tr>
+  <tr><td><code>-fsanitize=…</code></td><td>runtime checks for memory errors and undefined behaviour (below)</td></tr>
+</table></div>
+<p>Static analysers go further without running the program: <code>clang --analyze</code>, <code>cppcheck</code> and <code>gcc -fanalyzer</code> find NULL dereferences, leaks and use-after-free along paths you never tested.</p>
+
+<h2>assert: write your assumptions down</h2>
+<p><code>assert(condition)</code> from <code>&lt;assert.h&gt;</code> stops the program with a message if the condition is false. Use it for things that must be true if your code is correct (preconditions, invariants), not for checking user input. Compiling with <code>-DNDEBUG</code> removes all asserts.</p>
+<figure class="code" data-file="assert_demo.c"><script type="text/x-c">
+#include <stdio.h>
+#include <assert.h>
+
+// Precondition: the array is sorted and n > 0.
+int binary_search(const int *a, int n, int key)
+{
+    assert(a != NULL && n > 0);
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;          // avoids overflow of (lo + hi)
+        assert(lo <= mid && mid <= hi);        // loop invariant
+        if (a[mid] == key) return mid;
+        if (a[mid] < key) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+
+int main(void)
+{
+    int a[] = {2, 5, 8, 12, 16, 23, 38, 56, 72, 91};
+    printf("23 at %d, 4 at %d\n", binary_search(a, 10, 23), binary_search(a, 10, 4));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>23 at 5, 4 at -1</pre></figure>
+<p>If a caller passed <code>n = 0</code>, the program would stop with something like <code>Assertion failed: (a != NULL &amp;&amp; n &gt; 0), function binary_search, file assert_demo.c, line 7.</code> — pointing straight at the broken assumption instead of crashing somewhere later.</p>
+
+<h2>Print debugging, done right</h2>
+<p>Printing values is a perfectly good debugging technique. Do it well: print to <code>stderr</code> (unbuffered, and separate from real output), include where you are, and remove or disable the prints afterwards (the <code>LOG</code> macro from Chapter 14 is ideal).</p>
+<figure class="code" data-file="trace.c" data-check="none"><script type="text/x-c">
+#define TRACE(fmt, ...) fprintf(stderr, "%s:%d %s(): " fmt "\n", __FILE__, __LINE__, __func__, __VA_ARGS__)
+
+// usage:  TRACE("i=%d sum=%ld", i, sum);
+</script></figure>
+
+<h2>Using a debugger</h2>
+<p>A debugger runs your program under control: stop at a line (<b>breakpoint</b>), run one line at a time (<b>step</b>), inspect any variable, and see the call stack when it crashes. On Linux use <code>gdb</code>; on macOS use <code>lldb</code>. Always compile with <code>-g</code> and without optimisation (<code>-O0</code>) for a clear view.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Task</th><th>gdb</th><th>lldb</th></tr>
+  <tr><td>start the program</td><td><code>run</code> (<code>r</code>)</td><td><code>run</code> (<code>r</code>)</td></tr>
+  <tr><td>stop at a function / line</td><td><code>break sum</code>, <code>break prog.c:14</code></td><td><code>b sum</code>, <code>b prog.c:14</code></td></tr>
+  <tr><td>next line (over calls)</td><td><code>next</code> (<code>n</code>)</td><td><code>next</code> (<code>n</code>)</td></tr>
+  <tr><td>step into a call</td><td><code>step</code> (<code>s</code>)</td><td><code>step</code> (<code>s</code>)</td></tr>
+  <tr><td>print a variable</td><td><code>print i</code> (<code>p i</code>)</td><td><code>p i</code>, <code>frame variable</code></td></tr>
+  <tr><td>show the call stack</td><td><code>backtrace</code> (<code>bt</code>)</td><td><code>bt</code></td></tr>
+  <tr><td>run to the end of this function</td><td><code>finish</code></td><td><code>finish</code></td></tr>
+  <tr><td>stop when a variable changes</td><td><code>watch total</code></td><td><code>watchpoint set variable total</code></td></tr>
+  <tr><td>continue / quit</td><td><code>continue</code> (<code>c</code>) / <code>quit</code></td><td><code>c</code> / <code>quit</code></td></tr>
+</table></div>
+<figure class="out" style="border-radius:14px;border-top:1px solid #12301d"><figcaption>A short gdb session on a crashing program</figcaption><pre>$ cc -g -O0 crash.c -o crash
+$ gdb ./crash
+(gdb) run
+Program received signal SIGSEGV, Segmentation fault.
+0x0000555555555171 in count_words (s=0x0) at crash.c:6
+6           while (*s != '\0') {
+(gdb) bt
+#0  count_words (s=0x0) at crash.c:6
+#1  main () at crash.c:14
+(gdb) print s
+$1 = 0x0
+(gdb) frame 1
+#1  main () at crash.c:14
+14          printf("%d\n", count_words(strchr(text, '#')));</pre></figure>
+<p>In four commands the debugger shows the crash happened because <code>strchr</code> found no <code>'#'</code> and returned <code>NULL</code>, which was passed straight into <code>count_words</code>. The fix is a <code>NULL</code> check in <code>main</code>.</p>
+
+<h2>Sanitizers: bugs caught the moment they happen</h2>
+<p>Memory bugs are nasty because the program often crashes much later, somewhere else, or not at all. <b>Sanitizers</b> add checks to your program at compile time and stop at the exact faulty line.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Flag</th><th>Finds</th></tr>
+  <tr><td><code>-fsanitize=address</code> (ASan)</td><td>out-of-bounds reads/writes on heap, stack and globals; use-after-free; double free; leaks (LeakSanitizer)</td></tr>
+  <tr><td><code>-fsanitize=undefined</code> (UBSan)</td><td>signed overflow, bad shifts, misaligned pointers, NULL dereference, division by zero, invalid enum/bool values</td></tr>
+  <tr><td><code>-fsanitize=thread</code> (TSan)</td><td>data races between threads (Chapter 27); cannot be combined with ASan</td></tr>
+</table></div>
+<figure class="code" data-file="off_by_one.c" data-check="none"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    int *a = malloc(5 * sizeof *a);
+    for (int i = 0; i <= 5; i++) {      // BUG: <= writes a[5]
+        a[i] = i * i;
+    }
+    printf("%d\n", a[4]);
+    free(a);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>cc -g -fsanitize=address off_by_one.c &amp;&amp; ./a.out</figcaption><pre>==31337==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000024
+WRITE of size 4 at 0x602000000024 thread T0
+    #0 0x55e1 in main off_by_one.c:8
+0x602000000024 is located 0 bytes after 20-byte region [0x602000000010,0x602000000024)
+allocated by thread T0 here:
+    #0 in malloc
+    #1 in main off_by_one.c:6</pre></figure>
+<p>Read it from the top: what happened (<b>heap-buffer-overflow</b>, a <b>WRITE</b> of 4 bytes), where (<b>line 8</b>), and which block was involved (the <b>20-byte</b> block allocated at <b>line 6</b>, and we wrote <b>0 bytes after</b> its end). That is the whole bug, explained.</p>
+<div class="box tip"><b>Make it a habit</b><p>Compile every program you are developing with <code>-g -fsanitize=address,undefined</code>. It makes the program slower (about 2×), so switch it off for the final build. On Linux, <code>valgrind --leak-check=full ./prog</code> finds similar memory errors without recompiling, at a bigger slowdown.</p></div>
+
+<h2>Unit tests</h2>
+<p>A <b>unit test</b> calls one function with known inputs and checks the output automatically. Tests turn “I think it works” into “I checked 30 cases in 0.01 seconds”, and they stop old bugs from coming back. You do not need a framework to start; a macro is enough:</p>
+<figure class="code" data-file="tests.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+#include <ctype.h>
+
+static int tests_run = 0, tests_failed = 0;
+
+#define CHECK(cond) do {                                              \
+        tests_run++;                                                  \
+        if (!(cond)) {                                                \
+            tests_failed++;                                           \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);    \
+        }                                                             \
+    } while (0)
+
+// --- code under test ---
+bool is_valid_roll(const char *s)      // format: 2 digits, 3 letters, 3 digits, e.g. 25BCS042
+{
+    if (strlen(s) != 8) return false;
+    for (int i = 0; i < 8; i++) {
+        unsigned char c = (unsigned char)s[i];
+        bool want_letter = i >= 2 && i <= 4;
+        if (want_letter ? !isupper(c) : !isdigit(c)) return false;
+    }
+    return true;
+}
+
+int clamp(int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+// --- tests ---
+int main(void)
+{
+    CHECK(is_valid_roll("25BCS042"));
+    CHECK(!is_valid_roll(""));            // empty
+    CHECK(!is_valid_roll("25BCS04"));     // too short
+    CHECK(!is_valid_roll("25BCS0420"));   // too long
+    CHECK(!is_valid_roll("25bcs042"));    // lower case
+    CHECK(!is_valid_roll("2XBCS042"));    // letter where a digit belongs
+
+    CHECK(clamp(5, 0, 10) == 5);
+    CHECK(clamp(-3, 0, 10) == 0);         // below range
+    CHECK(clamp(99, 0, 10) == 10);        // above range
+    CHECK(clamp(0, 0, 10) == 0);          // exactly on the edges
+    CHECK(clamp(10, 0, 10) == 10);
+
+    printf("%d tests, %d failed\n", tests_run, tests_failed);
+    return tests_failed != 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>11 tests, 0 failed</pre></figure>
+
+<h3>Choosing test cases</h3>
+<ul>
+  <li><b>Normal cases</b>: a typical input or two.</li>
+  <li><b>Edges</b>: empty input, one element, the first and last element, the exact limits (0, <code>INT_MAX</code>, the maximum length).</li>
+  <li><b>Just outside the edges</b>: one too many, one too few, negative numbers.</li>
+  <li><b>Special values</b>: duplicates, all equal, already sorted, reverse sorted, <code>NULL</code>.</li>
+  <li><b>Every bug you fix</b>: write a test that fails before the fix and passes after it.</li>
+</ul>
+<div class="box desi"><b>Exam and interview corner</b><p>In coding interviews and online judges, most wrong answers come from untested edges: empty arrays, a single element, negative numbers, and overflow of <code>int</code> for large inputs. Before you submit, run your solution on those cases by hand. This is exactly what the “Run tests” button in this site's DSA lab does for you.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Which warning flag would catch <code>if (count = 0)</code>? And <code>char c = 300;</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>-Wall</code> (it includes <code>-Wparentheses</code>) warns about the assignment used as a condition. <code>char c = 300;</code> is reported by default by most compilers as an overflow in implicit constant conversion; <code>-Wconversion</code> catches the non-constant cases.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write five <code>CHECK</code> tests for a function <code>int max_of(const int *a, int n)</code>, covering the edge cases.
+    <details class="ans"><summary>Show answer</summary><p>One element; all negative numbers; the maximum at the first position; at the last position; duplicates of the maximum. (Decide and document what happens for <code>n == 0</code>, e.g. an <code>assert</code>.)</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Compile Chapter 12's <code>leaky.c</code> with <code>-fsanitize=address</code> and read the report. Which line does it blame for the double free, and which for the leak?
+    <details class="ans"><summary>Show answer</summary><p>The double free is reported at the second <code>free(a)</code>; the leak report points at the <b>first</b> <code>malloc(16)</code>, whose pointer was overwritten.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> In a debugger, how would you find out which code changes a global variable <code>total</code> to a wrong value?
+    <details class="ans"><summary>Show answer</summary><p>Set a <b>watchpoint</b> (<code>watch total</code> in gdb). The program stops every time <code>total</code> changes and shows the old value, the new value and the line responsible; <code>bt</code> shows who called it.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write a <b>brute-force checker</b>: test your fast <code>binary_search</code> against a simple linear search on 10 000 random sorted arrays. Why is this so effective?
+    <details class="ans"><summary>Show answer</summary><p>Generate arrays with <code>rand()</code>, sort them, pick random keys (present and absent), and compare the answers (both must find the key or both report −1; positions may differ if duplicates exist). Random testing against a slow but obviously correct version explores thousands of cases you would never think of by hand; competitive programmers call it “stress testing”.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Debug with a method: reproduce, isolate, understand, fix, add a test.</li>
+    <li>Compile with <code>-Wall -Wextra</code> (and more); treat warnings as errors.</li>
+    <li><code>assert</code> documents and checks assumptions; it disappears with <code>-DNDEBUG</code>.</li>
+    <li>gdb/lldb: breakpoints, step, print, backtrace, watchpoints. Compile with <code>-g -O0</code>.</li>
+    <li>ASan and UBSan catch memory and UB bugs at the exact line; small unit tests with edge cases keep bugs from returning.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

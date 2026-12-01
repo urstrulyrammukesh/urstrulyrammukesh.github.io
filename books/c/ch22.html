@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>22. Hash Tables · C, Clearly</title>
+  <meta name="description" content="Chapter 22 of C, Clearly: how hash tables give O(1) average lookups, hash functions such as FNV-1a, separate chaining, load factor and resizing, open addressing with linear probing, and a word-frequency counter." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="22">
+<main class="chapter">
+
+<header class="ch-head" data-num="22" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 22</div>
+  <h1>Hash Tables</h1>
+  <p>Python's <code>dict</code>, JavaScript objects, database indexes, compiler symbol tables and DNS caches all rest on one idea: turn a key into an array index. Done well, lookups take the same time whether you store ten items or ten million.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand how a hash function maps keys to buckets;</li>
+    <li>write a good string hash function (FNV-1a);</li>
+    <li>build a hash map with separate chaining and use it to count words;</li>
+    <li>keep tables fast with a load factor and resizing;</li>
+    <li>implement open addressing with linear probing, and compare the two.</li>
+  </ul>
+</div>
+
+<h2>The idea</h2>
+<p>If keys were small integers, an array indexed by the key would give O(1) lookups (the counting array of Chapter 7). A <b>hash table</b> extends this to any key: a <b>hash function</b> turns the key into a big number, and <code>hash % capacity</code> picks a <b>bucket</b> in an array. To look a key up, compute the same index and look only there.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="h22a">
+  <title id="h22a">Keys are hashed to bucket indexes; two keys collide in bucket 3 and are chained</title>
+  <defs><marker id="h22m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-family="monospace" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="10" y="30" width="100" height="32" rx="7" fill="#ff9f1c"/><text x="60" y="51">"srinagar"</text>
+    <rect x="10" y="100" width="100" height="32" rx="7" fill="#ff9f1c"/><text x="60" y="121">"jammu"</text>
+    <rect x="10" y="170" width="100" height="32" rx="7" fill="#ff9f1c"/><text x="60" y="191">"leh"</text>
+    <rect x="160" y="90" width="110" height="52" rx="12" fill="#8338ec"/><text x="215" y="114">hash()</text><text x="215" y="132" font-weight="400" font-size="11">% 8</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#h22m)">
+    <path d="M112 46 C140 46 140 100 156 106"/><path d="M112 116 H156"/><path d="M112 186 C140 186 140 132 156 126"/>
+  </g>
+  <g font-family="monospace" font-size="12" fill="#7a8396" text-anchor="end">
+    <text x="340" y="30">0</text><text x="340" y="58">1</text><text x="340" y="86">2</text><text x="340" y="114">3</text><text x="340" y="142">4</text><text x="340" y="170">5</text><text x="340" y="198">6</text><text x="340" y="226">7</text>
+  </g>
+  <g>
+    <rect x="350" y="14" width="60" height="26" rx="4" fill="#e9e4d8"/><rect x="350" y="42" width="60" height="26" rx="4" fill="#e9e4d8"/>
+    <rect x="350" y="70" width="60" height="26" rx="4" fill="#e9e4d8"/><rect x="350" y="98" width="60" height="26" rx="4" fill="#06a77d"/>
+    <rect x="350" y="126" width="60" height="26" rx="4" fill="#e9e4d8"/><rect x="350" y="154" width="60" height="26" rx="4" fill="#06a77d"/>
+    <rect x="350" y="182" width="60" height="26" rx="4" fill="#e9e4d8"/><rect x="350" y="210" width="60" height="26" rx="4" fill="#e9e4d8"/>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#h22m)"><path d="M272 110 C310 110 320 110 346 111"/><path d="M272 124 C310 140 320 166 346 167"/></g>
+  <g font-family="monospace" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="450" y="98" width="80" height="26" rx="6" fill="#2ec4b6"/><text x="490" y="116">srinagar</text>
+    <rect x="550" y="98" width="70" height="26" rx="6" fill="#2ec4b6"/><text x="585" y="116">leh</text>
+    <rect x="450" y="154" width="80" height="26" rx="6" fill="#2ec4b6"/><text x="490" y="172">jammu</text>
+  </g>
+  <g stroke="#ff5a5f" stroke-width="2" fill="none" marker-end="url(#h22m)"><path d="M410 111 H446"/><path d="M530 111 H546"/><path d="M410 167 H446"/></g>
+  <text x="450" y="70" font-size="12" font-weight="800" fill="#ff5a5f">collision: same bucket,</text>
+  <text x="450" y="86" font-size="12" font-weight="800" fill="#ff5a5f">kept in a small list</text>
+</svg>
+<figcaption><b>Figure 22.1</b> Hash, take the remainder, go straight to one bucket. Keys that land in the same bucket <b>collide</b>.</figcaption>
+</figure>
+
+<p>Collisions are unavoidable (there are more possible keys than buckets), so a hash table needs a strategy for them. The two classic ones are <b>separate chaining</b> (each bucket holds a linked list) and <b>open addressing</b> (look for the next free slot).</p>
+
+<h2>Hash functions</h2>
+<p>A good hash function is fast, deterministic, and spreads keys <b>evenly</b> over the buckets, so that similar keys (<code>"ab"</code>, <code>"ba"</code>, <code>"ac"</code>) land far apart. Summing the characters is a poor choice: anagrams always collide. <b>FNV-1a</b> is simple and good: for each byte, XOR it into the hash and multiply by a special prime.</p>
+<figure class="code" data-file="hashes.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdint.h>
+
+uint32_t sum_hash(const char *s)          // BAD: order of characters is ignored
+{
+    uint32_t h = 0;
+    while (*s) h += (unsigned char)*s++;
+    return h;
+}
+
+uint32_t fnv1a(const char *s)             // GOOD: FNV-1a, 32-bit
+{
+    uint32_t h = 2166136261u;             // offset basis
+    while (*s) {
+        h ^= (unsigned char)*s++;
+        h *= 16777619u;                   // FNV prime
+    }
+    return h;
+}
+
+int main(void)
+{
+    const char *words[] = {"listen", "silent", "enlist", "tinsel"};
+    for (int i = 0; i < 4; i++) {
+        printf("%-7s sum %4u -> bucket %u   fnv1a %10u -> bucket %u\n", words[i],
+               sum_hash(words[i]), sum_hash(words[i]) % 16, fnv1a(words[i]), fnv1a(words[i]) % 16);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>listen  sum  655 -> bucket 15   fnv1a  993752742 -> bucket 6
+silent  sum  655 -> bucket 15   fnv1a 1676818436 -> bucket 4
+enlist  sum  655 -> bucket 15   fnv1a 2490748358 -> bucket 6
+tinsel  sum  655 -> bucket 15   fnv1a 1500672360 -> bucket 8</pre></figure>
+<p>With the sum, all four anagrams collide in bucket 15. With FNV-1a they spread out (two still share bucket 6: with only 16 buckets, some collisions are normal). Hashing uses unsigned arithmetic on purpose: the multiplication is <b>meant</b> to wrap around, which is well defined for unsigned types (Chapter 18).</p>
+
+<div class="box warn"><b>Hash functions are not all for security</b><p>FNV-1a is for hash <b>tables</b>, not passwords or file integrity. For security you need cryptographic hashes like SHA-256, and for passwords special slow hashes like Argon2 or bcrypt. And if attackers can choose your keys, they can deliberately create collisions to slow a server down; production tables then use a randomly seeded hash such as SipHash.</p></div>
+
+<h2>Separate chaining: a word counter</h2>
+<p>Each bucket is a linked list of entries. To find a key: hash it, walk that bucket's list comparing keys. To insert: if the key is not there, push a new entry onto the front of its list. Here the table maps words to how often they appear.</p>
+<figure class="code" data-file="word_count.c" data-stdin="the cat and the dog and the bird saw the cat\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+
+typedef struct Entry {
+    char *word;
+    int count;
+    struct Entry *next;
+} Entry;
+
+typedef struct {
+    Entry **buckets;
+    size_t cap, size;
+} Map;
+
+static uint32_t fnv1a(const char *s)
+{
+    uint32_t h = 2166136261u;
+    while (*s) { h ^= (unsigned char)*s++; h *= 16777619u; }
+    return h;
+}
+
+static void map_grow(Map *m);
+
+int *map_get_or_add(Map *m, const char *word)      // returns a pointer to the count
+{
+    size_t i = fnv1a(word) % m->cap;
+    for (Entry *e = m->buckets[i]; e; e = e->next) {
+        if (strcmp(e->word, word) == 0) return &e->count;
+    }
+    if ((m->size + 1) * 4 > m->cap * 3) {           // load factor would exceed 0.75
+        map_grow(m);
+        i = fnv1a(word) % m->cap;
+    }
+    Entry *e = malloc(sizeof *e);
+    size_t n = strlen(word) + 1;
+    char *copy = malloc(n);
+    if (!e || !copy) exit(1);
+    memcpy(copy, word, n);
+    *e = (Entry){copy, 0, m->buckets[i]};
+    m->buckets[i] = e;
+    m->size++;
+    return &e->count;
+}
+
+static void map_grow(Map *m)                        // rehash everything into twice the buckets
+{
+    size_t new_cap = m->cap * 2;
+    Entry **nb = calloc(new_cap, sizeof *nb);
+    if (!nb) exit(1);
+    for (size_t i = 0; i < m->cap; i++) {
+        Entry *e = m->buckets[i];
+        while (e) {
+            Entry *next = e->next;
+            size_t j = fnv1a(e->word) % new_cap;
+            e->next = nb[j];
+            nb[j] = e;
+            e = next;
+        }
+    }
+    free(m->buckets);
+    m->buckets = nb;
+    m->cap = new_cap;
+}
+
+void map_free(Map *m)
+{
+    for (size_t i = 0; i < m->cap; i++) {
+        for (Entry *e = m->buckets[i]; e; ) {
+            Entry *next = e->next;
+            free(e->word);
+            free(e);
+            e = next;
+        }
+    }
+    free(m->buckets);
+}
+
+int main(void)
+{
+    Map m = {calloc(4, sizeof(Entry *)), 4, 0};
+    if (!m.buckets) return 1;
+    char word[64];
+    while (scanf("%63s", word) == 1) {
+        (*map_get_or_add(&m, word))++;
+    }
+    const char *ask[] = {"the", "cat", "and", "dog", "fish"};
+    for (int i = 0; i < 5; i++) {
+        size_t b = fnv1a(ask[i]) % m.cap;
+        int c = 0;
+        for (Entry *e = m.buckets[b]; e; e = e->next) {
+            if (strcmp(e->word, ask[i]) == 0) c = e->count;
+        }
+        printf("%-5s %d\n", ask[i], c);
+    }
+    printf("%zu distinct words in %zu buckets\n", m.size, m.cap);
+    map_free(&m);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>the   4
+cat   2
+and   2
+dog   1
+fish  0
+6 distinct words in 8 buckets</pre></figure>
+
+<h3>Load factor and resizing</h3>
+<p>The <b>load factor</b> α = size / capacity is the average chain length. Lookups cost O(1 + α). Keep α below a limit (0.75 here) by doubling the bucket array and <b>rehashing</b> every entry when it fills up. A resize costs O(n), but like the growable array of Chapter 12 it happens rarely enough that insertions stay O(1) on average.</p>
+
+<h2>Open addressing: linear probing</h2>
+<p>Instead of lists, store entries directly in the array. On a collision, try the next slot, then the next (wrapping around) until a free one appears. Lookups follow the same path and stop at an empty slot. All data stays in one array, which is very cache-friendly, but the load factor must stay lower (about 0.5–0.7) because long runs of occupied slots form (“clustering”).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="h22b">
+  <title id="h22b">Linear probing: key 23 hashes to slot 3, which is taken, so it goes to slot 5 after probing 4</title>
+  <g font-family="monospace" font-size="14" font-weight="800" text-anchor="middle">
+    <g fill="#fff">
+      <rect x="40" y="60" width="64" height="46" rx="6" fill="#e9e4d8"/>
+      <rect x="108" y="60" width="64" height="46" rx="6" fill="#2ec4b6"/><text x="140" y="89">41</text>
+      <rect x="176" y="60" width="64" height="46" rx="6" fill="#e9e4d8"/>
+      <rect x="244" y="60" width="64" height="46" rx="6" fill="#2ec4b6"/><text x="276" y="89">3</text>
+      <rect x="312" y="60" width="64" height="46" rx="6" fill="#2ec4b6"/><text x="344" y="89">13</text>
+      <rect x="380" y="60" width="64" height="46" rx="6" fill="#ff9f1c"/><text x="412" y="89">23</text>
+      <rect x="448" y="60" width="64" height="46" rx="6" fill="#e9e4d8"/>
+      <rect x="516" y="60" width="64" height="46" rx="6" fill="#e9e4d8"/>
+    </g>
+    <g fill="#7a8396" font-size="11" font-weight="400"><text x="72" y="124">0</text><text x="140" y="124">1</text><text x="208" y="124">2</text><text x="276" y="124">3</text><text x="344" y="124">4</text><text x="412" y="124">5</text><text x="480" y="124">6</text><text x="548" y="124">7</text></g>
+  </g>
+  <g fill="none" stroke="#ff9f1c" stroke-width="2.5"><path d="M276 56 C300 30 320 30 342 56"/><path d="M344 56 C370 30 390 30 410 56"/></g>
+  <g font-size="12.5" font-weight="800" fill="#ff9f1c"><text x="230" y="26">23 % 10 = 3: taken → 4: taken → 5: free!</text></g>
+  <text x="40" y="156" font-size="12.5" class="svg-ink2" fill="#4a5468">Capacity 10 shown up to slot 7. Searching for 23 walks 3 → 4 → 5; searching for 33 walks 3 → 4 → 5 → 6 (empty: not present).</text>
+</svg>
+<figcaption><b>Figure 22.2</b> Linear probing keeps everything in one array.</figcaption>
+</figure>
+
+<figure class="code" data-file="int_set.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+#define CAP 16                    // power of two: % CAP becomes & (CAP - 1)
+#define EMPTY (-1)                // this simple set stores non-negative ints only
+
+typedef struct { int slot[CAP]; int size; } IntSet;
+
+static unsigned hash_int(unsigned x)  // mix the bits so nearby numbers spread out
+{
+    x ^= x >> 16; x *= 0x45d9f3bu; x ^= x >> 16;
+    return x;
+}
+
+void set_init(IntSet *s) { for (int i = 0; i < CAP; i++) s->slot[i] = EMPTY; s->size = 0; }
+
+bool set_contains(const IntSet *s, int x)
+{
+    for (unsigned i = hash_int((unsigned)x) & (CAP - 1), n = 0; n < CAP; i = (i + 1) & (CAP - 1), n++) {
+        if (s->slot[i] == EMPTY) return false;     // an empty slot ends the probe
+        if (s->slot[i] == x) return true;
+    }
+    return false;
+}
+
+bool set_add(IntSet *s, int x)
+{
+    if (set_contains(s, x)) return true;
+    if (s->size * 2 >= CAP) return false;          // keep load factor <= 0.5
+    unsigned i = hash_int((unsigned)x) & (CAP - 1);
+    while (s->slot[i] != EMPTY) i = (i + 1) & (CAP - 1);
+    s->slot[i] = x;
+    s->size++;
+    return true;
+}
+
+int main(void)
+{
+    IntSet seen;
+    set_init(&seen);
+    int data[] = {7, 42, 7, 13, 99, 42, 1000, 13};
+    printf("first time seen:");
+    for (int i = 0; i < 8; i++) {
+        if (!set_contains(&seen, data[i])) {
+            printf(" %d", data[i]);
+            set_add(&seen, data[i]);
+        }
+    }
+    printf("\n%d distinct; contains 99? %d; contains 98? %d\n", seen.size, set_contains(&seen, 99), set_contains(&seen, 98));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>first time seen: 7 42 13 99 1000
+5 distinct; contains 99? 1; contains 98? 0</pre></figure>
+<div class="box note"><b>Deleting with open addressing</b><p>You cannot simply empty a slot on deletion: a later key may have probed past it, and an empty slot would end its search too early. Real implementations mark deleted slots with a <b>tombstone</b>, or shift later entries back.</p></div>
+
+<h2>Comparing the approaches</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th></th><th>Separate chaining</th><th>Open addressing</th><th>Balanced BST</th></tr>
+  <tr><td>lookup / insert / delete</td><td>O(1) average, O(n) worst</td><td>O(1) average, O(n) worst</td><td>O(log n) always</td></tr>
+  <tr><td>keys in sorted order</td><td>no</td><td>no</td><td><b>yes</b></td></tr>
+  <tr><td>memory</td><td>a node per entry</td><td>one array, very compact</td><td>a node per entry</td></tr>
+  <tr><td>load factor</td><td>can exceed 1</td><td>must stay well below 1</td><td>—</td></tr>
+  <tr><td>used in</td><td>Java <code>HashMap</code>, many C libraries</td><td>Python <code>dict</code>, Rust, Go maps</td><td>C++ <code>std::map</code>, databases</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Insert 15, 25, 35, 5 into a table of capacity 10 with linear probing and <code>h(x) = x % 10</code>. Where does each key go?
+    <details class="ans"><summary>Show answer</summary><p>15 → slot 5; 25 → 5 taken, 6; 35 → 5, 6 taken, 7; 5 → 5, 6, 7 taken, 8. A cluster has formed in slots 5–8.</p></details></li>
+  <li><span class="lvl e">EASY</span> Why is a prime or a power of two a common table size?
+    <details class="ans"><summary>Show answer</summary><p>A prime size spreads keys well even with a weak hash (patterns in the keys rarely share a factor with the size). A power of two lets <code>% cap</code> be computed with a fast <code>&amp; (cap - 1)</code>, but then the hash must mix its bits well, since only the low bits are used.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Use a hash set to solve Two Sum: given an array and a target, find two values that add up to it in O(n).
+    <details class="ans"><summary>Show answer</summary><p>Walk the array; for each x check whether <code>target - x</code> is already in the set; if so you have a pair, otherwise add x. One pass, O(n) expected time (LeetCode 1).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add <code>bool map_remove(Map *m, const char *word)</code> to the chaining map.
+    <details class="ans"><summary>Show answer</summary><p>Hash to the bucket, then walk it with <code>Entry **link</code> exactly like <code>remove_value</code> in Chapter 19; when found, <code>*link = e-&gt;next</code>, free the word and the entry, decrement <code>size</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Print the words of the word counter from most to least frequent.
+    <details class="ans"><summary>Show answer</summary><p>Hash tables have no order. Copy all entries into an array (size <code>m.size</code>), sort it with <code>qsort</code> by count descending and word ascending as a tie-breaker (Chapter 26), then print. O(n log n).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A hash table maps a key to a bucket with <code>hash(key) % capacity</code>; average O(1) operations.</li>
+    <li>Good hash functions spread keys evenly; FNV-1a is a simple, solid choice for strings (not for security).</li>
+    <li>Chaining keeps a list per bucket; open addressing probes for the next free slot.</li>
+    <li>Keep the load factor bounded by doubling and rehashing.</li>
+    <li>Use a BST when you also need sorted order or guaranteed O(log n).</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

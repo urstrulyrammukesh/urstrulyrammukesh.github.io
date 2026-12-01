@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Hello, Python · Python, Clearly</title>
+  <meta name="description" content="Chapter 1 of Python, Clearly: what Python is, how it runs, print and input, comments, indentation and reading errors." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#3776ab;--c2:#2ec4b6">
+  <div class="part">Part I · Foundations · Chapter 1</div>
+  <h1>Hello, Python</h1>
+  <p>Python reads almost like English, runs everywhere, and powers web servers, data science, AI and automation. Let us write your first programs and see what happens when you run them.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see where Python is used and how it differs from C;</li>
+    <li>run programs in the Lab, in a terminal and in the interactive REPL;</li>
+    <li>use <code>print</code> and <code>input</code>;</li>
+    <li>understand comments and indentation;</li>
+    <li>read a Python error message (a “traceback”).</li>
+  </ul>
+</div>
+
+<h2>Why Python?</h2>
+<p>Python was created by Guido van Rossum and first released in 1991. Its main idea is that code is read far more often than it is written, so it should be easy to read. Today it is one of the most popular languages in the world: Instagram's servers, YouTube tools, NASA scripts, most machine-learning research (PyTorch, TensorFlow, fast.ai) and countless automation scripts are written in it.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="py1a">
+  <title id="py1a">C is compiled to machine code before running; Python is compiled to bytecode and run by the Python interpreter</title>
+  <defs><marker id="py1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <text x="20" y="28" font-size="14" font-weight="800" fill="#ff5a5f">C</text>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="60" y="10" width="110" height="34" rx="8" fill="#ff9f1c"/><text x="115" y="32">hello.c</text>
+    <rect x="230" y="10" width="130" height="34" rx="8" fill="#ff5a5f"/><text x="295" y="32">compiler</text>
+    <rect x="420" y="10" width="200" height="34" rx="8" fill="#4a5468"/><text x="520" y="32">machine code → CPU</text>
+  </g>
+  <text x="20" y="108" font-size="14" font-weight="800" fill="#3776ab">Python</text>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="60" y="90" width="110" height="34" rx="8" fill="#ffb400"/><text x="115" y="112">hello.py</text>
+    <rect x="230" y="90" width="130" height="34" rx="8" fill="#3776ab"/><text x="295" y="112">python3</text>
+    <rect x="420" y="90" width="200" height="34" rx="8" fill="#2ec4b6"/><text x="520" y="112">bytecode → interpreter</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#py1m)"><path d="M172 27 H226"/><path d="M362 27 H416"/><path d="M172 107 H226"/><path d="M362 107 H416"/></g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="160">C: you compile once, then run the fast native program. Errors in types appear at compile time.</text>
+    <text x="20" y="182">Python: one command compiles to bytecode and runs it immediately. Easier and more flexible,</text>
+    <text x="20" y="202">usually slower for heavy number crunching (which is why libraries like NumPy are written in C).</text>
+  </g>
+</svg>
+<figcaption><b>Figure 1.1</b> Python is an <b>interpreted</b>, <b>dynamically typed</b> language. You will meet both words again in Chapter 2.</figcaption>
+</figure>
+
+<h2>Your first program</h2>
+<figure class="code" data-file="hello.py"><script type="text/x-python">
+print("Hello, Python!")
+print("Welcome to NIT Srinagar")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Hello, Python!
+Welcome to NIT Srinagar</pre></figure>
+<p>That is the whole program: no <code>main</code>, no <code>#include</code>, no semicolons. Python runs the file from the top to the bottom. Press <b>▶ Run in Lab</b> to run it, then change the text and run it again.</p>
+
+<h3>Three ways to run Python</h3>
+<ul>
+  <li><b>The Lab on this site</b>: write and run instantly, nothing to install.</li>
+  <li><b>A file and a terminal</b>: save <code>hello.py</code>, then run <code>python3 hello.py</code> (on Windows: <code>python hello.py</code> or <code>py hello.py</code>). Install Python from <code>python.org</code> or your Linux package manager.</li>
+  <li><b>The interactive REPL</b>: type <code>python3</code> with no file. You get a <code>&gt;&gt;&gt;</code> prompt; each line runs as soon as you press Enter and its value is shown. Perfect as a calculator and for trying ideas. Leave with <code>exit()</code>.</li>
+</ul>
+<figure class="out" style="border-radius:14px;border-top:1px solid #12301d"><figcaption>A REPL session</figcaption><pre>&gt;&gt;&gt; 2 + 3 * 4
+14
+&gt;&gt;&gt; 2 ** 100
+1267650600228229401496703205376
+&gt;&gt;&gt; "NIT" * 3
+'NITNITNIT'
+&gt;&gt;&gt; exit()</pre></figure>
+<p>Notice <code>2 ** 100</code>: Python integers have <b>no fixed size</b>, so they never overflow (unlike C's <code>int</code>).</p>
+
+<h2>print in more detail</h2>
+<figure class="code" data-file="printing.py"><script type="text/x-python">
+name = "Ram"
+year = 1
+cgpa = 8.567
+
+print("Name:", name, "Year:", year)          # items are separated by a space
+print("a", "b", "c", sep="-")                 # choose the separator
+print("no newline here", end=" | ")
+print("same line")
+print(f"{name} is in year {year} with CGPA {cgpa:.2f}")   # an f-string
+print(f"{'left':<8}|{'right':>8}|{42:05d}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Name: Ram Year: 1
+a-b-c
+no newline here | same line
+Ram is in year 1 with CGPA 8.57
+left    |   right|00042</pre></figure>
+<p>An <b>f-string</b> (a string with <code>f</code> before the quote) evaluates whatever is inside <code>{ }</code>. After a colon you can add a <b>format</b>: <code>.2f</code> (2 decimals), <code>&lt;8</code> (left-align in 8 columns), <code>&gt;8</code> (right-align), <code>05d</code> (5 digits, zero-padded). It is the modern, readable way to build text.</p>
+
+<h2>Reading input</h2>
+<p><code>input(prompt)</code> shows the prompt, waits for a line, and returns it as a <b>string</b>, always. To do arithmetic, convert it with <code>int()</code> or <code>float()</code>.</p>
+<figure class="code" data-file="input_demo.py" data-stdin="Zoya\n19\n"><script type="text/x-python">
+name = input("Your name: ")
+age = int(input("Your age: "))       # "19" -> 19
+print()
+print(f"Hello {name}! Next year you will be {age + 1}.")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Your name: Your age:
+Hello Zoya! Next year you will be 20.</pre></figure>
+<p>(The typed text, <code>Zoya</code> and <code>19</code>, comes from the Lab's stdin box, so it does not appear in the output.)</p>
+<div class="box warn"><b>Watch out: input returns a string</b><p><code>input()</code> + <code>1</code> raises <code>TypeError: can only concatenate str (not "int") to str</code>. And <code>"19" + "1"</code> is <code>"191"</code>, not 20. Convert first: <code>int(input())</code>.</p></div>
+
+<h2>Comments and indentation</h2>
+<p>Everything after <code>#</code> on a line is a <b>comment</b>. Python has no braces: <b>indentation</b> (4 spaces is the convention) shows which statements belong together.</p>
+<figure class="code" data-file="indent.py"><script type="text/x-python">
+marks = 72
+
+# the indented lines belong to the if
+if marks >= 40:
+    print("Pass")
+    print("Well done")
+else:
+    print("Fail")
+print("This line always runs")   # back at the left edge: outside the if
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Pass
+Well done
+This line always runs</pre></figure>
+<div class="box tip"><b>Good habit</b><p>Configure your editor to insert 4 spaces when you press <kbd>Tab</kbd> (VS Code does this for Python by default). Mixing tabs and spaces causes <code>TabError</code>. The official style guide, <b>PEP 8</b>, also recommends <code>snake_case</code> names and lines under about 80 characters.</p></div>
+
+<h2>Reading errors: tracebacks</h2>
+<p>When something goes wrong, Python stops and prints a <b>traceback</b>. Read it from the <b>bottom</b>: the last line names the error and explains it; the lines above show where it happened.</p>
+<figure class="code" data-file="broken.py" data-check="none"><script type="text/x-python">
+total = 100
+count = 0
+print("average:", total / count)
+</script></figure>
+<figure class="out"><figcaption>Python says</figcaption><pre>Traceback (most recent call last):
+  File "broken.py", line 3, in &lt;module&gt;
+    print("average:", total / count)
+                      ~~~~~~^~~~~~~
+ZeroDivisionError: division by zero</pre></figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Error</th><th>Usual cause</th></tr>
+  <tr><td><code>SyntaxError</code></td><td>missing <code>:</code> after <code>if</code>/<code>for</code>/<code>def</code>, unclosed bracket or quote</td></tr>
+  <tr><td><code>IndentationError</code></td><td>inconsistent indentation, or a block with no indented line</td></tr>
+  <tr><td><code>NameError</code></td><td>a misspelled name, or using a variable before assigning it</td></tr>
+  <tr><td><code>TypeError</code></td><td>wrong type for an operation, e.g. <code>"5" + 1</code></td></tr>
+  <tr><td><code>ValueError</code></td><td>right type, bad value, e.g. <code>int("abc")</code></td></tr>
+  <tr><td><code>IndexError</code> / <code>KeyError</code></td><td>list index out of range / missing dictionary key</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print your name, branch and college on three lines using a single <code>print</code> call. (Hint: <code>sep</code>.)
+    <details class="ans"><summary>Show answer</summary><p><code>print("Ram Mukesh Yadav", "B.Tech CSE", "NIT Srinagar", sep="\n")</code></p></details></li>
+  <li><span class="lvl e">EASY</span> Read two whole numbers and print their sum, difference and product.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="sum_diff.py" data-stdin="12\n5\n"><script type="text/x-python">
+a = int(input())
+b = int(input())
+print(a + b, a - b, a * b)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>17 7 60</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Read a temperature in Celsius (it may have a decimal point) and print it in Fahrenheit with one decimal.
+    <details class="ans"><summary>Show answer</summary><p><code>c = float(input()); print(f"{c * 9 / 5 + 32:.1f}")</code> — for 36.6 it prints 97.9.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> What is printed by <code>print(7 / 2, 7 // 2, 7 % 2, 2 ** 10)</code>? Compare with C.
+    <details class="ans"><summary>Show answer</summary><p><code>3.5 3 1 1024</code>. In Python, <code>/</code> always gives a float; <code>//</code> is floor division (in C, <code>7 / 2</code> is 3).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Python is interpreted and dynamically typed; a program runs top to bottom with no <code>main</code>.</li>
+    <li>Run code in the Lab, with <code>python3 file.py</code>, or in the REPL.</li>
+    <li><code>print</code> has <code>sep</code> and <code>end</code>; f-strings with formats like <code>{x:.2f}</code> build text.</li>
+    <li><code>input()</code> always returns a string; convert with <code>int()</code>/<code>float()</code>.</li>
+    <li>Indentation defines blocks; read tracebacks from the bottom line up.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

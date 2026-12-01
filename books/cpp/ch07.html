@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>7. Templates, Smart Pointers and Move Semantics · C++, Clearly</title>
+  <meta name="description" content="Chapter 7 of C++, Clearly: function and class templates, concepts, unique_ptr and shared_ptr, and moving instead of copying with move constructors." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="7">
+<main class="chapter">
+
+<header class="ch-head" data-num="7" style="--c1:#8338ec;--c2:#00599c">
+  <div class="part">Part II · Modern C++ · Chapter 7</div>
+  <h1>Templates, Smart Pointers and Move Semantics</h1>
+  <p>Templates write one piece of code for every type. Smart pointers make heap memory as safe as a local variable. Move semantics let big objects change owner without being copied. Together they make modern C++ both safe and fast.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>write function templates, class templates and constrain them with concepts;</li>
+    <li>own heap objects with <code>unique_ptr</code> and share them with <code>shared_ptr</code>;</li>
+    <li>understand copying versus moving, and <code>std::move</code>;</li>
+    <li>know when the rule of five applies.</li>
+  </ul>
+</div>
+
+<h2>Templates</h2>
+<p>A template is a recipe: the compiler stamps out a real function or class for each type you use it with. This is how <code>vector&lt;int&gt;</code> and <code>vector&lt;string&gt;</code> come from one definition, with no runtime cost.</p>
+<figure class="code" data-file="templates.cpp"><script type="text/x-cpp">
+#include <concepts>
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+template <typename T>
+T largest(const std::vector<T>& v) {           // works for any T that has <
+    T best = v[0];
+    for (const T& x : v) if (best < x) best = x;
+    return best;
+}
+
+template <typename T>
+class Stack {
+public:
+    void push(T x) { data_.push_back(std::move(x)); }
+    T pop() { T top = std::move(data_.back()); data_.pop_back(); return top; }
+    bool empty() const { return data_.empty(); }
+    std::size_t size() const { return data_.size(); }
+private:
+    std::vector<T> data_;
+};
+
+template <typename T>
+concept Number = std::is_arithmetic_v<T>;      // C++20 concept: a named requirement
+
+template <Number T>
+T sum_of(const std::vector<T>& v) { T s{}; for (T x : v) s += x; return s; }
+
+int main() {
+    std::cout << largest(std::vector<int>{3, 9, 4}) << ' '
+              << largest(std::vector<std::string>{"mango", "apple", "kiwi"}) << ' '
+              << largest(std::vector<double>{2.5, -1, 2.75}) << '\n';
+    Stack<std::string> s;
+    s.push("a"); s.push("b"); s.push("c");
+    std::cout << s.pop() << s.pop() << " left " << s.size() << '\n';
+    std::cout << sum_of(std::vector<int>{1, 2, 3}) << ' ' << sum_of(std::vector<double>{0.5, 0.25}) << '\n';
+    // sum_of(std::vector<std::string>{"x"});  // error: constraints not satisfied (a clear message)
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>9 mango 2.75
+cb left 1
+6 0.75</pre></figure>
+
+<h2>Smart pointers</h2>
+<p>Raw <code>new</code>/<code>delete</code> has all of C's <code>malloc</code>/<code>free</code> problems: leaks, double frees, dangling pointers. Smart pointers are RAII classes (Chapter 5) that delete the object for you.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>Owners</th><th>Use for</th></tr>
+  <tr><td><code>std::unique_ptr&lt;T&gt;</code></td><td>exactly one (can be moved, not copied)</td><td>the default: trees, linked lists, owned resources</td></tr>
+  <tr><td><code>std::shared_ptr&lt;T&gt;</code></td><td>many; a reference count deletes when the last one goes</td><td>truly shared objects (caches, graphs of shared nodes)</td></tr>
+  <tr><td><code>T*</code> / <code>T&amp;</code></td><td>none: just observing</td><td>looking at an object someone else owns</td></tr>
+</table></div>
+<figure class="code" data-file="smart.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
+
+struct Node {
+    int value;
+    std::unique_ptr<Node> next;                 // each node owns the rest of the list
+    explicit Node(int v) : value(v) {}
+    ~Node() { std::cout << "free " << value << '\n'; }
+};
+
+int main() {
+    auto head = std::make_unique<Node>(1);
+    head->next = std::make_unique<Node>(2);
+    head->next->next = std::make_unique<Node>(3);
+    for (Node* p = head.get(); p; p = p->next.get()) std::cout << p->value << ' ';
+    std::cout << '\n';
+
+    std::unique_ptr<Node> other = std::move(head);   // ownership moves; head becomes null
+    std::cout << (head == nullptr) << '\n';
+
+    auto shared = std::make_shared<std::string>("notes.pdf");
+    {
+        auto copy = shared;                          // two owners now
+        std::cout << "owners: " << shared.use_count() << '\n';
+    }
+    std::cout << "owners: " << shared.use_count() << '\n';
+    std::cout << "end of main\n";
+}                                                    // other is destroyed: the whole list frees itself
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 2 3
+1
+owners: 2
+owners: 1
+end of main
+free 1
+free 2
+free 3</pre></figure>
+<div class="box note"><b>Compare with C</b><p>The linked list of <i>C, Clearly</i> Chapter 21 needed a careful <code>list_free</code> loop. Here there is no cleanup code at all: destroying <code>other</code> destroys node 1, whose <code>next</code> member destroys node 2, and so on. (For lists of millions of nodes this recursion can overflow the stack; production code frees long lists in a loop.)</p></div>
+
+<h2>Copying versus moving</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="cp7a">
+  <title id="cp7a">Copy duplicates the heap block; move transfers the pointer and leaves the source empty</title>
+  <defs><marker id="cp7m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8338ec"/></marker></defs>
+  <g font-size="13" font-weight="800">
+    <text x="20" y="24" fill="#00599c">copy: b = a</text>
+    <rect x="20" y="36" width="60" height="30" rx="6" fill="#00599c"/><text x="50" y="56" text-anchor="middle" fill="#fff">a</text>
+    <rect x="20" y="80" width="60" height="30" rx="6" fill="#00599c"/><text x="50" y="100" text-anchor="middle" fill="#fff">b</text>
+    <rect x="140" y="36" width="160" height="30" rx="6" fill="#2ec4b6"/><text x="220" y="56" text-anchor="middle" fill="#fff">1 MB data</text>
+    <rect x="140" y="80" width="160" height="30" rx="6" fill="#2ec4b6"/><text x="220" y="100" text-anchor="middle" fill="#fff">1 MB copy (slow)</text>
+    <text x="340" y="24" fill="#8338ec">move: c = std::move(a)</text>
+    <rect x="340" y="36" width="60" height="30" rx="6" fill="#8338ec" opacity=".35"/><text x="370" y="56" text-anchor="middle" fill="#fff">a</text>
+    <rect x="340" y="80" width="60" height="30" rx="6" fill="#8338ec"/><text x="370" y="100" text-anchor="middle" fill="#fff">c</text>
+    <rect x="460" y="80" width="160" height="30" rx="6" fill="#2ec4b6"/><text x="540" y="100" text-anchor="middle" fill="#fff">same 1 MB data</text>
+    <text x="410" y="56" font-size="12" fill="#8338ec">empty</text>
+  </g>
+  <g stroke-width="2.5" fill="none"><path d="M82 51 H136" stroke="#00599c"/><path d="M82 95 H136" stroke="#00599c"/><path d="M402 95 H456" stroke="#8338ec" marker-end="url(#cp7m)"/></g>
+  <text x="20" y="150" font-size="12.5" class="svg-ink2" fill="#4a5468">A move copies only the small handle (pointer, size, capacity) and empties the source.</text>
+  <text x="20" y="170" font-size="12.5" class="svg-ink2" fill="#4a5468">It is O(1) whatever the size of the data; a copy is O(n).</text>
+</svg>
+<figcaption><b>Figure 7.1</b> <code>std::move</code> does not move anything by itself: it marks an object as “you may steal from me”.</figcaption>
+</figure>
+<figure class="code" data-file="move.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <utility>
+#include <vector>
+
+class Buffer {
+public:
+    explicit Buffer(std::size_t n) : data_(n, 'x') { std::cout << "make " << n << '\n'; }
+    Buffer(const Buffer& o) : data_(o.data_) { std::cout << "COPY " << data_.size() << '\n'; }
+    Buffer(Buffer&& o) noexcept : data_(std::move(o.data_)) { std::cout << "move " << data_.size() << '\n'; }
+    std::size_t size() const { return data_.size(); }
+private:
+    std::vector<char> data_;
+};
+
+Buffer make_big() { return Buffer(1000000); }   // returned without any copy or move
+
+int main() {
+    Buffer a = make_big();
+    Buffer b = a;                   // copy: we still need a
+    Buffer c = std::move(a);        // move: steal a's memory; a is left empty
+    std::cout << a.size() << ' ' << b.size() << ' ' << c.size() << '\n';
+    std::vector<Buffer> v;
+    v.reserve(2);
+    v.push_back(std::move(b));      // moved into the vector
+    v.emplace_back(10);             // built directly inside the vector
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>make 1000000
+COPY 1000000
+move 1000000
+0 1000000 1000000
+move 1000000
+make 10</pre></figure>
+<div class="box warn"><b>Watch out: moved-from objects</b><p>After <code>std::move(a)</code>, <code>a</code> is valid but unspecified (for standard containers, in practice empty). You may assign to it or destroy it; do not rely on its contents.</p></div>
+<div class="box note"><b>The rule of five</b><p>A class that directly owns a raw resource must define all five: destructor, copy constructor, copy assignment, move constructor and move assignment. Better: wrap the resource in a <code>unique_ptr</code> or container and follow the rule of zero (Chapter 5).</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write <code>template &lt;typename T&gt; void swap_vals(T&amp; a, T&amp; b)</code> that swaps with moves.
+    <details class="ans"><summary>Show answer</summary><p><code>T tmp = std::move(a); a = std::move(b); b = std::move(tmp);</code> (this is what <code>std::swap</code> does).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Build a binary search tree with <code>std::unique_ptr&lt;Node&gt; left, right</code> and an insert function.
+    <details class="ans"><summary>Show answer</summary><p><code>void insert(std::unique_ptr&lt;Node&gt;&amp; t, int k) { if (!t) t = std::make_unique&lt;Node&gt;(k); else insert(k &lt; t-&gt;key ? t-&gt;left : t-&gt;right, k); }</code></p></details></li>
+  <li><span class="lvl h">HARD</span> Why should a move constructor be <code>noexcept</code>?
+    <details class="ans"><summary>Show answer</summary><p>When a vector grows, it moves its elements only if the move cannot throw (otherwise it copies, to keep the strong exception guarantee). Without <code>noexcept</code>, growth falls back to slow copies.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Templates generate code per type at compile time; concepts state requirements with clear errors.</li>
+    <li><code>unique_ptr</code> = one owner (the default), <code>shared_ptr</code> = counted owners; avoid raw <code>new</code>/<code>delete</code>.</li>
+    <li>Moving transfers resources in O(1); <code>std::move</code> allows it; mark move constructors <code>noexcept</code>.</li>
+    <li>Prefer the rule of zero; the rule of five is for raw-resource owners only.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

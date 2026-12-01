@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>23. Graphs · C, Clearly</title>
+  <meta name="description" content="Chapter 23 of C, Clearly: graph vocabulary, adjacency matrices and lists, breadth-first search, depth-first search, connected components, topological sort and Dijkstra's shortest paths in C." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="23">
+<main class="chapter">
+
+<header class="ch-head" data-num="23" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 23</div>
+  <h1>Graphs</h1>
+  <p>Roads between cities, friendships on Instagram, links between web pages, dependencies between courses: whenever things are connected, you have a graph. Two searches, BFS and DFS, solve a surprising number of problems.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>learn graph vocabulary: vertices, edges, directed, weighted, degree, path, cycle;</li>
+    <li>store graphs as adjacency matrices and adjacency lists;</li>
+    <li>explore with breadth-first search and depth-first search;</li>
+    <li>find connected components and a topological order;</li>
+    <li>compute shortest road distances with Dijkstra's algorithm.</li>
+  </ul>
+</div>
+
+<h2>Vocabulary</h2>
+<p>A <b>graph</b> is a set of <b>vertices</b> (nodes) and <b>edges</b> (connections). Edges may be <b>undirected</b> (roads both ways, friendships) or <b>directed</b> (one-way streets, “follows”, prerequisites), and may carry a <b>weight</b> (distance, cost, time). A <b>path</b> is a sequence of edges; a <b>cycle</b> is a path that returns to its start. The <b>degree</b> of a vertex is its number of edges.</p>
+
+<figure class="dia">
+<svg viewBox="0 -6 640 276" role="img" aria-labelledby="g23a">
+  <title id="g23a">A weighted undirected graph of six places in Jammu and Kashmir with road distances</title>
+  <g stroke="#4a5468" stroke-width="2.4">
+    <path d="M140 60 L320 50"/><path d="M140 60 L110 190"/><path d="M320 50 L500 70"/><path d="M320 50 L300 200"/>
+    <path d="M110 190 L300 200"/><path d="M500 70 L520 210"/><path d="M300 200 L520 210"/>
+  </g>
+  <g font-size="12" font-weight="800" fill="#ff5a5f">
+    <text x="220" y="45">50</text><text x="102" y="130">60</text><text x="405" y="50">95</text><text x="318" y="130">110</text>
+    <text x="195" y="212">80</text><text x="520" y="140">120</text><text x="400" y="222">200</text>
+  </g>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="140" cy="60" r="26" fill="#3a86ff"/><text x="140" y="65">0</text>
+    <circle cx="320" cy="50" r="26" fill="#06a77d"/><text x="320" y="55">1</text>
+    <circle cx="500" cy="70" r="26" fill="#3a86ff"/><text x="500" y="75">2</text>
+    <circle cx="110" cy="190" r="26" fill="#3a86ff"/><text x="110" y="195">3</text>
+    <circle cx="300" cy="200" r="26" fill="#3a86ff"/><text x="300" y="205">4</text>
+    <circle cx="520" cy="210" r="26" fill="#3a86ff"/><text x="520" y="215">5</text>
+  </g>
+  <g font-size="11.5" class="svg-ink2" fill="#4a5468" text-anchor="middle">
+    <text x="140" y="24">Gulmarg</text><text x="320" y="16">Srinagar</text><text x="500" y="36">Sonamarg</text>
+    <text x="110" y="236">Baramulla</text><text x="300" y="246">Anantnag</text><text x="520" y="256">Pahalgam</text>
+  </g>
+</svg>
+<figcaption><b>Figure 23.1</b> 6 vertices, 7 undirected weighted edges (distances in km are illustrative). Srinagar (1) has degree 3.</figcaption>
+</figure>
+
+<h2>Storing a graph</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th></th><th>Adjacency matrix</th><th>Adjacency list</th></tr>
+  <tr><td>idea</td><td><code>adj[u][v]</code> = weight of edge u–v, or 0</td><td>for each vertex, a list of (neighbour, weight)</td></tr>
+  <tr><td>memory</td><td>O(V²)</td><td>O(V + E)</td></tr>
+  <tr><td>is there an edge u–v?</td><td><b>O(1)</b></td><td>O(degree of u)</td></tr>
+  <tr><td>visit all neighbours of u</td><td>O(V)</td><td><b>O(degree of u)</b></td></tr>
+  <tr><td>best for</td><td>small or dense graphs</td><td>large sparse graphs (roads, social networks)</td></tr>
+</table></div>
+<p>Most real graphs are <b>sparse</b> (each city has a few roads, not roads to every other city), so adjacency lists are the usual choice. A compact way to build them in C, without a linked list per vertex, is to store all edges in arrays and link them by index:</p>
+
+<figure class="code" data-file="graph.h"><script type="text/x-c">
+#ifndef GRAPH_H
+#define GRAPH_H
+
+#define MAXV 100
+#define MAXE 1000
+
+// Adjacency lists stored in arrays: for vertex u, its edges are
+// first[u], next[first[u]], next[next[first[u]]], ... until -1.
+typedef struct {
+    int nv, ne;
+    int first[MAXV];
+    int to[MAXE], weight[MAXE], next[MAXE];
+} Graph;
+
+static inline void graph_init(Graph *g, int nv)
+{
+    g->nv = nv;
+    g->ne = 0;
+    for (int i = 0; i < nv; i++) g->first[i] = -1;
+}
+
+static inline void add_edge(Graph *g, int u, int v, int w)     // directed u -> v
+{
+    g->to[g->ne] = v;
+    g->weight[g->ne] = w;
+    g->next[g->ne] = g->first[u];
+    g->first[u] = g->ne++;
+}
+
+static inline void add_undirected(Graph *g, int u, int v, int w)
+{
+    add_edge(g, u, v, w);
+    add_edge(g, v, u, w);
+}
+
+#endif
+</script></figure>
+
+<h2>Breadth-first search (BFS)</h2>
+<p>BFS explores in <b>waves</b>: first the start vertex, then all its neighbours, then their unvisited neighbours, and so on, using a <b>queue</b> (Chapter 20). Because it reaches vertices in order of the number of edges from the start, BFS gives the <b>fewest-edges path</b> in an unweighted graph: the minimum number of bus changes, the degrees of separation between two people, the shortest path in a maze.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="g23b">
+  <title id="g23b">BFS waves from Gulmarg: level 0 Gulmarg, level 1 Srinagar and Baramulla, level 2 Sonamarg and Anantnag, level 3 Pahalgam</title>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="70" width="110" height="44" rx="10" fill="#ff5a5f"/><text x="75" y="97">0 Gulmarg</text>
+    <rect x="170" y="40" width="120" height="40" rx="10" fill="#ff9f1c"/><text x="230" y="65">1 Srinagar</text>
+    <rect x="170" y="104" width="120" height="40" rx="10" fill="#ff9f1c"/><text x="230" y="129">3 Baramulla</text>
+    <rect x="330" y="40" width="120" height="40" rx="10" fill="#06a77d"/><text x="390" y="65">2 Sonamarg</text>
+    <rect x="330" y="104" width="120" height="40" rx="10" fill="#06a77d"/><text x="390" y="129">4 Anantnag</text>
+    <rect x="490" y="70" width="130" height="44" rx="10" fill="#3a86ff"/><text x="555" y="97">5 Pahalgam</text>
+  </g>
+  <g font-size="12" font-weight="800" text-anchor="middle"><text x="75" y="170" fill="#ff5a5f">level 0</text><text x="230" y="170" fill="#ff9f1c">level 1</text><text x="390" y="170" fill="#06a77d">level 2</text><text x="555" y="170" fill="#3a86ff">level 3</text></g>
+  <text x="320" y="194" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">The queue always holds the current wave followed by the start of the next one.</text>
+</svg>
+<figcaption><b>Figure 23.2</b> BFS from Gulmarg visits vertices level by level.</figcaption>
+</figure>
+
+<figure class="code" data-file="bfs_dfs.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include "graph.h"
+
+const char *names[] = {"Gulmarg", "Srinagar", "Sonamarg", "Baramulla", "Anantnag", "Pahalgam"};
+
+void bfs(const Graph *g, int start, int dist[], int parent[])
+{
+    int queue[MAXV], head = 0, tail = 0;
+    for (int i = 0; i < g->nv; i++) { dist[i] = -1; parent[i] = -1; }
+    dist[start] = 0;
+    queue[tail++] = start;
+    while (head < tail) {
+        int u = queue[head++];
+        for (int e = g->first[u]; e != -1; e = g->next[e]) {
+            int v = g->to[e];
+            if (dist[v] == -1) {             // not seen yet
+                dist[v] = dist[u] + 1;
+                parent[v] = u;
+                queue[tail++] = v;
+            }
+        }
+    }
+}
+
+void print_path(const int parent[], int v)
+{
+    if (parent[v] != -1) {
+        print_path(parent, parent[v]);
+        printf(" -> ");
+    }
+    printf("%s", names[v]);
+}
+
+void dfs(const Graph *g, int u, bool seen[])
+{
+    seen[u] = true;
+    printf(" %s", names[u]);
+    for (int e = g->first[u]; e != -1; e = g->next[e]) {
+        if (!seen[g->to[e]]) dfs(g, g->to[e], seen);
+    }
+}
+
+int main(void)
+{
+    Graph g;
+    graph_init(&g, 6);
+    // added in reverse so that each vertex's list comes out in increasing order
+    add_undirected(&g, 4, 5, 200); add_undirected(&g, 2, 5, 120); add_undirected(&g, 3, 4, 80);
+    add_undirected(&g, 1, 4, 110); add_undirected(&g, 1, 2, 95);  add_undirected(&g, 0, 3, 60);
+    add_undirected(&g, 0, 1, 50);
+
+    int dist[MAXV], parent[MAXV];
+    bfs(&g, 0, dist, parent);
+    for (int v = 0; v < 6; v++) {
+        printf("%-9s %d hop(s): ", names[v], dist[v]);
+        print_path(parent, v);
+        printf("\n");
+    }
+
+    bool seen[MAXV] = {false};
+    printf("DFS from Gulmarg:");
+    dfs(&g, 0, seen);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output (cc bfs_dfs.c, with graph.h in the same folder)</figcaption><pre>Gulmarg   0 hop(s): Gulmarg
+Srinagar  1 hop(s): Gulmarg -> Srinagar
+Sonamarg  2 hop(s): Gulmarg -> Srinagar -> Sonamarg
+Baramulla 1 hop(s): Gulmarg -> Baramulla
+Anantnag  2 hop(s): Gulmarg -> Srinagar -> Anantnag
+Pahalgam  3 hop(s): Gulmarg -> Srinagar -> Sonamarg -> Pahalgam
+DFS from Gulmarg: Gulmarg Srinagar Sonamarg Pahalgam Anantnag Baramulla</pre></figure>
+
+<h2>Depth-first search (DFS)</h2>
+<p>DFS goes <b>as deep as possible</b> along one path before backing up, like exploring a maze by always taking the first unexplored corridor and returning when you hit a dead end. Recursion gives you the stack for free (or use an explicit stack from Chapter 20 for very deep graphs). DFS is the engine behind cycle detection, topological sorting, finding connected components, solving puzzles and backtracking.</p>
+<div class="box tip"><b>The visited array</b><p>Both searches mark vertices as visited the <b>first</b> time they meet them. Without that, a graph with a cycle would make the search run forever. Each vertex is processed once and each edge looked at a constant number of times: BFS and DFS both run in <b>O(V + E)</b>.</p></div>
+
+<h3>Connected components</h3>
+<p>Start a DFS from every vertex that is not yet visited; each start discovers one <b>connected component</b> (a group of vertices that can reach each other). This counts islands in a grid, separate friend circles, or networks that are cut off from each other.</p>
+<figure class="code" data-file="components.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include "graph.h"
+
+void mark(const Graph *g, int u, int comp[], int id)
+{
+    comp[u] = id;
+    for (int e = g->first[u]; e != -1; e = g->next[e]) {
+        if (comp[g->to[e]] == -1) mark(g, g->to[e], comp, id);
+    }
+}
+
+int main(void)
+{
+    Graph g;
+    graph_init(&g, 8);
+    add_undirected(&g, 0, 1, 1); add_undirected(&g, 1, 2, 1);      // group {0,1,2}
+    add_undirected(&g, 3, 4, 1);                                     // group {3,4}
+    add_undirected(&g, 5, 6, 1); add_undirected(&g, 6, 7, 1); add_undirected(&g, 7, 5, 1);   // a triangle
+
+    int comp[MAXV];
+    for (int i = 0; i < g.nv; i++) comp[i] = -1;
+    int count = 0;
+    for (int v = 0; v < g.nv; v++) {
+        if (comp[v] == -1) mark(&g, v, comp, count++);
+    }
+    printf("%d components:", count);
+    for (int v = 0; v < g.nv; v++) printf(" %d->%c", v, 'A' + comp[v]);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 components: 0->A 1->A 2->A 3->B 4->B 5->C 6->C 7->C</pre></figure>
+
+<h3>Topological sort: an order that respects dependencies</h3>
+<p>In a <b>directed acyclic graph</b> (DAG), such as “course A must come before course B”, a <b>topological order</b> lists every vertex before all the vertices that depend on it. Kahn's algorithm repeatedly takes a vertex with no remaining prerequisites (in-degree 0), using a queue. If some vertices are never taken, the graph has a cycle: an impossible set of prerequisites.</p>
+<figure class="code" data-file="topo.c"><script type="text/x-c">
+#include <stdio.h>
+#include "graph.h"
+
+int main(void)
+{
+    const char *course[] = {"Programming in C", "Discrete Maths", "Data Structures",
+                            "Algorithms", "Operating Systems", "Computer Networks"};
+    Graph g;
+    graph_init(&g, 6);
+    add_edge(&g, 0, 2, 1);    // C before Data Structures
+    add_edge(&g, 1, 3, 1);    // Discrete Maths before Algorithms
+    add_edge(&g, 2, 3, 1);    // Data Structures before Algorithms
+    add_edge(&g, 2, 4, 1);    // Data Structures before OS
+    add_edge(&g, 4, 5, 1);    // OS before Networks
+
+    int indeg[MAXV] = {0};
+    for (int u = 0; u < g.nv; u++)
+        for (int e = g.first[u]; e != -1; e = g.next[e]) indeg[g.to[e]]++;
+
+    int queue[MAXV], head = 0, tail = 0, taken = 0;
+    for (int u = 0; u < g.nv; u++) if (indeg[u] == 0) queue[tail++] = u;
+    while (head < tail) {
+        int u = queue[head++];
+        printf("%d. %s\n", ++taken, course[u]);
+        for (int e = g.first[u]; e != -1; e = g.next[e]) {
+            if (--indeg[g.to[e]] == 0) queue[tail++] = g.to[e];
+        }
+    }
+    if (taken < g.nv) printf("cycle: no valid order!\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1. Programming in C
+2. Discrete Maths
+3. Data Structures
+4. Operating Systems
+5. Algorithms
+6. Computer Networks</pre></figure>
+
+<h2>Shortest paths with weights: Dijkstra</h2>
+<p>BFS counts edges, but roads have lengths. <b>Dijkstra's algorithm</b> finds the shortest total distance from a start vertex to all others, as long as no weight is negative. Keep a tentative distance for every vertex (∞ at first, 0 for the start). Repeatedly pick the unfinished vertex with the smallest distance, mark it finished, and <b>relax</b> its edges: if going through it gives a neighbour a shorter distance, update that neighbour.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 150" role="img" aria-labelledby="g23c">
+  <title id="g23c">Relaxing an edge: dist[v] becomes min of dist[v] and dist[u] plus w</title>
+  <g font-size="14" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="120" cy="70" r="34" fill="#06a77d"/><text x="120" y="66">u</text><text x="120" y="84" font-size="11">dist 50</text>
+    <circle cx="380" cy="70" r="34" fill="#3a86ff"/><text x="380" y="66">v</text><text x="380" y="84" font-size="11">dist 210</text>
+  </g>
+  <path d="M156 70 H342" stroke="#ff5a5f" stroke-width="3"/>
+  <text x="250" y="60" text-anchor="middle" font-size="13" font-weight="800" fill="#ff5a5f">w = 110</text>
+  <g font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="440" y="50">50 + 110 = 160 &lt; 210</text>
+    <text x="440" y="74" font-weight="800" fill="#06a77d">→ dist[v] = 160</text>
+    <text x="440" y="98">→ parent[v] = u</text>
+  </g>
+  <text x="320" y="140" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">“Relaxation”: a shorter route through u replaces the old estimate for v.</text>
+</svg>
+<figcaption><b>Figure 23.3</b> One relaxation step.</figcaption>
+</figure>
+
+<figure class="code" data-file="dijkstra.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+#include <limits.h>
+#include "graph.h"
+
+const char *names[] = {"Gulmarg", "Srinagar", "Sonamarg", "Baramulla", "Anantnag", "Pahalgam"};
+
+// Simple O(V^2) version: fine for small graphs. A binary heap makes it O(E log V).
+void dijkstra(const Graph *g, int src, int dist[], int parent[])
+{
+    bool done[MAXV] = {false};
+    for (int i = 0; i < g->nv; i++) { dist[i] = INT_MAX; parent[i] = -1; }
+    dist[src] = 0;
+    for (int round = 0; round < g->nv; round++) {
+        int u = -1;
+        for (int i = 0; i < g->nv; i++) {               // closest unfinished vertex
+            if (!done[i] && dist[i] != INT_MAX && (u == -1 || dist[i] < dist[u])) u = i;
+        }
+        if (u == -1) break;                             // the rest is unreachable
+        done[u] = true;
+        for (int e = g->first[u]; e != -1; e = g->next[e]) {
+            int v = g->to[e], nd = dist[u] + g->weight[e];
+            if (nd < dist[v]) { dist[v] = nd; parent[v] = u; }    // relax
+        }
+    }
+}
+
+void print_route(const int parent[], int v)
+{
+    if (parent[v] != -1) { print_route(parent, parent[v]); printf(" -> "); }
+    printf("%s", names[v]);
+}
+
+int main(void)
+{
+    Graph g;
+    graph_init(&g, 6);
+    add_undirected(&g, 0, 1, 50);  add_undirected(&g, 0, 3, 60);  add_undirected(&g, 1, 2, 95);
+    add_undirected(&g, 1, 4, 110); add_undirected(&g, 3, 4, 80);  add_undirected(&g, 2, 5, 120);
+    add_undirected(&g, 4, 5, 200);
+
+    int dist[MAXV], parent[MAXV];
+    dijkstra(&g, 0, dist, parent);
+    for (int v = 1; v < 6; v++) {
+        printf("%-9s %3d km: ", names[v], dist[v]);
+        print_route(parent, v);
+        printf("\n");
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Srinagar   50 km: Gulmarg -> Srinagar
+Sonamarg  145 km: Gulmarg -> Srinagar -> Sonamarg
+Baramulla  60 km: Gulmarg -> Baramulla
+Anantnag  140 km: Gulmarg -> Baramulla -> Anantnag
+Pahalgam  265 km: Gulmarg -> Srinagar -> Sonamarg -> Pahalgam</pre></figure>
+<p>Compare with BFS: to Anantnag, BFS chose Srinagar (2 hops, 160 km), but Dijkstra found the shorter road via Baramulla (2 hops, 140 km). Google Maps solves the same problem on a graph with hundreds of millions of vertices, using faster variants of these ideas.</p>
+
+<div class="box desi"><b>Exam corner: which algorithm?</b><p><b>Unweighted shortest path</b>: BFS, O(V + E). <b>Non-negative weights</b>: Dijkstra, O(E log V) with a heap. <b>Negative weights</b>: Bellman-Ford, O(VE). <b>All pairs</b>: Floyd-Warshall, O(V³). <b>Minimum spanning tree</b> (cheapest way to connect all vertices): Kruskal or Prim. <b>Order with dependencies</b>: topological sort.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Draw the adjacency matrix of Figure 23.1 (weights as entries). How many non-zero entries does it have, and why is it symmetric?
+    <details class="ans"><summary>Show answer</summary><p>14 non-zero entries: each of the 7 undirected edges appears twice, as <code>adj[u][v]</code> and <code>adj[v][u]</code>, which is exactly why the matrix is symmetric.</p></details></li>
+  <li><span class="lvl e">EASY</span> In which order does BFS from Baramulla (3) visit the vertices?
+    <details class="ans"><summary>Show answer</summary><p>Baramulla, Gulmarg, Anantnag, Srinagar, Pahalgam, Sonamarg (neighbours in increasing index order: 3 → {0, 4}; 0 → {1}; 4 → {1 seen, 5}; 1 → {2}).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the islands in a grid of '1' (land) and '0' (water), where land connects up, down, left and right (LeetCode 200).
+    <details class="ans"><summary>Show answer</summary><p>Treat each cell as a vertex with up to 4 neighbours. Scan the grid; for every '1' not yet visited, increase the count and run DFS/BFS that turns the whole island to '0' (or marks it visited). O(rows × cols).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Modify <code>topo.c</code> by adding the edge “Computer Networks before Programming in C”. What does the program print, and why?
+    <details class="ans"><summary>Show answer</summary><p>Now C → DS → OS → Networks → C is a cycle, so none of those four ever reaches in-degree 0. Only Discrete Maths is printed, then <code>cycle: no valid order!</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Why does Dijkstra fail with negative edge weights? Give a 3-vertex example.
+    <details class="ans"><summary>Show answer</summary><p>Edges A→B (2), A→C (5), C→B (−4). Dijkstra finishes B first with distance 2, but the true shortest distance is 5 − 4 = 1 via C. Once a vertex is marked finished it is never updated, which is only correct if later paths cannot get shorter, i.e. no negative edges.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A graph = vertices + edges (directed or not, weighted or not). Store sparse graphs as adjacency lists.</li>
+    <li>BFS (queue) explores in levels and finds fewest-edge paths; DFS (recursion/stack) goes deep first.</li>
+    <li>Both run in O(V + E) with a visited array.</li>
+    <li>DFS from each unvisited vertex finds connected components; Kahn's algorithm gives a topological order or detects a cycle.</li>
+    <li>Dijkstra finds shortest weighted paths when weights are non-negative.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

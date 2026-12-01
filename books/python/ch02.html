@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Values, Types and Names · Python, Clearly</title>
+  <meta name="description" content="Chapter 2 of Python, Clearly: int, float, str, bool and None, names that point to objects, dynamic typing, conversions and the arithmetic operators." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#3776ab;--c2:#2ec4b6">
+  <div class="part">Part I · Foundations · Chapter 2</div>
+  <h1>Values, Types and Names</h1>
+  <p>In C a variable is a box. In Python a variable is a <b>name tag</b> tied to an object. This one difference explains how assignment, copying and function calls behave in Python.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use the built-in types <code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code> and <code>None</code>;</li>
+    <li>picture names pointing to objects, and understand dynamic typing;</li>
+    <li>convert between types and check a value's type;</li>
+    <li>use every arithmetic and comparison operator, including <code>//</code>, <code>%</code> and <code>**</code>.</li>
+  </ul>
+</div>
+
+<h2>The basic types</h2>
+<figure class="code" data-file="types.py"><script type="text/x-python">
+count = 62              # int: whole numbers of ANY size
+cgpa = 8.75             # float: decimal numbers (IEEE 754 double, like C's double)
+name = "Ram"            # str: text
+passed = True           # bool: True or False
+nothing = None          # NoneType: "no value"
+
+for value in (count, cgpa, name, passed, nothing):
+    print(repr(value), "has type", type(value).__name__)
+
+print(2 ** 64)                      # no overflow, ever
+print(0.1 + 0.2)                    # floats are approximate, exactly as in C
+print(isinstance(count, int), isinstance(cgpa, (int, float)))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>62 has type int
+8.75 has type float
+'Ram' has type str
+True has type bool
+None has type NoneType
+18446744073709551616
+0.30000000000000004
+True True</pre></figure>
+
+<h2>Names point to objects</h2>
+<p>In Python <b>everything is an object</b>: numbers, strings, lists, even functions. An assignment <code>x = 42</code> does two things: it creates (or finds) an object <code>42</code>, and it ties the <b>name</b> <code>x</code> to it. The name has no type of its own; the <b>object</b> has a type. That is what <b>dynamic typing</b> means: the same name can later point to an object of a different type.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="py2a">
+  <title id="py2a">Names x and y both point to the same int object 42; after x = "hi", x points to a str object</title>
+  <defs><marker id="py2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3776ab"/></marker></defs>
+  <text x="140" y="24" text-anchor="middle" font-size="13" font-weight="800" fill="#7a8396">NAMES</text>
+  <text x="460" y="24" text-anchor="middle" font-size="13" font-weight="800" fill="#7a8396">OBJECTS (on the heap)</text>
+  <g font-family="monospace" font-size="18" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="90" y="50" width="100" height="40" rx="20" fill="#3776ab"/><text x="140" y="76">x</text>
+    <rect x="90" y="120" width="100" height="40" rx="20" fill="#3776ab"/><text x="140" y="146">y</text>
+    <rect x="380" y="70" width="160" height="70" rx="12" fill="#ffb400"/><text x="460" y="102">42</text>
+    <rect x="380" y="170" width="160" height="60" rx="12" fill="#2ec4b6"/><text x="460" y="206">"hi"</text>
+  </g>
+  <g font-size="11.5" fill="#fff" text-anchor="middle" font-weight="700"><text x="460" y="124">type int</text><text x="460" y="223">type str</text></g>
+  <g stroke="#3776ab" stroke-width="2.5" fill="none" marker-end="url(#py2m)">
+    <path d="M192 140 C280 140 300 120 376 112"/>
+    <path d="M192 70 C280 70 300 200 376 196"/>
+  </g>
+  <path d="M192 66 C280 50 320 80 376 92" stroke="#7a8396" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="20" y="200" font-family="monospace">x = 42</text>
+    <text x="20" y="218" font-family="monospace">y = x      # same object</text>
+    <text x="20" y="236" font-family="monospace">x = "hi"   # x moves; y stays</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.1</b> Assignment never copies an object; it only moves a name tag. The dashed arrow is the old link of <code>x</code>.</figcaption>
+</figure>
+
+<figure class="code" data-file="names.py"><script type="text/x-python">
+x = 42
+y = x                      # y now names the same object as x
+print(x, y, x is y)        # "is" asks: same object?
+x = "hi"                   # x is re-tied to a new object; y is untouched
+print(x, y)
+print(type(x).__name__, type(y).__name__)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>42 42 True
+hi 42
+str int</pre></figure>
+<div class="box note"><b>Mutable and immutable</b><p>Numbers, strings, booleans and tuples are <b>immutable</b>: the object itself can never change, so sharing it is always safe. Lists, dictionaries and sets are <b>mutable</b>: if two names share one list and you change the list through one name, the other name sees the change. Chapter 6 shows this with diagrams; it is the most important idea in Python for avoiding bugs.</p></div>
+
+<h2>Operators</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Operator</th><th>Meaning</th><th>Example</th><th>Result</th></tr>
+  <tr><td><code>+ - *</code></td><td>add, subtract, multiply</td><td><code>7 * 3</code></td><td>21</td></tr>
+  <tr><td><code>/</code></td><td><b>true</b> division, always a float</td><td><code>7 / 2</code></td><td>3.5</td></tr>
+  <tr><td><code>//</code></td><td>floor division (rounds <b>down</b>)</td><td><code>7 // 2</code>, <code>-7 // 2</code></td><td>3, −4</td></tr>
+  <tr><td><code>%</code></td><td>remainder (sign of the right operand)</td><td><code>7 % 3</code>, <code>-7 % 3</code></td><td>1, 2</td></tr>
+  <tr><td><code>**</code></td><td>power</td><td><code>2 ** 10</code></td><td>1024</td></tr>
+  <tr><td><code>== != &lt; &gt; &lt;= &gt;=</code></td><td>comparisons (chainable!)</td><td><code>0 &lt; x &lt; 10</code></td><td>True / False</td></tr>
+  <tr><td><code>and or not</code></td><td>logic (short-circuit)</td><td><code>x &gt; 0 and y &gt; 0</code></td><td>True / False</td></tr>
+</table></div>
+<figure class="code" data-file="operators.py"><script type="text/x-python">
+print(17 // 5, 17 % 5, divmod(17, 5))     # quotient and remainder together
+print(-17 // 5, -17 % 5)                  # floor, not truncation (C gives -3 and -2)
+x = 7
+print(0 < x < 10, 10 < x < 20)            # chained comparison, works like maths
+print(round(2.675, 2), round(3.5), round(4.5))   # floats and "banker's rounding"
+total = 0
+total += 5                                # augmented assignment (no ++ in Python)
+total *= 3
+print(total)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 2 (3, 2)
+-4 3
+True False
+2.67 4 4
+15</pre></figure>
+<div class="box warn"><b>Watch out: Python is not C here</b><p><code>-7 // 2</code> is −4 in Python (it rounds toward minus infinity), but <code>-7 / 2</code> is −3 in C. <code>round</code> rounds halves to the <b>even</b> number, and <code>round(2.675, 2)</code> gives 2.67 because 2.675 is really stored as 2.67499999…. There is no <code>++</code>: write <code>i += 1</code>.</p></div>
+
+<h2>Converting between types</h2>
+<figure class="code" data-file="convert.py"><script type="text/x-python">
+print(int("42") + 1, float("2.5") * 2, str(99) + "!")
+print(int(3.99), int(-3.99))          # int() truncates toward zero
+print(int("ff", 16), int("1010", 2))  # other bases
+print(bin(10), hex(255), oct(8))
+print(bool(0), bool(42), bool(""), bool("no"), bool([]), bool(None))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>43 5.0 99!
+3 -3
+255 10
+0b1010 0xff 0o10
+False True False True False False</pre></figure>
+<p>The last line shows <b>truthiness</b>: zero, empty strings, empty collections and <code>None</code> count as false; everything else is true. So <code>if name:</code> means “if name is not empty”.</p>
+
+<h2>Names: rules and style</h2>
+<ul>
+  <li>Letters, digits and <code>_</code>, not starting with a digit; case-sensitive.</li>
+  <li>Use <code>snake_case</code> for variables and functions, <code>UPPER_CASE</code> for constants (<code>MAX_MARKS = 100</code>; Python does not enforce it), <code>CamelCase</code> for classes.</li>
+  <li>Do not shadow built-ins: naming a variable <code>list</code>, <code>str</code>, <code>sum</code> or <code>input</code> hides the built-in function.</li>
+  <li>Multiple assignment and swapping are built in: <code>a, b = 1, 2</code> and <code>a, b = b, a</code>.</li>
+</ul>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Predict: <code>10 / 4</code>, <code>10 // 4</code>, <code>10 % 4</code>, <code>-10 // 4</code>, <code>2 ** 0.5</code>.
+    <details class="ans"><summary>Show answer</summary><p>2.5, 2, 2, −3, 1.4142135623730951.</p></details></li>
+  <li><span class="lvl e">EASY</span> Swap two variables without a temporary.
+    <details class="ans"><summary>Show answer</summary><p><code>a, b = b, a</code> — Python builds the tuple <code>(b, a)</code> first, then unpacks it.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Convert 3725 seconds to hours, minutes and seconds using <code>divmod</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="hms.py"><script type="text/x-python">
+seconds = 3725
+h, rest = divmod(seconds, 3600)
+m, s = divmod(rest, 60)
+print(f"{h}h {m}m {s}s")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1h 2m 5s</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why does <code>0.1 + 0.2 == 0.3</code> give <code>False</code>, and how do you compare correctly?
+    <details class="ans"><summary>Show answer</summary><p>Binary floats cannot store 0.1, 0.2 or 0.3 exactly. Use <code>math.isclose(0.1 + 0.2, 0.3)</code>, or <code>abs(a - b) &lt; 1e-9</code>. For money, use integers (paise) or <code>decimal.Decimal</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Core types: <code>int</code> (unlimited size), <code>float</code>, <code>str</code>, <code>bool</code>, <code>None</code>.</li>
+    <li>Variables are names pointing to objects; the object has the type (dynamic typing). Assignment never copies.</li>
+    <li><code>/</code> is true division, <code>//</code> floors, <code>%</code> follows the divisor's sign, <code>**</code> is power, comparisons chain.</li>
+    <li>Convert with <code>int()</code>, <code>float()</code>, <code>str()</code>, <code>bool()</code>; empty and zero values are falsy.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

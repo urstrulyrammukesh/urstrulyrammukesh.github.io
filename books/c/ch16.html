@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>16. Files and Streams · C, Clearly</title>
+  <meta name="description" content="Chapter 16 of C, Clearly: fopen modes, reading and writing text files, CSV parsing, binary files with fread and fwrite, fseek and ftell, error handling with perror and the goto cleanup pattern." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="16">
+<main class="chapter">
+
+<header class="ch-head" data-num="16" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Building Real Programs · Chapter 16</div>
+  <h1>Files and Streams</h1>
+  <p>Data that matters must survive after the program ends. Files are streams just like <code>stdin</code> and <code>stdout</code>, so everything from Chapter 6 carries over, plus opening, checking and closing.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>open files with the right mode and always check for failure;</li>
+    <li>write and read text files, including a small CSV file;</li>
+    <li>store records in binary files with a format you control;</li>
+    <li>move around a file with <code>fseek</code> and <code>ftell</code>;</li>
+    <li>handle errors cleanly and never leak an open file.</li>
+  </ul>
+</div>
+
+<h2>Opening and closing</h2>
+<p><code>FILE *fopen(const char *path, const char *mode)</code> opens a file and returns a <b>stream</b> (a <code>FILE *</code>), or <code>NULL</code> if it fails: the file does not exist, you lack permission, the disk is full. Always check. When you are done, <code>fclose</code> flushes buffered data and releases the file.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Mode</th><th>Meaning</th><th>If the file exists</th><th>If it does not</th></tr>
+  <tr><td><code>"r"</code></td><td>read</td><td>read from the start</td><td>fails (<code>NULL</code>)</td></tr>
+  <tr><td><code>"w"</code></td><td>write</td><td><b>erased</b> (truncated to 0)</td><td>created</td></tr>
+  <tr><td><code>"a"</code></td><td>append</td><td>writes go to the end</td><td>created</td></tr>
+  <tr><td><code>"r+"</code></td><td>read and write</td><td>kept</td><td>fails</td></tr>
+  <tr><td><code>"w+"</code></td><td>read and write</td><td>erased</td><td>created</td></tr>
+  <tr><td><code>"wx"</code></td><td>write, exclusive (C11)</td><td>fails: protects existing files</td><td>created</td></tr>
+</table></div>
+<p>Add <code>b</code> (<code>"rb"</code>, <code>"wb"</code>) for <b>binary</b> files. On Linux and macOS it changes nothing; on Windows, text mode converts <code>\n</code> to <code>\r\n</code>, which would corrupt binary data.</p>
+<div class="box danger"><b>Danger: "w" erases first</b><p>Opening a file with <code>"w"</code> deletes its contents immediately, before you write a single byte. Opening your only copy of important data with <code>"w"</code> by mistake destroys it. Use <code>"a"</code> to add, or <code>"wx"</code> when the file must not already exist.</p></div>
+
+<h2>Writing and reading text</h2>
+<p>Every stdio function has a file version: <code>fprintf</code>, <code>fputs</code>, <code>fputc</code> for writing; <code>fgets</code>, <code>fscanf</code>, <code>fgetc</code> for reading.</p>
+<figure class="code" data-file="notes.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    FILE *out = fopen("notes.txt", "w");
+    if (out == NULL) {
+        perror("notes.txt");                 // prints the reason, e.g. "Permission denied"
+        return 1;
+    }
+    fprintf(out, "C, Clearly - reading notes\n");
+    for (int ch = 1; ch <= 3; ch++) {
+        fprintf(out, "chapter %d: done\n", ch);
+    }
+    fclose(out);
+
+    FILE *in = fopen("notes.txt", "r");
+    if (in == NULL) {
+        perror("notes.txt");
+        return 1;
+    }
+    char line[100];
+    int n = 0;
+    while (fgets(line, sizeof line, in) != NULL) {
+        line[strcspn(line, "\n")] = '\0';
+        printf("%d| %s\n", ++n, line);
+    }
+    fclose(in);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1| C, Clearly - reading notes
+2| chapter 1: done
+3| chapter 2: done
+4| chapter 3: done</pre></figure>
+<p><code>perror(prefix)</code> prints your message followed by a description of the last error (stored in <code>errno</code> by the failing function). It is the quickest way to make file errors understandable.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="f16a">
+  <title id="f16a">Program writes into a buffer in memory which is flushed to the file on disk</title>
+  <defs><marker id="f16m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <rect x="20" y="60" width="150" height="70" rx="12" fill="#8338ec"/>
+  <text x="95" y="92" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">your program</text>
+  <text x="95" y="112" text-anchor="middle" fill="#fff" font-size="12" font-family="monospace">fprintf(out, …)</text>
+  <rect x="245" y="50" width="160" height="90" rx="12" fill="#3a86ff"/>
+  <text x="325" y="78" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">FILE buffer</text>
+  <text x="325" y="100" text-anchor="middle" fill="#fff" font-size="12">(in memory,</text>
+  <text x="325" y="118" text-anchor="middle" fill="#fff" font-size="12">a few KB)</text>
+  <rect x="480" y="60" width="140" height="70" rx="12" fill="#06a77d"/>
+  <text x="550" y="92" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">notes.txt</text>
+  <text x="550" y="112" text-anchor="middle" fill="#fff" font-size="12">on disk</text>
+  <path d="M172 95 H241" stroke="#4a5468" stroke-width="2" marker-end="url(#f16m)"/>
+  <path d="M407 95 H476" stroke="#4a5468" stroke-width="2" marker-end="url(#f16m)"/>
+  <text x="441" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4a5468">flush</text>
+  <text x="320" y="176" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">Flushes happen when the buffer fills, on fflush(), and on fclose() — so a crash before fclose can lose data.</text>
+</svg>
+<figcaption><b>Figure 16.1</b> Streams are buffered: many small writes become one big, fast write to the disk.</figcaption>
+</figure>
+
+<h2>A small CSV file</h2>
+<p>CSV (comma-separated values) files open in Excel and Google Sheets, so they are a practical format for marks and reports. Here the program writes a CSV, then reads it back and computes results.</p>
+<figure class="code" data-file="marks_csv.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    FILE *f = fopen("marks.csv", "w");
+    if (!f) { perror("marks.csv"); return 1; }
+    fprintf(f, "roll,name,c,maths,physics\n");
+    fprintf(f, "1,Aditi,91,88,79\n");
+    fprintf(f, "2,Bilal,64,72,58\n");
+    fprintf(f, "3,Chirag,85,95,90\n");
+    fclose(f);
+
+    f = fopen("marks.csv", "r");
+    if (!f) { perror("marks.csv"); return 1; }
+    char header[128];
+    if (!fgets(header, sizeof header, f)) { fclose(f); return 1; }   // skip the header line
+
+    int roll, c, m, p, best_total = -1;
+    char name[32], best[32] = "";
+    printf("%-8s %5s %7s\n", "name", "total", "percent");
+    while (fscanf(f, "%d,%31[^,],%d,%d,%d", &roll, name, &c, &m, &p) == 5) {
+        int total = c + m + p;
+        printf("%-8s %5d %6.1f%%\n", name, total, total / 3.0);
+        if (total > best_total) {
+            best_total = total;
+            snprintf(best, sizeof best, "%s", name);
+        }
+    }
+    if (ferror(f)) { perror("reading marks.csv"); }
+    fclose(f);
+    printf("topper: %s (%d)\n", best, best_total);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>name     total percent
+Aditi      258   86.0%
+Bilal      194   64.7%
+Chirag     270   90.0%
+topper: Chirag (270)</pre></figure>
+<p>The conversion <code>%31[^,]</code> reads up to 31 characters that are <b>not</b> commas: a <b>scanset</b>. The width prevents overflowing <code>name</code>. For messy real-world CSV (quoted fields, commas inside names), read each line with <code>fgets</code> and split it carefully, as in Chapter 8.</p>
+
+<h2>Binary files</h2>
+<p><code>fwrite(ptr, size, count, f)</code> copies raw bytes from memory to the file; <code>fread</code> copies them back. Binary files are compact and fast, but the bytes depend on the machine (sizes, padding, byte order: Chapters 9 and 11). Write each field explicitly in a fixed-size, fixed-order format, and the file stays readable everywhere.</p>
+<figure class="code" data-file="binary_records.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+typedef struct {
+    uint32_t roll;
+    char name[16];
+    uint16_t marks;
+} Record;
+
+// Fixed format: roll (4 bytes, little-endian), name (16 bytes), marks (2 bytes, little-endian)
+bool write_record(FILE *f, const Record *r)
+{
+    unsigned char b[22];
+    for (int i = 0; i < 4; i++) b[i] = (unsigned char)(r->roll >> (8 * i));
+    for (int i = 0; i < 16; i++) b[4 + i] = (unsigned char)r->name[i];
+    b[20] = (unsigned char)(r->marks & 0xFF);
+    b[21] = (unsigned char)(r->marks >> 8);
+    return fwrite(b, 1, sizeof b, f) == sizeof b;
+}
+
+bool read_record(FILE *f, Record *r)
+{
+    unsigned char b[22];
+    if (fread(b, 1, sizeof b, f) != sizeof b) return false;
+    r->roll = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    for (int i = 0; i < 16; i++) r->name[i] = (char)b[4 + i];
+    r->name[15] = '\0';
+    r->marks = (uint16_t)(b[20] | b[21] << 8);
+    return true;
+}
+
+int main(void)
+{
+    Record recs[] = {{101, "Aditi", 487}, {102, "Bilal", 412}, {103, "Chirag", 455}};
+
+    FILE *f = fopen("class.bin", "wb");
+    if (!f) { perror("class.bin"); return 1; }
+    for (int i = 0; i < 3; i++) {
+        if (!write_record(f, &recs[i])) { perror("write"); fclose(f); return 1; }
+    }
+    fclose(f);
+
+    f = fopen("class.bin", "rb");
+    if (!f) { perror("class.bin"); return 1; }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);                         // file size in bytes
+    printf("file is %ld bytes = %ld records\n", size, size / 22);
+
+    fseek(f, 2 * 22, SEEK_SET);                   // jump straight to record #3
+    Record r;
+    if (read_record(f, &r)) {
+        printf("third record: %u %s %u\n", (unsigned)r.roll, r.name, (unsigned)r.marks);
+    }
+    fclose(f);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>file is 66 bytes = 3 records
+third record: 103 Chirag 455</pre></figure>
+<p>Because every record has the same size, <code>fseek</code> can jump to record <i>k</i> at byte <code>k × 22</code> without reading the ones before it: <b>random access</b>, the idea behind databases. <code>SEEK_SET</code>, <code>SEEK_CUR</code> and <code>SEEK_END</code> measure from the start, the current position and the end.</p>
+
+<h2>Errors and cleanup</h2>
+<p>A function that opens several resources must release all of them on every path, including errors. The cleanest C pattern is a single exit with labels, the one accepted use of <code>goto</code>:</p>
+<figure class="code" data-file="copy_file.c"><script type="text/x-c">
+#include <stdio.h>
+
+// Copies src to dst. Returns 0 on success, -1 on any error.
+int copy_file(const char *src, const char *dst)
+{
+    int result = -1;
+    FILE *in = NULL, *out = NULL;
+    char buf[4096];
+    size_t n;
+
+    in = fopen(src, "rb");
+    if (!in) { perror(src); goto done; }
+    out = fopen(dst, "wb");
+    if (!out) { perror(dst); goto done; }
+
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n) { perror(dst); goto done; }
+    }
+    if (ferror(in)) { perror(src); goto done; }
+    result = 0;
+
+done:
+    if (out && fclose(out) != 0) { perror(dst); result = -1; }
+    if (in) fclose(in);
+    return result;
+}
+
+int main(void)
+{
+    FILE *f = fopen("original.txt", "w");
+    if (!f) return 1;
+    fputs("Kashmir ki kali\n", f);
+    fclose(f);
+
+    printf("copy 1: %s\n", copy_file("original.txt", "backup.txt") == 0 ? "ok" : "failed");
+    printf("copy 2: %s\n", copy_file("missing.txt", "x.txt") == 0 ? "ok" : "failed");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>copy 1: ok
+copy 2: failed</pre></figure>
+<p>The second copy also prints <code>missing.txt: No such file or directory</code>, but on <code>stderr</code>, so it does not appear in the output above. Notice that even <code>fclose</code> is checked for the output file: it is the moment the last buffered bytes reach the disk, and a full disk shows up there.</p>
+<div class="box warn"><b>Watch out: feof is not a loop condition</b><p><code>while (!feof(f)) { fgets(...); ... }</code> processes the last line twice, because <code>feof</code> only becomes true <b>after</b> a read has failed. Loop on the return value of the read function itself, as every example in this chapter does, and use <code>feof</code>/<code>ferror</code> afterwards to find out why reading stopped.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write a program that appends today's date and a message to <code>diary.txt</code> each time it runs, without erasing old entries.
+    <details class="ans"><summary>Show answer</summary><p>Open with <code>"a"</code>, check for <code>NULL</code>, <code>fprintf</code> the line, <code>fclose</code>. (The current date comes from <code>time</code> and <code>strftime</code> in <code>&lt;time.h&gt;</code>.)</p></details></li>
+  <li><span class="lvl e">EASY</span> Count the lines, words and characters of a file given on the command line (reuse <code>wc.c</code> from Chapter 6 with <code>fgetc</code>).
+    <details class="ans"><summary>Show answer</summary><p>Open <code>argv[1]</code> with <code>"r"</code>, replace <code>getchar()</code> by <code>fgetc(f)</code>, and close the file at the end. Check <code>argc == 2</code> first.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a program that reads <code>marks.csv</code> and writes <code>result.csv</code> with an extra column <code>grade</code> (A for ≥ 85% … F below 40%).
+    <details class="ans"><summary>Show answer</summary><p>Open both files, copy the header with <code>,grade</code> appended, then for each row parsed with <code>fscanf</code> compute the percentage and <code>fprintf</code> the original fields plus the grade. Close both and check errors.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>long file_size(const char *path)</code> using <code>fseek</code>/<code>ftell</code>, returning −1 on error.
+    <details class="ans"><summary>Show answer</summary><p><code>FILE *f = fopen(path, "rb"); if (!f) return -1; if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return -1; } long n = ftell(f); fclose(f); return n;</code></p></details></li>
+  <li><span class="lvl h">HARD</span> Add <code>update_marks(const char *path, int index, uint16_t marks)</code> that changes one record of <code>class.bin</code> in place (mode <code>"r+b"</code>) without rewriting the others.
+    <details class="ans"><summary>Show answer</summary><p>Open with <code>"r+b"</code>, <code>fseek(f, index * 22L + 20, SEEK_SET)</code>, write the two little-endian bytes of <code>marks</code> with <code>fwrite</code>, then <code>fclose</code>. Between a read and a write on the same stream, C requires an <code>fseek</code> (or <code>fflush</code>).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>fopen</code> returns <code>NULL</code> on failure: check it and use <code>perror</code>. <code>"w"</code> erases, <code>"a"</code> appends, add <code>b</code> for binary.</li>
+    <li>Text: <code>fprintf</code>/<code>fgets</code>/<code>fscanf</code>; loop on the read function's return value, not on <code>feof</code>.</li>
+    <li>Binary: <code>fwrite</code>/<code>fread</code> with a fixed, explicit byte format; fixed-size records allow <code>fseek</code> random access.</li>
+    <li>Streams are buffered; <code>fclose</code> flushes, so check it on output files.</li>
+    <li>Release every resource on every path; a single cleanup label keeps it simple.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

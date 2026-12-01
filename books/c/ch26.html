@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>26. Generic Code: Function Pointers and _Generic · C, Clearly</title>
+  <meta name="description" content="Chapter 26 of C, Clearly: function pointers, callbacks, dispatch tables, generic code with void pointers and memcpy, qsort and bsearch, variadic functions with stdarg.h, and _Generic type-generic macros." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="26">
+<main class="chapter">
+
+<header class="ch-head" data-num="26" style="--c1:#ff9f1c;--c2:#ff5a5f">
+  <div class="part">Part V · Modern and Systems C · Chapter 26</div>
+  <h1>Generic Code: Function Pointers and _Generic</h1>
+  <p>C has no classes or templates, yet the standard library sorts any type, and operating systems call your code back when an event happens. The tools: pointers to functions, <code>void *</code>, variadic functions and <code>_Generic</code>.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>declare, assign and call function pointers;</li>
+    <li>pass behaviour as an argument (callbacks) and build dispatch tables;</li>
+    <li>write functions that work on any type with <code>void *</code>, <code>memcpy</code>, <code>qsort</code> and <code>bsearch</code>;</li>
+    <li>write variadic functions with <code>&lt;stdarg.h&gt;</code>;</li>
+    <li>dispatch on a type at compile time with <code>_Generic</code>.</li>
+  </ul>
+</div>
+
+<h2>Functions have addresses too</h2>
+<p>The compiled code of a function lives in memory (the text segment, Chapter 15), so it has an address. A <b>function pointer</b> stores that address and lets you call the function through it. The declaration syntax mirrors the function's own signature, with <code>(*name)</code> in place of the name:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="f26a">
+  <title id="f26a">Reading the declaration int (*op)(int, int)</title>
+  <g font-family="monospace" font-size="28" font-weight="800">
+    <text x="40" y="70" fill="#3a86ff">int</text>
+    <text x="112" y="70" fill="#ff5a5f">(*op)</text>
+    <text x="232" y="70" fill="#06a77d">(int, int)</text>
+    <text x="400" y="70" fill="#1d2330" class="svg-ink">;</text>
+  </g>
+  <g font-size="13" font-weight="800">
+    <text x="40" y="104" fill="#3a86ff">returns int</text>
+    <text x="112" y="124" fill="#ff5a5f">op is a pointer…</text>
+    <text x="232" y="104" fill="#06a77d">…to a function taking two ints</text>
+  </g>
+  <text x="40" y="156" font-size="13" class="svg-ink2" fill="#4a5468">Without the parentheses, int *op(int, int) would declare a FUNCTION returning int *.</text>
+</svg>
+<figcaption><b>Figure 26.1</b> Read it from the name outwards: op is a pointer to a function (int, int) returning int.</figcaption>
+</figure>
+
+<figure class="code" data-file="fnptr_basics.c"><script type="text/x-c">
+#include <stdio.h>
+
+int add(int a, int b) { return a + b; }
+int sub(int a, int b) { return a - b; }
+int mul(int a, int b) { return a * b; }
+
+typedef int (*BinOp)(int, int);          // a name for "pointer to int(int,int)"
+
+int main(void)
+{
+    int (*op)(int, int) = add;           // a function name decays to its address
+    printf("op(7, 3) = %d\n", op(7, 3));
+    op = sub;
+    printf("op(7, 3) = %d\n", (*op)(7, 3));   // (*op)(...) and op(...) are the same
+
+    BinOp table[] = {add, sub, mul};
+    const char *names[] = {"add", "sub", "mul"};
+    for (int i = 0; i < 3; i++) {
+        printf("%s(6, 4) = %d\n", names[i], table[i](6, 4));
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>op(7, 3) = 10
+op(7, 3) = 4
+add(6, 4) = 10
+sub(6, 4) = 2
+mul(6, 4) = 24</pre></figure>
+<div class="box tip"><b>Use typedef</b><p>Function pointer types are hard to read, especially as parameters or return values. A <code>typedef</code> like <code>BinOp</code> makes the rest of the code clean: <code>BinOp pick(char symbol);</code> instead of <code>int (*pick(char symbol))(int, int);</code>.</p></div>
+
+<h2>Callbacks: passing behaviour</h2>
+<p>A <b>callback</b> is a function you hand to another function so it can call it back. The receiver supplies the loop or the event; you supply the action. This separates “how to walk the data” from “what to do with each item”.</p>
+<figure class="code" data-file="callbacks.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+typedef bool (*Predicate)(int);
+typedef int (*Transform)(int);
+
+int count_if(const int *a, int n, Predicate keep)
+{
+    int c = 0;
+    for (int i = 0; i < n; i++) if (keep(a[i])) c++;
+    return c;
+}
+
+void map(int *a, int n, Transform f)
+{
+    for (int i = 0; i < n; i++) a[i] = f(a[i]);
+}
+
+bool is_even(int x) { return x % 2 == 0; }
+bool is_pass(int x) { return x >= 40; }
+int add_grace(int x) { return x + 5 > 100 ? 100 : x + 5; }
+
+int main(void)
+{
+    int marks[] = {38, 72, 99, 35, 64, 88};
+    int n = 6;
+    printf("even: %d, passed: %d\n", count_if(marks, n, is_even), count_if(marks, n, is_pass));
+    map(marks, n, add_grace);
+    printf("after grace, passed: %d\n", count_if(marks, n, is_pass));
+    for (int i = 0; i < n; i++) printf("%d ", marks[i]);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>even: 4, passed: 4
+after grace, passed: 6
+43 77 100 40 69 93</pre></figure>
+<p>Callbacks are everywhere: <code>qsort</code>'s comparator, <code>atexit</code> handlers, signal handlers, GUI button clicks, and the thread start functions of Chapter 27.</p>
+
+<h3>Callbacks with context</h3>
+<p>A plain function pointer cannot remember extra data (C has no closures). The standard trick is to pass a <code>void *</code> <b>context</b> alongside it, which the callback casts back to the type it expects:</p>
+<figure class="code" data-file="context.c"><script type="text/x-c">
+#include <stdio.h>
+
+typedef void (*Visitor)(int value, void *ctx);
+
+void for_each(const int *a, int n, Visitor visit, void *ctx)
+{
+    for (int i = 0; i < n; i++) visit(a[i], ctx);
+}
+
+typedef struct { int threshold; int count; long sum; } Stats;
+
+void collect_above(int v, void *ctx)
+{
+    Stats *s = ctx;                    // we know what we passed in
+    if (v > s->threshold) { s->count++; s->sum += v; }
+}
+
+int main(void)
+{
+    int data[] = {12, 45, 7, 88, 51, 3};
+    Stats s = {.threshold = 40};
+    for_each(data, 6, collect_above, &s);
+    printf("%d values above %d, sum %ld\n", s.count, s.threshold, s.sum);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 values above 40, sum 184</pre></figure>
+
+<h2>Dispatch tables</h2>
+<p>Instead of a long <code>switch</code>, map commands to functions in a table. Adding a command means adding one line, and the table can even change at run time. Interpreters, emulators and command-line tools are built this way.</p>
+<figure class="code" data-file="dispatch.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef double (*Op)(double, double);
+
+static double op_add(double a, double b) { return a + b; }
+static double op_sub(double a, double b) { return a - b; }
+static double op_mul(double a, double b) { return a * b; }
+static double op_div(double a, double b) { return b != 0 ? a / b : 0.0 / 0.0; }   // NaN on /0
+static double op_pow(double a, double b) { double r = 1; for (int i = 0; i < (int)b; i++) r *= a; return r; }
+
+static const struct { const char *name; Op fn; } COMMANDS[] = {
+    {"add", op_add}, {"sub", op_sub}, {"mul", op_mul}, {"div", op_div}, {"pow", op_pow},
+};
+
+Op lookup(const char *name)
+{
+    for (size_t i = 0; i < sizeof COMMANDS / sizeof COMMANDS[0]; i++)
+        if (strcmp(COMMANDS[i].name, name) == 0) return COMMANDS[i].fn;
+    return NULL;
+}
+
+int main(void)
+{
+    const char *script[][3] = {{"add", "2", "3"}, {"pow", "2", "10"}, {"div", "1", "0"}, {"mod", "7", "2"}};
+    for (int i = 0; i < 4; i++) {
+        Op f = lookup(script[i][0]);
+        double a = strtod(script[i][1], NULL), b = strtod(script[i][2], NULL);
+        if (f) printf("%s %g %g = %g\n", script[i][0], a, b, f(a, b));
+        else printf("%s: unknown command\n", script[i][0]);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>add 2 3 = 5
+pow 2 10 = 1024
+div 1 0 = nan
+mod: unknown command</pre></figure>
+
+<h2>Generic code with void *</h2>
+<p>Because a <code>void *</code> can point to any object, a function that receives a pointer, an element <b>size</b> and (when needed) a comparison callback can work on any type. That is exactly how <code>qsort</code>, <code>bsearch</code> and <code>memcpy</code> are designed. Here is a generic swap and a generic maximum:</p>
+<figure class="code" data-file="generic_void.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+void swap_any(void *a, void *b, size_t size)
+{
+    unsigned char tmp[64];                       // enough for small objects
+    if (size > sizeof tmp) return;
+    memcpy(tmp, a, size);
+    memcpy(a, b, size);
+    memcpy(b, tmp, size);
+}
+
+const void *max_any(const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *))
+{
+    const unsigned char *p = base, *best = base;
+    for (size_t i = 1; i < n; i++) {
+        if (cmp(p + i * size, best) > 0) best = p + i * size;   // byte arithmetic on elements
+    }
+    return best;
+}
+
+int cmp_int(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x > y) - (x < y); }
+int cmp_str(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+int main(void)
+{
+    int x = 1, y = 2;
+    swap_any(&x, &y, sizeof x);
+    double p = 1.5, q = 2.5;
+    swap_any(&p, &q, sizeof p);
+    printf("x=%d y=%d p=%.1f q=%.1f\n", x, y, p, q);
+
+    int nums[] = {4, 19, 7, 12};
+    const char *cities[] = {"Leh", "Srinagar", "Jammu", "Kargil"};
+    printf("max int: %d\n", *(const int *)max_any(nums, 4, sizeof nums[0], cmp_int));
+    printf("max string: %s\n", *(const char *const *)max_any(cities, 4, sizeof cities[0], cmp_str));
+
+    qsort(cities, 4, sizeof cities[0], cmp_str);
+    const char *key = "Kargil";
+    const char **hit = bsearch(&key, cities, 4, sizeof cities[0], cmp_str);
+    printf("bsearch(Kargil): %s at index %td\n", hit ? *hit : "none", hit ? hit - cities : -1);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>x=2 y=1 p=2.5 q=1.5
+max int: 19
+max string: Srinagar
+bsearch(Kargil): Kargil at index 1</pre></figure>
+<div class="box warn"><b>Watch out: what the comparator receives</b><p><code>qsort</code> passes <b>pointers to the elements</b>. For an array of <code>const char *</code>, each element is a pointer, so the comparator receives a pointer to a pointer (<code>const char *const *</code>). Forgetting that extra level and calling <code>strcmp(a, b)</code> directly is a classic bug: it compares the bytes of the pointers themselves.</p></div>
+
+<h2>Variadic functions</h2>
+<p><code>printf</code> takes any number of arguments. You can write such <b>variadic</b> functions with <code>&lt;stdarg.h&gt;</code>. The function must learn how many arguments there are and their types from somewhere: a count, a format string, or a sentinel value at the end.</p>
+<figure class="code" data-file="variadic.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdarg.h>
+
+double average(int count, ...)
+{
+    va_list args;
+    va_start(args, count);                 // start after the last named parameter
+    double sum = 0;
+    for (int i = 0; i < count; i++) {
+        sum += va_arg(args, double);       // you must know the type!
+    }
+    va_end(args);
+    return count > 0 ? sum / count : 0;
+}
+
+void log_msg(const char *level, const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    printf("[%s] ", level);
+    vprintf(fmt, args);                    // the v-versions accept a va_list
+    printf("\n");
+    va_end(args);
+}
+
+int main(void)
+{
+    printf("%.2f\n", average(3, 8.5, 9.0, 7.25));
+    printf("%.2f\n", average(5, 1.0, 2.0, 3.0, 4.0, 5.0));
+    log_msg("INFO", "%d students enrolled in %s", 62, "CSE");
+    log_msg("WARN", "disk %d%% full", 91);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>8.25
+3.00
+[INFO] 62 students enrolled in CSE
+[WARN] disk 91% full</pre></figure>
+<div class="box danger"><b>Danger: no type checking</b><p>The compiler cannot check variadic arguments. <code>average(2, 8, 9)</code> passes two <code>int</code>s where the function reads <code>double</code>s: undefined behaviour and garbage results. (Compilers check <code>printf</code>-style formats only because they know its rules; you can mark your own functions with <code>__attribute__((format(printf, 2, 3)))</code> in gcc/clang.)</p></div>
+
+<h2>_Generic: choosing by type at compile time</h2>
+<p>C11's <code>_Generic(expr, type1: result1, type2: result2, …)</code> picks one result based on the <b>type</b> of <code>expr</code>, at compile time, without evaluating it. Wrapped in a macro, it gives you function “overloading”. <code>&lt;tgmath.h&gt;</code> uses it so that <code>sqrt</code> works on <code>float</code>, <code>double</code> and <code>long double</code>.</p>
+<figure class="code" data-file="generic_print.c"><script type="text/x-c">
+#include <stdio.h>
+
+static void print_int(int x)            { printf("int: %d\n", x); }
+static void print_double(double x)      { printf("double: %.3f\n", x); }
+static void print_str(const char *s)    { printf("string: \"%s\"\n", s); }
+static void print_char(char c)          { printf("char: '%c'\n", c); }
+
+#define print_any(x) _Generic((x),          \
+        int: print_int,                     \
+        double: print_double,               \
+        char: print_char,                   \
+        char *: print_str,                  \
+        const char *: print_str)(x)
+
+#define type_name(x) _Generic((x), int: "int", long: "long", double: "double", float: "float", \
+                              char: "char", char *: "char *", default: "something else")
+
+int main(void)
+{
+    print_any(42);
+    print_any(3.14159);
+    print_any("Srinagar");
+    char grade = 'A';
+    print_any(grade);
+
+    printf("%s %s %s %s\n", type_name(1L), type_name(2.0f), type_name('x'), type_name(&grade));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>int: 42
+double: 3.142
+string: "Srinagar"
+char: 'A'
+long float int char *</pre></figure>
+<div class="box note"><b>Why is 'x' an int?</b><p>The last line shows a classic C surprise: a character constant like <code>'x'</code> has type <code>int</code> in C (it is <code>char</code> in C++). <code>_Generic</code> reveals the true type of any expression, which makes it a great learning tool too.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Declare a pointer <code>f</code> to a function that takes a <code>const char *</code> and returns <code>size_t</code>, and make it point to <code>strlen</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>size_t (*f)(const char *) = strlen;</code> then <code>f("NIT")</code> returns 3.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write a comparator that sorts an <code>int</code> array in <b>descending</b> order with <code>qsort</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>int desc(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x &lt; y) - (x &gt; y); }</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>void *reduce(const void *base, size_t n, size_t size, void *acc, void (*step)(void *acc, const void *elem))</code> and use it to sum an <code>int</code> array and to find the longest string in an array of strings.
+    <details class="ans"><summary>Show answer</summary><p>Loop over the elements with <code>(const unsigned char *)base + i * size</code> and call <code>step(acc, elem)</code>; return <code>acc</code>. For the sum, <code>acc</code> points to a <code>long</code> and <code>step</code> adds <code>*(const int *)elem</code>. For the longest string, <code>acc</code> points to a <code>const char *</code> that <code>step</code> replaces when the element is longer.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a variadic <code>int max_of(int count, ...)</code> and explain why <code>max_of(3, 1, 2)</code> is undefined.
+    <details class="ans"><summary>Show answer</summary><p>Read <code>count</code> ints with <code>va_arg(args, int)</code>. <code>max_of(3, 1, 2)</code> promises three values but passes two, so the third <code>va_arg</code> reads something that was never passed: undefined behaviour.</p></details></li>
+  <li><span class="lvl h">HARD</span> Use <code>_Generic</code> to write <code>abs_any(x)</code> that calls <code>abs</code>, <code>labs</code>, <code>llabs</code>, <code>fabsf</code>, <code>fabs</code> or <code>fabsl</code> depending on the type of x.
+    <details class="ans"><summary>Show answer</summary><p><code>#define abs_any(x) _Generic((x), int: abs, long: labs, long long: llabs, float: fabsf, double: fabs, long double: fabsl)(x)</code> (include <code>&lt;stdlib.h&gt;</code> and <code>&lt;math.h&gt;</code>). This is essentially what <code>&lt;tgmath.h&gt;</code> does.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>int (*f)(int, int)</code> is a pointer to a function; a function name converts to its address. Use <code>typedef</code> for readability.</li>
+    <li>Callbacks pass behaviour into functions; add a <code>void *ctx</code> to give them data.</li>
+    <li>Dispatch tables map names or codes to functions instead of long <code>switch</code> statements.</li>
+    <li><code>void *</code> + element size + comparator = generic code (<code>qsort</code>, <code>bsearch</code>); comparators receive pointers to elements.</li>
+    <li><code>&lt;stdarg.h&gt;</code> makes variadic functions (no type checks!); <code>_Generic</code> selects by type at compile time.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

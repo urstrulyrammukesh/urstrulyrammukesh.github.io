@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Making Decisions and Loops · C, Clearly</title>
+  <meta name="description" content="Chapter 4 of C, Clearly: if, else if, switch, while, do-while and for loops, break and continue, nested loops and classic loop problems with flowcharts." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#ff5a5f;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 4</div>
+  <h1>Making Decisions and Loops</h1>
+  <p>Programs become interesting when they choose and repeat. This chapter draws every control structure as a flowchart, then solves the classic loop problems step by step.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>branch with <code>if</code>, <code>else if</code>, <code>else</code> and <code>switch</code>;</li>
+    <li>repeat with <code>while</code>, <code>do … while</code> and <code>for</code>, and pick the right one;</li>
+    <li>control loops with <code>break</code> and <code>continue</code>;</li>
+    <li>trace nested loops and print patterns;</li>
+    <li>write digit, prime, GCD and Fibonacci programs that every exam asks for.</li>
+  </ul>
+</div>
+
+<h2>if and else</h2>
+<p><code>if (condition) statement</code> runs the statement only when the condition is true (non-zero). Add <code>else</code> for the other case. Use braces <code>{ }</code> even for a single statement: it prevents a whole family of bugs.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="f1t">
+  <title id="f1t">Flowchart of an if-else statement</title>
+  <defs><marker id="f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <polygon points="320,14 420,64 320,114 220,64" fill="#3a86ff"/>
+  <text x="320" y="69" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="monospace">marks ≥ 40 ?</text>
+  <rect x="40" y="134" width="190" height="48" rx="10" fill="#06a77d"/>
+  <text x="135" y="163" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="monospace">printf("Pass")</text>
+  <rect x="410" y="134" width="190" height="48" rx="10" fill="#ff5a5f"/>
+  <text x="505" y="163" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="monospace">printf("Fail")</text>
+  <rect x="250" y="200" width="140" height="40" rx="20" fill="#4a5468"/>
+  <text x="320" y="225" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">continue program</text>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#f1a)">
+    <path d="M220 64 H135 V132"/><path d="M420 64 H505 V132"/><path d="M135 182 V220 H248"/><path d="M505 182 V220 H392"/>
+  </g>
+  <text x="160" y="56" font-size="13" font-weight="800" fill="#06a77d">true</text>
+  <text x="440" y="56" font-size="13" font-weight="800" fill="#ff5a5f">false</text>
+</svg>
+<figcaption><b>Figure 4.1</b> <code>if (marks &gt;= 40) { … } else { … }</code>: exactly one branch runs.</figcaption>
+</figure>
+
+<figure class="code" data-file="pass_fail.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int marks = 63;
+
+    if (marks >= 40) {
+        printf("Pass\n");
+    } else {
+        printf("Fail\n");
+    }
+
+    if (marks % 2 == 0) {
+        printf("%d is even\n", marks);
+    } else {
+        printf("%d is odd\n", marks);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Pass
+63 is odd</pre></figure>
+
+<h3>The else-if ladder</h3>
+<p>To choose one of many ranges, chain <code>else if</code>. C checks the conditions <b>from the top</b> and runs the first one that is true, so order matters.</p>
+<figure class="code" data-file="grade.c"><script type="text/x-c">
+#include <stdio.h>
+
+char grade_for(int marks)
+{
+    if (marks >= 90) {
+        return 'S';
+    } else if (marks >= 80) {
+        return 'A';
+    } else if (marks >= 70) {
+        return 'B';
+    } else if (marks >= 60) {
+        return 'C';
+    } else if (marks >= 40) {
+        return 'D';
+    } else {
+        return 'F';
+    }
+}
+
+int main(void)
+{
+    int tests[] = {95, 80, 79, 61, 40, 12};
+    for (int i = 0; i < 6; i++) {
+        printf("%3d -> %c\n", tests[i], grade_for(tests[i]));
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre> 95 -> S
+ 80 -> A
+ 79 -> B
+ 61 -> C
+ 40 -> D
+ 12 -> F</pre></figure>
+<p>Because the first true condition wins, <code>marks &gt;= 80</code> does not need <code>&amp;&amp; marks &lt; 90</code>: any mark of 90 or more already returned <code>'S'</code>. (The array and the function are previews of Chapters 5 and 7.)</p>
+
+<div class="box warn"><b>Watch out: the dangling else and the stray semicolon</b><p>An <code>else</code> belongs to the <b>nearest</b> unmatched <code>if</code>, whatever the indentation says. And <code>if (x &gt; 0);</code> with a semicolon has an empty body: the next line always runs. Braces on every <code>if</code> make both bugs impossible.</p></div>
+
+<h2>switch</h2>
+<p><code>switch</code> compares one integer value against a list of constant <code>case</code> labels and <b>jumps</b> to the matching one. Execution then continues downward until a <code>break</code>. Forgetting <code>break</code> makes execution “fall through” into the next case.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="f2t">
+  <title id="f2t">A switch jumps to the matching case and runs until break</title>
+  <rect x="20" y="20" width="150" height="190" rx="14" fill="#3a86ff"/>
+  <text x="95" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" font-family="monospace">switch (op)</text>
+  <text x="95" y="90" text-anchor="middle" fill="#fff" font-size="12.5">jump straight to</text>
+  <text x="95" y="108" text-anchor="middle" fill="#fff" font-size="12.5">the matching label</text>
+  <g font-family="monospace" font-size="14" font-weight="700">
+    <rect x="230" y="20" width="390" height="40" rx="8" fill="#e9e4d8"/><text x="246" y="45" fill="#1d2330">case '+': r = a + b; break;</text>
+    <rect x="230" y="70" width="390" height="40" rx="8" fill="#ff9f1c"/><text x="246" y="95" fill="#fff">case '-': r = a - b; break;</text>
+    <rect x="230" y="120" width="390" height="40" rx="8" fill="#e9e4d8"/><text x="246" y="145" fill="#1d2330">case '*': r = a * b; break;</text>
+    <rect x="230" y="170" width="390" height="40" rx="8" fill="#e9e4d8"/><text x="246" y="195" fill="#1d2330">default:  error = 1;</text>
+  </g>
+  <path d="M170 90 H226" stroke="#ff9f1c" stroke-width="3" marker-end="url(#f1a)"/>
+  <text x="198" y="82" font-size="12" font-weight="800" fill="#ff9f1c" text-anchor="middle">'-'</text>
+</svg>
+<figcaption><b>Figure 4.2</b> With <code>op == '-'</code>, control jumps to <code>case '-'</code> and leaves at its <code>break</code>.</figcaption>
+</figure>
+
+<figure class="code" data-file="calc.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int a = 20, b = 6;
+    const char ops[] = "+-*/%?";
+
+    for (int i = 0; ops[i] != '\0'; i++) {
+        char op = ops[i];
+        switch (op) {
+        case '+': printf("%d + %d = %d\n", a, b, a + b); break;
+        case '-': printf("%d - %d = %d\n", a, b, a - b); break;
+        case '*': printf("%d * %d = %d\n", a, b, a * b); break;
+        case '/':
+        case '%':                         // two labels, one body
+            if (b == 0) {
+                printf("cannot divide by zero\n");
+            } else if (op == '/') {
+                printf("%d / %d = %d\n", a, b, a / b);
+            } else {
+                printf("%d %% %d = %d\n", a, b, a % b);
+            }
+            break;
+        default:
+            printf("unknown operator '%c'\n", op);
+        }
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>20 + 6 = 26
+20 - 6 = 14
+20 * 6 = 120
+20 / 6 = 3
+20 % 6 = 2
+unknown operator '?'</pre></figure>
+
+<ul>
+  <li>Case labels must be <b>integer constants</b> (numbers, characters, <code>enum</code> values). You cannot switch on a string or a <code>double</code>.</li>
+  <li>Two labels may share one body, as <code>'/'</code> and <code>'%'</code> do above.</li>
+  <li><code>default</code> catches everything else. Always include one, even if it only reports an error.</li>
+</ul>
+
+<h2>while loops</h2>
+<p><code>while (condition) body</code> checks the condition <b>before</b> each round. If it is false at the start, the body never runs. Use <code>while</code> when you do not know in advance how many rounds you need.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="f3t">
+  <title id="f3t">Flowchart of a while loop</title>
+  <polygon points="200,20 300,70 200,120 100,70" fill="#3a86ff"/>
+  <text x="200" y="75" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="monospace">n &gt; 0 ?</text>
+  <rect x="360" y="46" width="230" height="48" rx="10" fill="#8338ec"/>
+  <text x="475" y="75" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700" font-family="monospace">digits++; n = n / 10;</text>
+  <rect x="130" y="160" width="140" height="40" rx="20" fill="#4a5468"/>
+  <text x="200" y="185" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">after the loop</text>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#f1a)">
+    <path d="M300 70 H358"/><path d="M475 94 V140 H200 V122" stroke-dasharray="5 4"/><path d="M100 70 H60 V180 H128"/>
+  </g>
+  <text x="318" y="62" font-size="13" font-weight="800" fill="#06a77d">true</text>
+  <text x="70" y="62" font-size="13" font-weight="800" fill="#ff5a5f">false</text>
+  <text x="340" y="134" font-size="12" fill="#7a8396">back to the test</text>
+</svg>
+<figcaption><b>Figure 4.3</b> Test, body, test, body… until the test is false.</figcaption>
+</figure>
+
+<figure class="code" data-file="digits.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int n = 90210;
+    int original = n;
+    int digits = 0, sum = 0, reversed = 0;
+
+    while (n > 0) {
+        int last = n % 10;            // take the last digit
+        digits++;
+        sum += last;
+        reversed = reversed * 10 + last;
+        n /= 10;                      // drop the last digit
+    }
+    printf("%d has %d digits, digit sum %d, reversed %d\n",
+           original, digits, sum, reversed);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>90210 has 5 digits, digit sum 12, reversed 1209</pre></figure>
+
+<div class="box try"><b>Trace it</b><p>Make a table with columns <code>n</code>, <code>last</code>, <code>digits</code>, <code>sum</code>, <code>reversed</code> and fill one row per round. Tracing by hand is the single best way to understand (and debug) loops. Here: (90210, 0, 1, 0, 0) → (9021, 1, 2, 1, 1) → (902, 2, 3, 3, 12) → (90, 0, 4, 3, 120) → (9, 9, 5, 12, 1209).</p></div>
+
+<h2>do … while</h2>
+<p><code>do body while (condition);</code> checks the condition <b>after</b> each round, so the body always runs at least once. It fits menus and “ask until valid” input. Note the semicolon at the end.</p>
+<figure class="code" data-file="dowhile.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int n = 0;
+    do {
+        printf("round %d\n", n);
+        n++;
+    } while (n < 0);            // false at once, but the body ran once
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>round 0</pre></figure>
+
+<h2>for loops</h2>
+<p>The <code>for</code> loop packs the three parts of a counting loop into one line: <b>initialise</b>; <b>test</b>; <b>update</b>.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="f4t">
+  <title id="f4t">The three parts of a for loop and the order in which they run</title>
+  <g font-family="monospace" font-size="20" font-weight="800">
+    <text x="30" y="60" fill="#1d2330" class="svg-ink">for (</text>
+    <text x="100" y="60" fill="#06a77d">int i = 1</text><text x="212" y="60" fill="#1d2330" class="svg-ink">;</text>
+    <text x="230" y="60" fill="#3a86ff">i &lt;= 5</text><text x="306" y="60" fill="#1d2330" class="svg-ink">;</text>
+    <text x="324" y="60" fill="#ff9f1c">i++</text><text x="364" y="60" fill="#1d2330" class="svg-ink">) {</text>
+    <text x="60" y="96" fill="#8338ec">sum += i;</text>
+    <text x="30" y="130" fill="#1d2330" class="svg-ink">}</text>
+  </g>
+  <g font-size="13" font-weight="700">
+    <circle cx="430" cy="40" r="13" fill="#06a77d"/><text x="430" y="45" text-anchor="middle" fill="#fff">1</text><text x="452" y="45" class="svg-ink2" fill="#4a5468">initialise, once</text>
+    <circle cx="430" cy="76" r="13" fill="#3a86ff"/><text x="430" y="81" text-anchor="middle" fill="#fff">2</text><text x="452" y="81" class="svg-ink2" fill="#4a5468">test: false → leave</text>
+    <circle cx="430" cy="112" r="13" fill="#8338ec"/><text x="430" y="117" text-anchor="middle" fill="#fff">3</text><text x="452" y="117" class="svg-ink2" fill="#4a5468">run the body</text>
+    <circle cx="430" cy="148" r="13" fill="#ff9f1c"/><text x="430" y="153" text-anchor="middle" fill="#fff">4</text><text x="452" y="153" class="svg-ink2" fill="#4a5468">update, then back to 2</text>
+  </g>
+  <text x="30" y="180" font-size="13" fill="#7a8396">Same as: int i = 1; while (i &lt;= 5) { sum += i; i++; }</text>
+</svg>
+<figcaption><b>Figure 4.4</b> Order: 1, then 2-3-4, 2-3-4, … until the test in step 2 is false.</figcaption>
+</figure>
+
+<figure class="code" data-file="for_examples.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int sum = 0;
+    for (int i = 1; i <= 100; i++) {
+        sum += i;
+    }
+    printf("1 + 2 + ... + 100 = %d\n", sum);
+
+    printf("countdown:");
+    for (int i = 5; i >= 1; i--) {
+        printf(" %d", i);
+    }
+    printf(" liftoff!\n");
+
+    printf("odd numbers below 12:");
+    for (int i = 1; i < 12; i += 2) {
+        printf(" %d", i);
+    }
+    printf("\n");
+
+    long long fact = 1;
+    for (int i = 2; i <= 20; i++) {
+        fact *= i;
+    }
+    printf("20! = %lld\n", fact);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 + 2 + ... + 100 = 5050
+countdown: 5 4 3 2 1 liftoff!
+odd numbers below 12: 1 3 5 7 9 11
+20! = 2432902008176640000</pre></figure>
+
+<div class="box tip"><b>Which loop?</b><p><b><code>for</code></b>: you know how many rounds (counting, walking through an array). <b><code>while</code></b>: repeat until something happens (digits run out, a value converges). <b><code>do … while</code></b>: the body must run at least once (menus, input validation).</p></div>
+<div class="box warn"><b>Watch out: off-by-one</b><p><code>for (i = 0; i &lt; n; i++)</code> runs <b>n</b> times (0 … n−1). <code>for (i = 0; i &lt;= n; i++)</code> runs <b>n + 1</b> times. When walking an array of size n, use <code>&lt; n</code>. Writing <code>&lt;=</code> reads one element past the end, a classic bug (Chapter 7).</p></div>
+
+<h2>break and continue</h2>
+<p><code>break</code> leaves the <b>innermost</b> loop (or switch) immediately. <code>continue</code> skips the rest of this round and goes to the next test (in a <code>for</code>, to the update first).</p>
+<figure class="code" data-file="break_continue.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    // continue: skip multiples of 3
+    printf("not multiples of 3:");
+    for (int i = 1; i <= 10; i++) {
+        if (i % 3 == 0) {
+            continue;
+        }
+        printf(" %d", i);
+    }
+    printf("\n");
+
+    // break: stop at the first number whose square exceeds 50
+    for (int i = 1; ; i++) {          // no test: an intentional infinite loop
+        if (i * i > 50) {
+            printf("first square above 50: %d^2 = %d\n", i, i * i);
+            break;
+        }
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>not multiples of 3: 1 2 4 5 7 8 10
+first square above 50: 8^2 = 64</pre></figure>
+
+<h2>Nested loops and patterns</h2>
+<p>A loop inside a loop runs the inner loop completely for <b>every</b> round of the outer loop. The outer loop usually picks the <b>row</b>, the inner loop prints the <b>columns</b> of that row. Pattern programs are exam favourites because they test exactly this.</p>
+
+<figure class="code" data-file="patterns.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int n = 4;
+
+    // right triangle: row r has r stars
+    for (int r = 1; r <= n; r++) {
+        for (int c = 1; c <= r; c++) {
+            printf("*");
+        }
+        printf("\n");
+    }
+    printf("\n");
+
+    // pyramid: n-r spaces, then 2r-1 stars
+    for (int r = 1; r <= n; r++) {
+        for (int s = 1; s <= n - r; s++) {
+            printf(" ");
+        }
+        for (int c = 1; c <= 2 * r - 1; c++) {
+            printf("*");
+        }
+        printf("\n");
+    }
+    printf("\n");
+
+    // multiplication table 1..4
+    for (int r = 1; r <= n; r++) {
+        for (int c = 1; c <= n; c++) {
+            printf("%4d", r * c);
+        }
+        printf("\n");
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>*
+**
+***
+****
+
+   *
+  ***
+ *****
+*******
+
+   1   2   3   4
+   2   4   6   8
+   3   6   9  12
+   4   8  12  16</pre></figure>
+
+<div class="box desi"><b>Exam corner: solving any pattern</b><p>Write down, for each row number <code>r</code>, how many spaces and how many symbols it has. Find the formula (here: <code>n − r</code> spaces, <code>2r − 1</code> stars), then write one inner loop per part. Number patterns work the same way: just print <code>c</code> or <code>r</code> instead of <code>*</code>.</p></div>
+
+<h2>Classic loop problems</h2>
+<h3>Is it prime?</h3>
+<p>A number <code>n &gt; 1</code> is prime if no number from 2 up to √n divides it. Testing up to √n is enough because if <code>n = a × b</code>, one of <code>a</code> and <code>b</code> is at most √n. Writing the test as <code>d * d &lt;= n</code> avoids floating point.</p>
+<figure class="code" data-file="primes.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+bool is_prime(int n)
+{
+    if (n < 2) {
+        return false;
+    }
+    for (int d = 2; d * d <= n; d++) {
+        if (n % d == 0) {
+            return false;            // found a divisor: stop early
+        }
+    }
+    return true;
+}
+
+int main(void)
+{
+    printf("primes below 50:");
+    for (int n = 1; n < 50; n++) {
+        if (is_prime(n)) {
+            printf(" %d", n);
+        }
+    }
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>primes below 50: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47</pre></figure>
+
+<h3>Greatest common divisor (Euclid)</h3>
+<p>Euclid's algorithm, more than 2000 years old, uses one fact: <code>gcd(a, b) = gcd(b, a % b)</code>, and <code>gcd(a, 0) = a</code>. It is very fast: the numbers shrink at least by half every two steps.</p>
+<figure class="code" data-file="gcd.c"><script type="text/x-c">
+#include <stdio.h>
+
+int gcd(int a, int b)
+{
+    while (b != 0) {
+        int r = a % b;
+        a = b;
+        b = r;
+    }
+    return a;
+}
+
+int main(void)
+{
+    int a = 252, b = 105;
+    int g = gcd(a, b);
+    printf("gcd(%d, %d) = %d\n", a, b, g);
+    printf("lcm(%d, %d) = %d\n", a, b, a / g * b);   // divide first: less overflow
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>gcd(252, 105) = 21
+lcm(252, 105) = 1260</pre></figure>
+
+<h3>Fibonacci numbers</h3>
+<figure class="code" data-file="fib.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    long long a = 0, b = 1;          // F(0) and F(1)
+    printf("Fibonacci:");
+    for (int i = 0; i < 15; i++) {
+        printf(" %lld", a);
+        long long next = a + b;
+        a = b;
+        b = next;
+    }
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Fibonacci: 0 1 1 2 3 5 8 13 21 34 55 89 144 233 377</pre></figure>
+
+<h3>Armstrong numbers</h3>
+<p>A 3-digit Armstrong number equals the sum of the cubes of its digits (153 = 1 + 125 + 27). This combines digit extraction with a test:</p>
+<figure class="code" data-file="armstrong.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("3-digit Armstrong numbers:");
+    for (int n = 100; n <= 999; n++) {
+        int sum = 0;
+        for (int m = n; m > 0; m /= 10) {
+            int d = m % 10;
+            sum += d * d * d;
+        }
+        if (sum == n) {
+            printf(" %d", n);
+        }
+    }
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3-digit Armstrong numbers: 153 370 371 407</pre></figure>
+
+<h2>Infinite loops and goto</h2>
+<p>A loop whose condition never becomes false runs forever. Sometimes that is a bug (<code>for (int i = 0; i &lt; 10; i--)</code>), sometimes it is intended: servers and games run <code>while (1)</code> or <code>for (;;)</code> loops with a <code>break</code> inside. In a terminal, <kbd>Ctrl</kbd>+<kbd>C</kbd> stops a runaway program; the Lab stops it after a time limit.</p>
+<p>C also has <code>goto label;</code>, which jumps anywhere in the same function. Avoid it for normal control flow. Its one accepted use is jumping to a single cleanup block at the end of a function when an error happens (Chapter 16).</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print all numbers from 1 to 50 that are divisible by 7 but not by 2.
+    <details class="ans"><summary>Show answer</summary><p>7 21 35 49. Loop <code>i</code> from 1 to 50 and test <code>i % 7 == 0 &amp;&amp; i % 2 != 0</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Rewrite <code>for (int i = 10; i &gt; 0; i -= 3) printf("%d ", i);</code> as a <code>while</code> loop. What does it print?
+    <details class="ans"><summary>Show answer</summary><p><code>int i = 10; while (i &gt; 0) { printf("%d ", i); i -= 3; }</code> prints <code>10 7 4 1</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Check whether 12321 is a palindrome number using the digit-reversal loop.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="palindrome_number.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int n = 12321, m = n, rev = 0;
+    while (m > 0) {
+        rev = rev * 10 + m % 10;
+        m /= 10;
+    }
+    printf("%d is %sa palindrome\n", n, rev == n ? "" : "not ");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>12321 is a palindrome</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Print Floyd's triangle with 4 rows (1 / 2 3 / 4 5 6 / 7 8 9 10).
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="floyd.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int k = 1;
+    for (int r = 1; r <= 4; r++) {
+        for (int c = 1; c <= r; c++) {
+            if (c > 1) {
+                printf(" ");          // space between numbers, not after the last
+            }
+            printf("%d", k++);
+        }
+        printf("\n");
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1
+2 3
+4 5 6
+7 8 9 10</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Without running it, how many stars does this print? <code>for (i = 0; i &lt; 5; i++) for (j = i; j &lt; 5; j++) printf("*");</code>
+    <details class="ans"><summary>Show answer</summary><p>Row <code>i</code> prints <code>5 − i</code> stars: 5 + 4 + 3 + 2 + 1 = <b>15</b>.</p></details></li>
+  <li><span class="lvl h">HARD</span> The <b>Collatz</b> rule: if n is even, n = n / 2, else n = 3n + 1. Starting from 27, how many steps does it take to reach 1, and what is the highest value reached?
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="collatz.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    long long n = 27, peak = 27;
+    int steps = 0;
+    while (n != 1) {
+        n = (n % 2 == 0) ? n / 2 : 3 * n + 1;
+        if (n > peak) {
+            peak = n;
+        }
+        steps++;
+    }
+    printf("steps %d, peak %lld\n", steps, peak);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>steps 111, peak 9232</pre></figure></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>if / else if / else</code> runs the first true branch; always use braces.</li>
+    <li><code>switch</code> jumps to a constant <code>case</code> and falls through until <code>break</code>; include <code>default</code>.</li>
+    <li><code>while</code> tests first, <code>do … while</code> tests last, <code>for</code> is the counting loop: init; test; update.</li>
+    <li><code>break</code> leaves the innermost loop; <code>continue</code> skips to the next round.</li>
+    <li>Nested loops: outer = rows, inner = columns. <code>% 10</code> and <code>/ 10</code> unlock every digit problem.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

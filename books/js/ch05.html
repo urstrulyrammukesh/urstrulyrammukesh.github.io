@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Strings and Regular Expressions · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 5 of JavaScript, Clearly: template literals, string methods, padding and formatting numbers, and practical regular expressions for validation, search and replace." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#ff5a5f;--c2:#8338ec">
+  <div class="part">Part II · How JavaScript Really Works · Chapter 5</div>
+  <h1>Strings and Regular Expressions</h1>
+  <p>Web programs are full of text: form inputs, URLs, messages, HTML. JavaScript strings have a rich toolkit, and regular expressions let you validate and transform text with short patterns.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>build strings with template literals and format numbers;</li>
+    <li>use the essential string methods;</li>
+    <li>read and write practical regular expressions;</li>
+    <li>validate, search and replace text safely.</li>
+  </ul>
+</div>
+
+<h2>Template literals and formatting</h2>
+<figure class="code" data-file="templates.js"><script type="text/x-js">
+const name = "Ram", cgpa = 8.567, fee = 125000;
+console.log(`${name} has CGPA ${cgpa.toFixed(2)}`);
+console.log(`Fee: Rs ${fee.toLocaleString("en-IN")}`);           // Indian digit grouping
+console.log(`${"Subject".padEnd(10)}|${"Marks".padStart(6)}`);
+console.log(`${"Maths".padEnd(10)}|${String(74).padStart(6)}`);
+const html = `
+  <li class="student">
+    ${name}
+  </li>`.trim();
+console.log(html.split("\n").length, "lines of HTML");
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram has CGPA 8.57
+Fee: Rs 1,25,000
+Subject   | Marks
+Maths     |    74
+3 lines of HTML</pre></figure>
+
+<h2>Essential string methods</h2>
+<figure class="code" data-file="methods.js"><script type="text/x-js">
+const s = "  Ram Mukesh Yadav  ";
+const t = s.trim();
+console.log(`[${t}]`, t.length, t[0], t.at(-1));
+console.log(t.toUpperCase(), t.toLowerCase().includes("mukesh"), t.startsWith("Ram"));
+console.log(t.indexOf("Yadav"), t.slice(4, 10), t.slice(-5));
+console.log(t.split(" "), t.split(" ").map((w) => w[0]).join(""));       // initials
+console.log("a-b-c".replaceAll("-", "/"), "na".repeat(3), "Leh" < "Srinagar");
+console.log([..."नमस्ते"].length, "नमस्ते".length);                         // characters vs UTF-16 units
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[Ram Mukesh Yadav] 16 R v
+RAM MUKESH YADAV true true
+11 Mukesh Yadav
+["Ram","Mukesh","Yadav"] RMY
+a/b/c nanana true
+6 6</pre></figure>
+<p>Strings are immutable: every method returns a new string. <code>.length</code> counts UTF-16 code units, so some emoji count as 2; spreading into an array (<code>[...s]</code>) counts real characters (code points).</p>
+
+<h2>Regular expressions</h2>
+<p>A <b>regular expression</b> (regex) is a pattern for text, written between slashes: <code>/^\d{6}$/</code> means “exactly six digits” (an Indian PIN code). The same syntax works in Python, Java, grep, editors and databases, so it is worth learning once.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Pattern</th><th>Matches</th><th>Pattern</th><th>Matches</th></tr>
+  <tr><td><code>.</code></td><td>any one character</td><td><code>^</code> / <code>$</code></td><td>start / end of the text</td></tr>
+  <tr><td><code>\d</code> <code>\w</code> <code>\s</code></td><td>digit, word char, whitespace</td><td><code>[aeiou]</code> / <code>[^0-9]</code></td><td>one of these / none of these</td></tr>
+  <tr><td><code>*</code> <code>+</code> <code>?</code></td><td>0+, 1+, 0 or 1 times</td><td><code>{3}</code> <code>{2,5}</code></td><td>exactly 3, 2 to 5 times</td></tr>
+  <tr><td><code>(…)</code></td><td>a group (captured)</td><td><code>a|b</code></td><td>a or b</td></tr>
+  <tr><td>flag <code>g</code></td><td>all matches</td><td>flag <code>i</code></td><td>ignore case</td></tr>
+</table></div>
+<figure class="code" data-file="regex.js"><script type="text/x-js">
+const pin = /^\d{6}$/;
+console.log(["190006", "19000", "19000a"].map((p) => pin.test(p)));
+
+const roll = /^(\d{2})([A-Z]{3})(\d{3})$/;          // 25BCS042 -> year, branch, number
+const m = "25BCS042".match(roll);
+console.log(m[1], m[2], Number(m[3]));
+
+const email = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+console.log(["ram.yadav@nitsri.ac.in", "bad@", "x@y"].map((e) => email.test(e)));
+
+const text = "Call 98765 43210 or 91234-56789 before 5pm";
+console.log(text.match(/\d{5}[ -]?\d{5}/g));        // all phone-like numbers
+console.log(text.replace(/\d/g, "#"));               // mask every digit
+
+const slug = "C, Clearly: Chapter 19!".toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+console.log(slug);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[true,false,false]
+25 BCS 42
+[true,false,false]
+["98765 43210","91234-56789"]
+Call ##### ##### or #####-##### before #pm
+c-clearly-chapter-19</pre></figure>
+<div class="box warn"><b>Watch out: validation is not security</b><p>Client-side checks in the browser improve the user experience, but anyone can bypass them (open the console and send any request). A server must validate everything again. And never build HTML from user text with string concatenation: use <code>textContent</code> (Chapter 8), or user input can inject scripts (XSS).</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Capitalise each word of <code>"nit srinagar cse"</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>s.split(" ").map((w) =&gt; w[0].toUpperCase() + w.slice(1)).join(" ")</code> → <code>"Nit Srinagar Cse"</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a regex for a strong password: at least 8 characters with a lowercase letter, an uppercase letter and a digit.
+    <details class="ans"><summary>Show answer</summary><p><code>/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/</code> — each <code>(?=…)</code> is a <b>lookahead</b> that checks a condition without consuming characters.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the vowels in a sentence using <code>match</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>(s.match(/[aeiou]/gi) ?? []).length</code> — <code>match</code> returns <code>null</code> when nothing matches, hence the <code>?? []</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Template literals interpolate and span lines; <code>toFixed</code>, <code>toLocaleString</code>, <code>padStart/padEnd</code> format.</li>
+    <li>Key methods: <code>trim slice split join includes indexOf replaceAll repeat at</code>; strings are immutable.</li>
+    <li>Regex basics: <code>\d \w \s . ^ $ [] * + ? {n} () |</code> with flags <code>g</code> and <code>i</code>; <code>test</code>, <code>match</code>, <code>replace</code>.</li>
+    <li>Validate on the server too, and never inject user text as HTML.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

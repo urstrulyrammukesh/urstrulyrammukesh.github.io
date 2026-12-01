@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>9. Classes and Objects · Python, Clearly</title>
+  <meta name="description" content="Chapter 9 of Python, Clearly: defining classes, __init__ and self, methods and attributes, dunder methods like __str__ and __eq__, properties, inheritance and dataclasses." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="9">
+<main class="chapter">
+
+<header class="ch-head" data-num="9" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Going Further · Chapter 9</div>
+  <h1>Classes and Objects</h1>
+  <p>A class bundles data and the functions that work on it into one new type. Python's own <code>list</code> and <code>str</code> are classes; now you will write your own.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>define classes with <code>__init__</code>, attributes and methods, and understand <code>self</code>;</li>
+    <li>make objects print and compare nicely with dunder methods;</li>
+    <li>protect data with properties;</li>
+    <li>reuse code with inheritance and <code>super()</code>;</li>
+    <li>write data classes in a few lines with <code>@dataclass</code>.</li>
+  </ul>
+</div>
+
+<h2>A first class</h2>
+<figure class="code" data-file="account.py"><script type="text/x-python">
+class BankAccount:
+    interest_rate = 0.04                    # class attribute: shared by all accounts
+
+    def __init__(self, owner, balance=0):   # runs when an object is created
+        self.owner = owner                  # instance attributes: one per object
+        self.balance = balance
+
+    def deposit(self, amount):
+        if amount <= 0:
+            raise ValueError("amount must be positive")
+        self.balance += amount
+
+    def withdraw(self, amount):
+        if amount > self.balance:
+            raise ValueError("insufficient balance")
+        self.balance -= amount
+
+    def add_interest(self):
+        self.balance += round(self.balance * self.interest_rate, 2)
+
+ram = BankAccount("Ram", 1000)              # calls __init__(ram_object, "Ram", 1000)
+zoya = BankAccount("Zoya")
+ram.deposit(500)
+ram.withdraw(200)
+ram.add_interest()
+zoya.deposit(250)
+print(ram.owner, ram.balance)
+print(zoya.owner, zoya.balance)
+print(type(ram).__name__, isinstance(zoya, BankAccount))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram 1352.0
+Zoya 250
+BankAccount True</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="py9a">
+  <title id="py9a">The BankAccount class holds methods; each object holds its own owner and balance</title>
+  <defs><marker id="py9m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8338ec"/></marker></defs>
+  <rect x="220" y="14" width="200" height="98" rx="12" fill="#8338ec"/>
+  <g fill="#fff" text-anchor="middle"><text x="320" y="38" font-size="14" font-weight="800">class BankAccount</text>
+    <text x="320" y="60" font-size="12" font-family="monospace">interest_rate = 0.04</text>
+    <text x="320" y="80" font-size="12" font-family="monospace">deposit() withdraw()</text>
+    <text x="320" y="98" font-size="12" font-family="monospace">add_interest()</text></g>
+  <rect x="40" y="140" width="200" height="66" rx="12" fill="#3a86ff"/>
+  <g fill="#fff" text-anchor="middle"><text x="140" y="164" font-size="13" font-weight="800">object ram</text><text x="140" y="188" font-size="12" font-family="monospace">owner="Ram" balance=1352.0</text></g>
+  <rect x="400" y="140" width="200" height="66" rx="12" fill="#3a86ff"/>
+  <g fill="#fff" text-anchor="middle"><text x="500" y="164" font-size="13" font-weight="800">object zoya</text><text x="500" y="188" font-size="12" font-family="monospace">owner="Zoya" balance=250</text></g>
+  <g stroke="#8338ec" stroke-width="2" fill="none" marker-end="url(#py9m)"><path d="M160 138 C170 120 200 100 218 90"/><path d="M480 138 C470 120 440 100 422 90"/></g>
+  <text x="320" y="134" text-anchor="middle" font-size="11.5" fill="#7a8396">“instance of”: methods are looked up on the class</text>
+</svg>
+<figcaption><b>Figure 9.1</b> One class, many objects. Each object has its own data; they share the methods.</figcaption>
+</figure>
+<p><code>self</code> is the object the method was called on: <code>ram.deposit(500)</code> is really <code>BankAccount.deposit(ram, 500)</code>. That is why every method's first parameter is <code>self</code>, and why attributes are written <code>self.balance</code>.</p>
+
+<h2>Dunder methods: making objects feel built-in</h2>
+<p>Methods with double underscores (“dunder”) let your objects work with Python's built-in syntax: <code>print</code>, <code>==</code>, <code>+</code>, <code>len</code>, <code>sorted</code> and more.</p>
+<figure class="code" data-file="vector.py"><script type="text/x-python">
+class Vector:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def __repr__(self):                 # how the object looks when printed or inspected
+        return f"Vector({self.x}, {self.y})"
+
+    def __add__(self, other):           # v + w
+        return Vector(self.x + other.x, self.y + other.y)
+
+    def __mul__(self, k):               # v * 3
+        return Vector(self.x * k, self.y * k)
+
+    def __eq__(self, other):            # v == w
+        return (self.x, self.y) == (other.x, other.y)
+
+    def __abs__(self):                  # abs(v): the length
+        return (self.x ** 2 + self.y ** 2) ** 0.5
+
+    def __lt__(self, other):            # v < w, so sorted() works
+        return abs(self) < abs(other)
+
+a, b = Vector(3, 4), Vector(1, -2)
+print(a + b, a * 2, abs(a), a == Vector(3, 4))
+print(sorted([a, b, Vector(0, 1)]))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Vector(4, 2) Vector(6, 8) 5.0 True
+[Vector(0, 1), Vector(1, -2), Vector(3, 4)]</pre></figure>
+
+<h2>Properties: controlled attributes</h2>
+<p>Python has no <code>private</code> keyword. By convention a leading underscore (<code>_balance</code>) means “internal, do not touch”. A <code>@property</code> lets you add checks while keeping the simple <code>obj.attr</code> syntax:</p>
+<figure class="code" data-file="property.py"><script type="text/x-python">
+class Student:
+    def __init__(self, name, cgpa):
+        self.name = name
+        self.cgpa = cgpa                # goes through the setter below
+
+    @property
+    def cgpa(self):
+        return self._cgpa
+
+    @cgpa.setter
+    def cgpa(self, value):
+        if not 0 <= value <= 10:
+            raise ValueError(f"CGPA must be 0-10, got {value}")
+        self._cgpa = value
+
+    @property
+    def grade(self):                    # a computed, read-only attribute
+        return "distinction" if self._cgpa >= 8.5 else "first class" if self._cgpa >= 6.5 else "pass"
+
+s = Student("Aman", 9.2)
+print(s.name, s.cgpa, s.grade)
+try:
+    s.cgpa = 12
+except ValueError as e:
+    print("refused:", e)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Aman 9.2 distinction
+refused: CGPA must be 0-10, got 12</pre></figure>
+
+<h2>Inheritance</h2>
+<p>A class can <b>inherit</b> from another, reusing its attributes and methods and <b>overriding</b> the ones that should behave differently. <code>super()</code> calls the parent's version.</p>
+<figure class="code" data-file="inheritance.py"><script type="text/x-python">
+class Shape:
+    def __init__(self, name):
+        self.name = name
+
+    def area(self):
+        raise NotImplementedError
+
+    def describe(self):
+        return f"{self.name} with area {self.area():.2f}"
+
+class Circle(Shape):
+    def __init__(self, r):
+        super().__init__("circle")
+        self.r = r
+
+    def area(self):
+        return 3.141592653589793 * self.r ** 2
+
+class Rectangle(Shape):
+    def __init__(self, w, h):
+        super().__init__("rectangle")
+        self.w, self.h = w, h
+
+    def area(self):
+        return self.w * self.h
+
+class Square(Rectangle):
+    def __init__(self, side):
+        super().__init__(side, side)
+        self.name = "square"
+
+for shape in [Circle(1.5), Rectangle(3, 4), Square(2.5)]:
+    print(shape.describe())                 # polymorphism: each uses its own area()
+print(isinstance(Square(1), Rectangle), Square.__mro__[1].__name__)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>circle with area 7.07
+rectangle with area 12.00
+square with area 6.25
+True Rectangle</pre></figure>
+<div class="box tip"><b>Composition first</b><p>Inheritance is for genuine “is-a” relationships (a square <i>is a</i> rectangle). For “has-a” relationships (a college <i>has</i> departments) store objects as attributes instead. Deep inheritance chains are hard to follow.</p></div>
+
+<h2>Data classes</h2>
+<p>Many classes just hold data. <code>@dataclass</code> writes <code>__init__</code>, <code>__repr__</code> and <code>__eq__</code> (and optionally ordering) for you:</p>
+<figure class="code" data-file="dataclass_demo.py"><script type="text/x-python">
+from dataclasses import dataclass, field
+
+@dataclass(order=True)
+class Course:
+    credits: int
+    code: str
+    title: str = field(compare=False)
+    grades: list = field(default_factory=list, compare=False, repr=False)
+
+courses = [Course(4, "CS101", "Programming in C"), Course(3, "MA101", "Calculus"), Course(4, "PH101", "Physics")]
+print(courses[0])
+print(sorted(courses)[0].code, max(courses).code)       # ordered by (credits, code)
+print(Course(3, "MA101", "Calc") == Course(3, "MA101", "Calculus"))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Course(credits=4, code='CS101', title='Programming in C')
+MA101 PH101
+True</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write a <code>Rectangle</code> class with <code>area()</code> and <code>perimeter()</code>, and a <code>__repr__</code>.
+    <details class="ans"><summary>Show answer</summary><p>Store <code>w</code> and <code>h</code> in <code>__init__</code>; <code>area</code> returns <code>w * h</code>, <code>perimeter</code> returns <code>2 * (w + h)</code>; <code>__repr__</code> returns <code>f"Rectangle({self.w}, {self.h})"</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Implement a <code>Stack</code> class with <code>push</code>, <code>pop</code>, <code>peek</code>, <code>__len__</code> and <code>__bool__</code>, backed by a list.
+    <details class="ans"><summary>Show answer</summary><p><code>push</code> → <code>self._items.append(x)</code>; <code>pop</code> → <code>self._items.pop()</code> (raise <code>IndexError</code> with a clear message if empty); <code>peek</code> → <code>self._items[-1]</code>; <code>__len__</code> → <code>len(self._items)</code>; <code>__bool__</code> → <code>bool(self._items)</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add a <code>SavingsAccount(BankAccount)</code> that refuses withdrawals leaving less than 500 in the account.
+    <details class="ans"><summary>Show answer</summary><p>Override <code>withdraw</code>: <code>if self.balance - amount &lt; 500: raise ValueError("minimum balance is 500")</code>, otherwise <code>super().withdraw(amount)</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Write a <code>Fraction</code> class that always stores the reduced form (use <code>math.gcd</code>) and supports <code>+</code>, <code>*</code>, <code>==</code> and printing as <code>3/4</code>.
+    <details class="ans"><summary>Show answer</summary><p>In <code>__init__</code>, divide numerator and denominator by their gcd and keep the sign on the numerator. <code>__add__</code> returns <code>Fraction(a*d + c*b, b*d)</code>, <code>__mul__</code> returns <code>Fraction(a*c, b*d)</code>, <code>__eq__</code> compares the reduced parts, <code>__repr__</code> returns <code>f"{n}/{d}"</code>. (Python's own <code>fractions.Fraction</code> does exactly this.)</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>class</code> defines a type; <code>__init__</code> sets up each object; methods receive the object as <code>self</code>.</li>
+    <li>Dunder methods (<code>__repr__ __add__ __eq__ __lt__ __len__</code>) make objects work with built-in syntax.</li>
+    <li><code>@property</code> adds validation and computed attributes; <code>_name</code> marks internal data.</li>
+    <li>Inheritance reuses and overrides behaviour; <code>super()</code> calls the parent. Prefer composition for “has-a”.</li>
+    <li><code>@dataclass</code> writes the boilerplate for data-holding classes.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

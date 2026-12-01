@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. Control Flow and Functions · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 3 of JavaScript, Clearly: if, switch, the conditional operator, for, while, for...of and for...in loops, function declarations and expressions, arrow functions, default and rest parameters, and recursion." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="3">
+<main class="chapter">
+
+<header class="ch-head" data-num="3" style="--c1:#e0b800;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 3</div>
+  <h1>Control Flow and Functions</h1>
+  <p>JavaScript's <code>if</code>, <code>switch</code> and loops look like C's. Its functions are special: they are values you can store, pass and return, and arrow functions make that compact.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>branch with <code>if</code>, <code>switch</code> and <code>?:</code>;</li>
+    <li>loop with <code>for</code>, <code>while</code>, <code>for...of</code> and <code>for...in</code>;</li>
+    <li>write function declarations, function expressions and arrow functions;</li>
+    <li>use default, rest and destructured parameters, and recursion.</li>
+  </ul>
+</div>
+
+<h2>Decisions</h2>
+<figure class="code" data-file="decisions.js"><script type="text/x-js">
+function grade(marks) {
+  if (marks >= 90) return "S";
+  else if (marks >= 75) return "A";
+  else if (marks >= 60) return "B";
+  else if (marks >= 40) return "C";
+  return "F";
+}
+
+function dayType(day) {
+  switch (day) {
+    case "Sat":
+    case "Sun":
+      return "weekend";
+    case "Mon": case "Tue": case "Wed": case "Thu": case "Fri":
+      return "weekday";
+    default:
+      return "unknown";
+  }
+}
+
+console.log([95, 75, 59, 12].map(grade).join(" "));
+console.log(dayType("Sun"), dayType("Wed"), dayType("xyz"));
+const age = 17;
+console.log(age >= 18 ? "adult" : "minor");
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>S A C F
+weekend weekday unknown
+minor</pre></figure>
+<p><code>switch</code> compares with <code>===</code> and falls through until a <code>break</code> or <code>return</code>, exactly like C.</p>
+
+<h2>Loops</h2>
+<figure class="code" data-file="loops.js"><script type="text/x-js">
+let sum = 0;
+for (let i = 1; i <= 100; i++) sum += i;
+console.log("sum", sum);
+
+let n = 90210, rev = 0;
+while (n > 0) {
+  rev = rev * 10 + (n % 10);
+  n = Math.floor(n / 10);         // no integer division operator: floor it
+}
+console.log("reversed", rev);
+
+const subjects = ["C", "JavaScript", "Maths"];
+for (const s of subjects) console.log("of:", s);          // VALUES of an iterable
+const marks = { C: 88, Maths: 74 };
+for (const key in marks) console.log("in:", key, marks[key]);   // KEYS of an object
+for (const [i, s] of subjects.entries()) console.log(i, s);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sum 5050
+reversed 1209
+of: C
+of: JavaScript
+of: Maths
+in: C 88
+in: Maths 74
+0 C
+1 JavaScript
+2 Maths</pre></figure>
+<div class="box warn"><b>Watch out: for...in on arrays</b><p><code>for...in</code> walks an object's <b>keys</b> (as strings) and can include inherited ones. For arrays use <code>for...of</code> (values), <code>.entries()</code> (index and value) or array methods (Chapter 4).</p></div>
+
+<h2>Functions</h2>
+<p>There are three common ways to create a function. All three produce a <b>function value</b> that can be stored in a variable, passed to other functions and returned.</p>
+<figure class="code" data-file="functions.js"><script type="text/x-js">
+function area(r) {                         // declaration: hoisted, usable before this line
+  return Math.PI * r * r;
+}
+const perimeter = function (r) {           // function expression
+  return 2 * Math.PI * r;
+};
+const square = (x) => x * x;               // arrow function: one expression, implicit return
+const describe = (r) => {                  // arrow with a body needs return
+  const a = area(r).toFixed(2);
+  return `r=${r} area=${a}`;
+};
+
+console.log(describe(1.5), perimeter(1).toFixed(3), square(12));
+
+function greet(name = "friend", greeting = "Hello") {    // default parameters
+  return `${greeting}, ${name}!`;
+}
+console.log(greet(), greet("Zoya"), greet("Aman", "Salaam"));
+
+function average(...nums) {                // rest parameter: any number of arguments -> array
+  return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+}
+console.log(average(8, 9, 7), average());
+
+function profile({ name, branch = "CSE", year }) {   // destructured parameter
+  return `${name} (${branch}, year ${year})`;
+}
+console.log(profile({ name: "Ram", year: 1 }));
+
+const applyTwice = (f, x) => f(f(x));      // functions as arguments
+console.log(applyTwice(square, 3), applyTwice((s) => s + "!", "wow"));
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>r=1.5 area=7.07 6.283 144
+Hello, friend! Hello, Zoya! Salaam, Aman!
+8 0
+Ram (CSE, year 1)
+81 wow!!</pre></figure>
+
+<h2>Recursion</h2>
+<figure class="code" data-file="recursion.js"><script type="text/x-js">
+const factorial = (n) => (n <= 1 ? 1 : n * factorial(n - 1));
+const factorialBig = (n) => (n <= 1n ? 1n : n * factorialBig(n - 1n));
+const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+
+const memo = new Map();
+function fib(n) {
+  if (n < 2) return n;
+  if (memo.has(n)) return memo.get(n);
+  const v = fib(n - 1) + fib(n - 2);
+  memo.set(n, v);
+  return v;
+}
+
+console.log(factorial(10), factorial(25), factorialBig(25n));
+console.log(gcd(252, 105), fib(50));
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3628800 1.5511210043330986e+25 15511210043330985984000000
+21 12586269025</pre></figure>
+<p><code>factorial(25)</code> with ordinary numbers is only approximate (it exceeds 2<sup>53</sup>); the <code>BigInt</code> version is exact.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write an arrow function <code>isLeap(year)</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>const isLeap = (y) =&gt; (y % 4 === 0 &amp;&amp; y % 100 !== 0) || y % 400 === 0;</code></p></details></li>
+  <li><span class="lvl e">EASY</span> Print FizzBuzz for 1 to 15 on one line.
+    <details class="ans"><summary>Show answer</summary><p><code>console.log(Array.from({ length: 15 }, (_, i) =&gt; i + 1).map((n) =&gt; n % 15 === 0 ? "FizzBuzz" : n % 3 === 0 ? "Fizz" : n % 5 === 0 ? "Buzz" : n).join(" "));</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>compose(f, g)</code> returning a function that computes <code>f(g(x))</code>, and use it to build “square then add one”.
+    <details class="ans"><summary>Show answer</summary><p><code>const compose = (f, g) =&gt; (x) =&gt; f(g(x)); const sqPlus1 = compose((x) =&gt; x + 1, (x) =&gt; x * x); sqPlus1(3) === 10</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>if/else</code>, <code>switch</code> (strict comparison, fall-through), <code>?:</code>.</li>
+    <li><code>for</code>, <code>while</code>; <code>for...of</code> for values, <code>for...in</code> for object keys.</li>
+    <li>Functions are values: declarations (hoisted), expressions and arrow functions.</li>
+    <li>Default, rest (<code>...args</code>) and destructured parameters; use BigInt for exact big results.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

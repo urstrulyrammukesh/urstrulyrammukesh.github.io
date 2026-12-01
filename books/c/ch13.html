@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>13. Bits and Bitwise Operations · C, Clearly</title>
+  <meta name="description" content="Chapter 13 of C, Clearly: the bitwise operators, masks to set, clear, toggle and test bits, flags, shifts and their pitfalls, classic bit tricks, packing colours and a XOR demo." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="13">
+<main class="chapter">
+
+<header class="ch-head" data-num="13" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 13</div>
+  <h1>Bits and Bitwise Operations</h1>
+  <p>C lets you work on the individual bits of a number. That is how file permissions, network headers, graphics, compression, cryptography and device drivers are written.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>~</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code>;</li>
+    <li>set, clear, toggle and test single bits with masks;</li>
+    <li>store many yes/no flags in one integer;</li>
+    <li>know which shifts are safe and which are undefined;</li>
+    <li>use classic bit tricks: power-of-two tests, counting bits, packing fields.</li>
+  </ul>
+</div>
+
+<h2>The six bitwise operators</h2>
+<p>Bitwise operators work on each bit position independently. Use them on <b>unsigned</b> types: the results are fully defined there.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Operator</th><th>Name</th><th>Bit result</th><th>Example (8 bits)</th></tr>
+  <tr><td><code>a &amp; b</code></td><td>AND</td><td>1 if both are 1</td><td><code>1100 1010 &amp; 1111 0000 = 1100 0000</code></td></tr>
+  <tr><td><code>a | b</code></td><td>OR</td><td>1 if either is 1</td><td><code>1100 1010 | 0000 0101 = 1100 1111</code></td></tr>
+  <tr><td><code>a ^ b</code></td><td>XOR</td><td>1 if they differ</td><td><code>1100 1010 ^ 1111 1111 = 0011 0101</code></td></tr>
+  <tr><td><code>~a</code></td><td>NOT</td><td>flips every bit</td><td><code>~1100 1010 = 0011 0101</code></td></tr>
+  <tr><td><code>a &lt;&lt; n</code></td><td>left shift</td><td>moves bits left, fills with 0</td><td><code>0000 0101 &lt;&lt; 2 = 0001 0100</code></td></tr>
+  <tr><td><code>a &gt;&gt; n</code></td><td>right shift</td><td>moves bits right</td><td><code>1100 1010 &gt;&gt; 4 = 0000 1100</code></td></tr>
+</table></div>
+<div class="box warn"><b>Watch out: &amp; is not &amp;&amp;</b><p><code>2 &amp;&amp; 1</code> is 1 (both are true), but <code>2 &amp; 1</code> is 0 (<code>10 &amp; 01</code> share no bits). Bitwise operators also have <b>lower</b> precedence than <code>==</code>, so always write <code>(x &amp; MASK) == 0</code> with parentheses.</p></div>
+
+<h2>Masks: working with single bits</h2>
+<p>A <b>mask</b> is a number with 1s in the positions you care about. <code>1u &lt;&lt; k</code> is a mask with only bit <code>k</code> set. Four patterns cover almost everything:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="b13a">
+  <title id="b13a">Set, clear, toggle and test bit 3 using a mask</title>
+  <g font-family="monospace" font-size="15" font-weight="800">
+    <text x="20" y="34" fill="#7a8396">x            =</text><text x="200" y="34" fill="#1d2330" class="svg-ink">0110 <tspan fill="#ff5a5f">0</tspan>010</text>
+    <text x="20" y="58" fill="#7a8396">mask = 1u&lt;&lt;3 =</text><text x="200" y="58" fill="#1d2330" class="svg-ink">0000 <tspan fill="#ff5a5f">1</tspan>000</text>
+  </g>
+  <g font-size="14" font-weight="800" fill="#fff">
+    <rect x="20" y="80" width="295" height="74" rx="12" fill="#06a77d"/>
+    <text x="36" y="106">SET:    x |= mask</text>
+    <text x="36" y="132" font-family="monospace">0110 1010</text><text x="150" y="132" font-size="12">bit 3 becomes 1</text>
+    <rect x="325" y="80" width="295" height="74" rx="12" fill="#ff5a5f"/>
+    <text x="341" y="106">CLEAR:  x &amp;= ~mask</text>
+    <text x="341" y="132" font-family="monospace">0110 0010</text><text x="455" y="132" font-size="12">bit 3 becomes 0</text>
+    <rect x="20" y="164" width="295" height="74" rx="12" fill="#ff9f1c"/>
+    <text x="36" y="190">TOGGLE: x ^= mask</text>
+    <text x="36" y="216" font-family="monospace">0110 1010</text><text x="150" y="216" font-size="12">bit 3 flips</text>
+    <rect x="325" y="164" width="295" height="74" rx="12" fill="#3a86ff"/>
+    <text x="341" y="190">TEST:   (x &amp; mask) != 0</text>
+    <text x="341" y="216" font-family="monospace">0000 0000</text><text x="455" y="216" font-size="12">→ bit 3 is 0</text>
+  </g>
+</svg>
+<figcaption><b>Figure 13.1</b> The four mask operations every C programmer knows by heart.</figcaption>
+</figure>
+
+<figure class="code" data-file="masks.c"><script type="text/x-c">
+#include <stdio.h>
+
+void print_bits(unsigned char x)
+{
+    for (int i = 7; i >= 0; i--) {
+        putchar((x >> i) & 1u ? '1' : '0');
+        if (i == 4) putchar(' ');
+    }
+    putchar('\n');
+}
+
+int main(void)
+{
+    unsigned char x = 0x62;                // 0110 0010
+    unsigned char mask = 1u << 3;          // 0000 1000
+
+    printf("x          "); print_bits(x);
+    printf("set bit 3  "); print_bits(x | mask);
+    printf("clear bit 1"); putchar(' '); print_bits(x & (unsigned char)~(1u << 1));
+    printf("toggle 3   "); print_bits(x ^ mask);
+    printf("bit 5 is %u, bit 3 is %u\n", (x >> 5) & 1u, (x >> 3) & 1u);
+    printf("low nibble %u, high nibble %u\n", x & 0x0Fu, (x >> 4) & 0x0Fu);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>x          0110 0010
+set bit 3  0110 1010
+clear bit 1 0110 0000
+toggle 3   0110 1010
+bit 5 is 1, bit 3 is 0
+low nibble 2, high nibble 6</pre></figure>
+
+<h2>Flags: many booleans in one number</h2>
+<p>Linux file permissions, network packet options and game states are stored as <b>flags</b>: each bit means one yes/no fact. Define each flag as a power of two and combine them with <code>|</code>.</p>
+<figure class="code" data-file="permissions.c"><script type="text/x-c">
+#include <stdio.h>
+
+enum {
+    PERM_READ  = 1u << 2,    // 4
+    PERM_WRITE = 1u << 1,    // 2
+    PERM_EXEC  = 1u << 0,    // 1
+};
+
+void show(const char *who, unsigned p)
+{
+    printf("%s: %c%c%c (%u)\n", who,
+           p & PERM_READ ? 'r' : '-', p & PERM_WRITE ? 'w' : '-', p & PERM_EXEC ? 'x' : '-', p);
+}
+
+int main(void)
+{
+    unsigned owner = PERM_READ | PERM_WRITE | PERM_EXEC;   // 7
+    unsigned group = PERM_READ | PERM_EXEC;                 // 5
+    unsigned other = PERM_READ;                             // 4
+
+    show("owner", owner);
+    show("group", group);
+    show("other", other);
+
+    other |= PERM_WRITE;         // grant write
+    group &= ~PERM_EXEC;         // revoke execute
+    show("other after", other);
+    show("group after", group);
+    printf("chmod %o\n", owner << 6 | group << 3 | other);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>owner: rwx (7)
+group: r-x (5)
+other: r-- (4)
+other after: rw- (6)
+group after: r-- (4)
+chmod 746</pre></figure>
+<p>That last line is why <code>chmod 755</code> means what it means: three octal digits, each holding three permission bits.</p>
+
+<h2>Shifts and their traps</h2>
+<p>For unsigned values, <code>x &lt;&lt; n</code> multiplies by 2<sup>n</sup> (dropping bits that fall off the top) and <code>x &gt;&gt; n</code> divides by 2<sup>n</sup>, rounding down. Compilers already turn <code>x * 8</code> into a shift, so write whichever is clearer.</p>
+<div class="box danger"><b>Danger: undefined shifts</b><p>Shifting by a negative amount or by <b>at least the width</b> of the type (<code>1u &lt;&lt; 32</code> for a 32-bit <code>unsigned</code>) is undefined behaviour. Left-shifting a negative signed number, or shifting a 1 into the sign bit of a signed number, is undefined too. Right-shifting a negative signed number is implementation-defined. Keep shifts on <b>unsigned</b> values and in range. For 64-bit masks use <code>1ull &lt;&lt; k</code>.</p></div>
+
+<h2>Classic bit tricks</h2>
+<figure class="code" data-file="bit_tricks.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+bool is_power_of_two(unsigned x)
+{
+    return x != 0 && (x & (x - 1)) == 0;     // x - 1 flips the lowest 1 and the 0s below it
+}
+
+int count_bits(unsigned x)                    // Kernighan: one loop per set bit
+{
+    int n = 0;
+    while (x != 0) {
+        x &= x - 1;                           // clear the lowest set bit
+        n++;
+    }
+    return n;
+}
+
+unsigned lowest_set_bit(unsigned x)
+{
+    return x & (~x + 1u);                     // same as x & -x for unsigned
+}
+
+int main(void)
+{
+    unsigned tests[] = {1, 6, 8, 96, 1024, 1023};
+    for (int i = 0; i < 6; i++) {
+        unsigned x = tests[i];
+        printf("%5u: power of two %-3s  bits set %2d  lowest bit %u\n",
+               x, is_power_of_two(x) ? "yes" : "no", count_bits(x), lowest_set_bit(x));
+    }
+    unsigned a = 0xF0u, b = 0x3Cu;
+    printf("bits that differ between a and b: %d\n", count_bits(a ^ b));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>    1: power of two yes  bits set  1  lowest bit 1
+    6: power of two no   bits set  2  lowest bit 2
+    8: power of two yes  bits set  1  lowest bit 8
+   96: power of two no   bits set  2  lowest bit 32
+ 1024: power of two yes  bits set  1  lowest bit 1024
+ 1023: power of two no   bits set 10  lowest bit 1
+bits that differ between a and b: 4</pre></figure>
+<p>The number of differing bits, <code>count_bits(a ^ b)</code>, is the <b>Hamming distance</b>, used in error-correcting codes and DNA comparison. gcc and clang also offer <code>__builtin_popcount(x)</code>, and C23 standardises it as <code>stdc_count_ones</code> in <code>&lt;stdbit.h&gt;</code>.</p>
+
+<h2>Packing several values into one integer</h2>
+<p>A colour on screen is often stored as one 32-bit number <code>0xRRGGBB</code>: 8 bits for each of red, green and blue. Shifts and masks pack and unpack the fields:</p>
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="b13b">
+  <title id="b13b">A 32-bit colour value split into alpha, red, green and blue bytes</title>
+  <g font-family="monospace" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="30" width="148" height="50" rx="8" fill="#7a8396"/><text x="94" y="61">unused</text>
+    <rect x="172" y="30" width="148" height="50" rx="8" fill="#ff5a5f"/><text x="246" y="61">R = 0xFF</text>
+    <rect x="324" y="30" width="148" height="50" rx="8" fill="#06a77d"/><text x="398" y="61">G = 0x5A</text>
+    <rect x="476" y="30" width="148" height="50" rx="8" fill="#3a86ff"/><text x="550" y="61">B = 0x5F</text>
+  </g>
+  <g font-family="monospace" font-size="12" fill="#7a8396" text-anchor="middle"><text x="94" y="100">bits 31–24</text><text x="246" y="100">23–16</text><text x="398" y="100">15–8</text><text x="550" y="100">7–0</text></g>
+  <text x="320" y="128" text-anchor="middle" font-size="13" font-family="monospace" class="svg-ink2" fill="#4a5468">red = (c &gt;&gt; 16) &amp; 0xFF     c = r &lt;&lt; 16 | g &lt;&lt; 8 | b</text>
+</svg>
+<figcaption><b>Figure 13.2</b> The colour <code>#ff5a5f</code> (this book's red) as one integer.</figcaption>
+</figure>
+<figure class="code" data-file="rgb.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdint.h>
+
+uint32_t pack(uint8_t r, uint8_t g, uint8_t b)
+{
+    return (uint32_t)r << 16 | (uint32_t)g << 8 | b;
+}
+
+int main(void)
+{
+    uint32_t c = 0xFF5A5Fu;
+    unsigned r = (c >> 16) & 0xFFu, g = (c >> 8) & 0xFFu, b = c & 0xFFu;
+    printf("#%06X -> r=%u g=%u b=%u\n", (unsigned)c, r, g, b);
+
+    // a grey with the same brightness: average of the three channels
+    uint8_t y = (uint8_t)((r + g + b) / 3);
+    printf("grey version #%06X\n", (unsigned)pack(y, y, y));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>#FF5A5F -> r=255 g=90 b=95
+grey version #929292</pre></figure>
+
+<h2>XOR: reversible mixing</h2>
+<p>XOR has a special property: <code>(x ^ k) ^ k == x</code>. Applying the same key twice gives the original back. Checksums, RAID disk parity and many ciphers build on this. The program below “encrypts” text with a repeating key; it is the cipher from the Cyber Lab on this site, and it is <b>not secure</b> for real secrets (a short repeating key is easy to break), but it shows the idea perfectly.</p>
+<figure class="code" data-file="xor_demo.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+void xor_bytes(unsigned char *data, size_t n, const char *key)
+{
+    size_t k = strlen(key);
+    for (size_t i = 0; i < n; i++) {
+        data[i] ^= (unsigned char)key[i % k];
+    }
+}
+
+int main(void)
+{
+    unsigned char msg[] = "meet at Dal Lake";
+    size_t n = strlen((char *)msg);
+
+    xor_bytes(msg, n, "K");
+    printf("scrambled:");
+    for (size_t i = 0; i < n; i++) printf(" %02x", msg[i]);
+    printf("\n");
+
+    xor_bytes(msg, n, "K");                 // same key again
+    printf("restored:  %s\n", msg);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>scrambled: 26 2e 2e 3f 6b 2a 3f 6b 0f 2a 27 6b 07 2a 20 2e
+restored:  meet at Dal Lake</pre></figure>
+
+<div class="box desi"><b>Exam corner: swap with XOR?</b><p><code>a ^= b; b ^= a; a ^= b;</code> swaps two integers without a temporary. It is a fun trick, but slower than a normal swap on modern CPUs, unreadable, and it sets both to 0 if <code>a</code> and <code>b</code> are the same variable. Know it for exams; use a temporary in real code.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Compute by hand for 8-bit unsigned values: <code>0x3A &amp; 0x0F</code>, <code>0x3A | 0x80</code>, <code>0x3A ^ 0xFF</code>, <code>0x3A &lt;&lt; 2</code> (as 8 bits), <code>0x3A &gt;&gt; 3</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>0x0A</code>, <code>0xBA</code>, <code>0xC5</code>, <code>0xE8</code>, <code>0x07</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write a macro or function that tells whether an <code>unsigned</code> number is odd using a bitwise operator.
+    <details class="ans"><summary>Show answer</summary><p><code>(x &amp; 1u) != 0</code>: the lowest bit is 1 exactly for odd numbers.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>unsigned reverse_bits(unsigned char x)</code> that reverses the 8 bits (e.g. <code>0000 0110</code> → <code>0110 0000</code>).
+    <details class="ans"><summary>Show answer</summary><p><code>unsigned r = 0; for (int i = 0; i &lt; 8; i++) { r = (r &lt;&lt; 1) | (x &amp; 1u); x &gt;&gt;= 1; } return r;</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Every number in an array appears twice except one. Find it in one pass with O(1) memory.
+    <details class="ans"><summary>Show answer</summary><p>XOR all the numbers: pairs cancel (<code>x ^ x == 0</code>) and <code>0 ^ y == y</code>, so the single number remains. This is LeetCode 136.</p></details></li>
+  <li><span class="lvl h">HARD</span> A 16-bit date format stores day (5 bits), month (4 bits) and year since 1980 (7 bits) as <code>yyyyyyy mmmm ddddd</code>. Write pack and unpack functions, and decode <code>0x5B7A</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="fat_date.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdint.h>
+
+uint16_t pack_date(unsigned d, unsigned m, unsigned y)
+{
+    return (uint16_t)(((y - 1980u) & 0x7Fu) << 9 | (m & 0xFu) << 5 | (d & 0x1Fu));
+}
+
+int main(void)
+{
+    uint16_t v = 0x5B7A;
+    unsigned d = v & 0x1Fu, m = (v >> 5) & 0xFu, y = 1980u + ((v >> 9) & 0x7Fu);
+    printf("%02u/%02u/%u\n", d, m, y);
+    printf("repacked 0x%04X\n", (unsigned)pack_date(d, m, y));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>26/11/2025
+repacked 0x5B7A</pre></figure>
+<p>This is exactly how the FAT file system on pen drives stores file dates.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code> work bit by bit; use them on unsigned types.</li>
+    <li>Set <code>x |= m</code>, clear <code>x &amp;= ~m</code>, toggle <code>x ^= m</code>, test <code>(x &amp; m) != 0</code>, with <code>m = 1u &lt;&lt; k</code>.</li>
+    <li>Flags pack many booleans into one integer (file permissions are the classic case).</li>
+    <li>Never shift by the type's width or more, or by a negative amount; avoid shifting signed values.</li>
+    <li><code>x &amp; (x - 1)</code> clears the lowest set bit; XOR undoes itself.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

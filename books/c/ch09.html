@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>9. Pointers, Visually · C, Clearly</title>
+  <meta name="description" content="Chapter 9 of C, Clearly: addresses, the & and * operators, pointer variables drawn as boxes and arrows, output parameters, NULL, pointer arithmetic and the classic pointer bugs." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="9">
+<main class="chapter">
+
+<header class="ch-head" data-num="9" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 9</div>
+  <h1>Pointers, Visually</h1>
+  <p>A pointer is a variable that holds an address. Draw every pointer as an arrow and every variable as a box, and pointers become the easiest topic in C instead of the scariest.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>get the address of a variable with <code>&amp;</code> and follow an address with <code>*</code>;</li>
+    <li>draw any pointer situation as boxes and arrows;</li>
+    <li>write the working <code>swap</code> and functions that “return” several values;</li>
+    <li>use <code>NULL</code> safely and do pointer arithmetic;</li>
+    <li>recognise the four classic pointer bugs before they bite.</li>
+  </ul>
+</div>
+
+<h2>Every variable has an address</h2>
+<p>Memory is a long row of bytes, each with a number: its <b>address</b>. When you declare <code>int marks = 87;</code>, the compiler picks 4 bytes somewhere for it. The <code>&amp;</code> operator (“address of”) gives you that location. Print addresses with <code>%p</code> after casting to <code>void *</code>.</p>
+<figure class="code" data-file="addresses.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int marks = 87;
+    double cgpa = 8.6;
+    char grade = 'A';
+
+    printf("marks lives at %p and holds %d\n", (void *)&marks, marks);
+    printf("cgpa  lives at %p and holds %.1f\n", (void *)&cgpa, cgpa);
+    printf("grade lives at %p and holds %c\n", (void *)&grade, grade);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output (addresses change on every run)</figcaption><pre>marks lives at 0x16b44f2cc and holds 87
+cgpa  lives at 0x16b44f2c0 and holds 8.6
+grade lives at 0x16b44f2bf and holds A</pre></figure>
+<p>The exact numbers do not matter, and modern systems randomise them on every run for security (ASLR). What matters is the idea: <b>a value and its address are two different things</b>.</p>
+
+<h2>Pointer variables</h2>
+<p>A <b>pointer</b> is a variable whose value is an address. Its type says what kind of thing lives at that address: <code>int *p</code> is “a pointer to an <code>int</code>”.</p>
+
+<figure class="code" data-file="pointer_intro.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int marks = 87;
+    int *p = &marks;          // p holds the address of marks: "p points to marks"
+
+    printf("marks = %d\n", marks);
+    printf("*p    = %d\n", *p);    // follow the arrow and read
+    *p = 92;                       // follow the arrow and write
+    printf("marks = %d after *p = 92\n", marks);
+    printf("p == &marks ? %d\n", p == &marks);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>marks = 87
+*p    = 87
+marks = 92 after *p = 92
+p == &marks ? 1</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="p9a">
+  <title id="p9a">p is a box holding the address of marks; an arrow from p to marks</title>
+  <defs><marker id="p9m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <rect x="40" y="70" width="170" height="60" rx="10" fill="#3a86ff"/>
+  <text x="125" y="107" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" font-family="monospace">0x7ffc10</text>
+  <text x="125" y="58" text-anchor="middle" font-size="15" font-weight="800" class="svg-ink" fill="#1d2330">int *p</text>
+  <text x="125" y="152" text-anchor="middle" font-size="12" fill="#7a8396">p's own address: 0x7ffc18</text>
+  <rect x="400" y="70" width="170" height="60" rx="10" fill="#2ec4b6"/>
+  <text x="485" y="109" text-anchor="middle" fill="#fff" font-size="24" font-weight="800" font-family="monospace">92</text>
+  <text x="485" y="58" text-anchor="middle" font-size="15" font-weight="800" class="svg-ink" fill="#1d2330">int marks</text>
+  <text x="485" y="152" text-anchor="middle" font-size="12" fill="#7a8396">address: 0x7ffc10</text>
+  <path d="M212 100 H396" stroke="#ff5a5f" stroke-width="3" marker-end="url(#p9m)"/>
+  <text x="304" y="90" text-anchor="middle" font-size="13" font-weight="800" fill="#ff5a5f">points to</text>
+  <g font-family="monospace" font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="40" y="196">p    → the address (the arrow itself)</text>
+    <text x="340" y="196">*p   → the box at the end: 92</text>
+    <text x="40" y="214">&amp;p   → where p itself lives</text>
+    <text x="340" y="214">&amp;marks → 0x7ffc10, same as p</text>
+  </g>
+</svg>
+<figcaption><b>Figure 9.1</b> The whole of pointers in one picture. <code>&amp;</code> makes an arrow; <code>*</code> follows one.</figcaption>
+</figure>
+
+<div class="box note"><b>The star has two jobs</b><p>In a <b>declaration</b>, <code>int *p</code> means “p is a pointer to int”. In an <b>expression</b>, <code>*p</code> means “the thing p points to” (dereference). Read <code>int *p = &amp;marks;</code> as “declare p, a pointer to int, initialised with the address of marks”. Also note: in <code>int *p, q;</code> only <code>p</code> is a pointer; <code>q</code> is a plain <code>int</code>. Declare one pointer per line.</p></div>
+
+<h2>The swap that works</h2>
+<p>Chapter 5 showed that a function only gets copies of its arguments. To let a function change the caller's variables, pass their <b>addresses</b>. The function receives copies of the arrows, and copies of arrows still point to the same boxes.</p>
+<figure class="code" data-file="swap.c"><script type="text/x-c">
+#include <stdio.h>
+
+void swap(int *a, int *b)
+{
+    int t = *a;      // read what a points to
+    *a = *b;         // write through a
+    *b = t;          // write through b
+}
+
+int main(void)
+{
+    int x = 1, y = 2;
+    swap(&x, &y);
+    printf("x=%d y=%d\n", x, y);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>x=2 y=1</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="p9b">
+  <title id="p9b">swap receives pointers a and b that point back to main's x and y</title>
+  <defs><marker id="p9n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <rect x="20" y="20" width="250" height="160" rx="14" fill="#e9e4d8"/>
+  <text x="145" y="44" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d2330">main's frame</text>
+  <rect x="50" y="70" width="80" height="50" rx="8" fill="#2ec4b6"/><text x="90" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">2</text>
+  <text x="90" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">x</text>
+  <rect x="160" y="70" width="80" height="50" rx="8" fill="#2ec4b6"/><text x="200" y="102" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" font-family="monospace">1</text>
+  <text x="200" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">y</text>
+  <rect x="370" y="20" width="250" height="160" rx="14" fill="#fff0e0"/>
+  <text x="495" y="44" text-anchor="middle" font-size="13.5" font-weight="800" fill="#b86a00">swap's frame</text>
+  <rect x="400" y="70" width="80" height="50" rx="8" fill="#3a86ff"/><text x="440" y="100" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="monospace">&amp;x</text>
+  <text x="440" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">a</text>
+  <rect x="510" y="70" width="80" height="50" rx="8" fill="#3a86ff"/><text x="550" y="100" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="monospace">&amp;y</text>
+  <text x="550" y="140" text-anchor="middle" font-size="14" font-weight="700" fill="#1d2330">b</text>
+  <path d="M400 84 C300 40 170 40 110 66" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#p9n)"/>
+  <path d="M520 120 C440 190 260 190 210 124" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#p9n)"/>
+  <text x="320" y="168" text-anchor="middle" font-size="12.5" fill="#7a8396">*a and *b write straight into main's boxes</text>
+</svg>
+<figcaption><b>Figure 9.2</b> Compare with Figure 5.1: the copies are now arrows, and the arrows lead home.</figcaption>
+</figure>
+
+<h3>Returning more than one value</h3>
+<p>A function returns only one value, but it can write extra results through pointer parameters, often called <b>output parameters</b>. <code>scanf</code> works exactly like this, which is why it needs <code>&amp;</code>.</p>
+<figure class="code" data-file="divmod.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdbool.h>
+
+// Returns false if the division is impossible; otherwise fills *q and *r.
+bool divide(int a, int b, int *q, int *r)
+{
+    if (b == 0) {
+        return false;
+    }
+    *q = a / b;
+    *r = a % b;
+    return true;
+}
+
+void min_max(const int a[], int n, int *lo, int *hi)
+{
+    *lo = *hi = a[0];
+    for (int i = 1; i < n; i++) {
+        if (a[i] < *lo) *lo = a[i];
+        if (a[i] > *hi) *hi = a[i];
+    }
+}
+
+int main(void)
+{
+    int q, r;
+    if (divide(47, 5, &q, &r)) {
+        printf("47 = 5 * %d + %d\n", q, r);
+    }
+    if (!divide(1, 0, &q, &r)) {
+        printf("1 / 0 refused\n");
+    }
+
+    int data[] = {12, -4, 30, 7};
+    int lo, hi;
+    min_max(data, 4, &lo, &hi);
+    printf("min %d, max %d\n", lo, hi);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>47 = 5 * 9 + 2
+1 / 0 refused
+min -4, max 30</pre></figure>
+
+<h2>NULL: the pointer to nothing</h2>
+<p><code>NULL</code> (or <code>nullptr</code> in C23) is a special pointer value that means “points nowhere”. Functions return it to say “not found” or “failed” (<code>strchr</code>, <code>fopen</code>, <code>malloc</code>), and you can use it to mark “no value yet”. <b>Dereferencing NULL is undefined behaviour</b> and usually crashes with a “segmentation fault”, so check first.</p>
+<figure class="code" data-file="null_check.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *roll = "21BCS042";
+    const char *dot = strchr(roll, '.');      // no '.' in the string
+    const char *s = strchr(roll, 'S');
+
+    if (dot == NULL) {
+        printf("no dot found\n");
+    }
+    if (s != NULL) {
+        printf("found 'S' at position %d, rest is %s\n", (int)(s - roll), s);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>no dot found
+found 'S' at position 4, rest is S042</pre></figure>
+
+<h2>Pointer arithmetic</h2>
+<p>Adding an integer to a pointer moves it by that many <b>elements</b>, not bytes. If <code>p</code> is an <code>int *</code>, <code>p + 1</code> is 4 bytes further on (one <code>int</code>); for a <code>double *</code> it is 8 bytes. Subtracting two pointers into the same array gives the number of elements between them.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="p9c">
+  <title id="p9c">p, p+1, p+2 step over int elements four bytes at a time</title>
+  <defs><marker id="p9o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a86ff"/></marker></defs>
+  <g font-family="monospace" font-weight="800" text-anchor="middle" font-size="20" fill="#fff">
+    <rect x="60" y="90" width="120" height="56" rx="8" fill="#2ec4b6"/><text x="120" y="126">10</text>
+    <rect x="184" y="90" width="120" height="56" rx="8" fill="#29b2a6"/><text x="244" y="126">20</text>
+    <rect x="308" y="90" width="120" height="56" rx="8" fill="#2ec4b6"/><text x="368" y="126">30</text>
+    <rect x="432" y="90" width="120" height="56" rx="8" fill="#29b2a6"/><text x="492" y="126">40</text>
+  </g>
+  <g font-family="monospace" font-size="13" font-weight="800" fill="#3a86ff" text-anchor="middle">
+    <text x="120" y="30">p</text><text x="244" y="30">p + 1</text><text x="368" y="30">p + 2</text><text x="492" y="30">p + 3</text>
+  </g>
+  <g stroke="#3a86ff" stroke-width="2.5" marker-end="url(#p9o)"><path d="M120 38 V86"/><path d="M244 38 V86"/><path d="M368 38 V86"/><path d="M492 38 V86"/></g>
+  <g font-family="monospace" font-size="12" fill="#7a8396" text-anchor="middle"><text x="120" y="166">1000</text><text x="244" y="166">1004</text><text x="368" y="166">1008</text><text x="492" y="166">1012</text></g>
+  <text x="320" y="192" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">*(p + i) is exactly a[i] — the compiler multiplies i by sizeof(int) for you</text>
+</svg>
+<figcaption><b>Figure 9.3</b> Pointer arithmetic counts in elements.</figcaption>
+</figure>
+
+<figure class="code" data-file="pointer_walk.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int a[4] = {10, 20, 30, 40};
+    int *p = &a[0];
+
+    printf("*(p + 2) = %d, a[2] = %d\n", *(p + 2), a[2]);
+
+    int sum = 0;
+    for (int *q = a; q < a + 4; q++) {     // walk with a pointer instead of an index
+        sum += *q;
+    }
+    printf("sum = %d\n", sum);
+
+    int *last = &a[3];
+    printf("elements from p to last: %td\n", last - p);
+    printf("bytes between them: %td\n", (char *)last - (char *)p);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>*(p + 2) = 30, a[2] = 30
+sum = 100
+elements from p to last: 3
+bytes between them: 12</pre></figure>
+<p>The difference of two pointers has type <code>ptrdiff_t</code>, printed with <code>%td</code>. Pointer arithmetic is only valid <b>within one array</b> (and one past its end); comparing or subtracting pointers into different arrays is undefined.</p>
+
+<h2>void pointers</h2>
+<p>A <code>void *</code> can hold the address of any object, but you cannot dereference it directly, because the compiler does not know what is there. Convert it to the right type first. Generic functions use it: <code>malloc</code> returns <code>void *</code>, and <code>qsort</code> and <code>memcpy</code> take <code>void *</code> (Chapters 12 and 26).</p>
+<figure class="code" data-file="void_ptr.c"><script type="text/x-c">
+#include <stdio.h>
+
+void print_bytes(const void *data, size_t n)
+{
+    const unsigned char *b = data;          // view the object as raw bytes
+    for (size_t i = 0; i < n; i++) {
+        printf("%02x ", b[i]);
+    }
+    printf("\n");
+}
+
+int main(void)
+{
+    int x = 0x0A0B0C0D;
+    print_bytes(&x, sizeof x);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output (little-endian machine: x86 and ARM)</figcaption><pre>0d 0c 0b 0a</pre></figure>
+<p>The bytes come out “backwards” because almost all current CPUs are <b>little-endian</b>: the least significant byte is stored at the lowest address. Network protocols usually send the most significant byte first (“big-endian”), which is why network code converts byte order.</p>
+
+<h2>The four classic pointer bugs</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Bug</th><th>Example</th><th>Fix</th></tr>
+  <tr><td><b>Uninitialised pointer</b> (“wild pointer”)</td><td><code>int *p; *p = 5;</code></td><td>Always initialise: to an address or to <code>NULL</code>.</td></tr>
+  <tr><td><b>NULL dereference</b></td><td><code>char *s = strchr(t, 'x'); puts(s);</code></td><td>Check <code>if (s != NULL)</code> before using it.</td></tr>
+  <tr><td><b>Dangling pointer</b></td><td>returning <code>&amp;local</code>; using memory after <code>free</code></td><td>Never point to something that has ended its life (Chapters 12, 15).</td></tr>
+  <tr><td><b>Out of bounds</b></td><td><code>*(a + 10)</code> on a 4-element array</td><td>Keep pointers inside <code>[a, a + n)</code>.</td></tr>
+</table></div>
+<figure class="code" data-file="dangling.c" data-check="none"><script type="text/x-c">
+#include <stdio.h>
+
+int *broken(void)
+{
+    int local = 42;
+    return &local;        // WRONG: local dies when broken() returns
+}
+
+int main(void)
+{
+    int *p = broken();
+    printf("%d\n", *p);   // undefined behaviour: may print 42, garbage, or crash
+    return 0;
+}
+</script></figure>
+<div class="box danger"><b>Danger</b><p>The program above may even print 42 on your machine. That does not make it correct: the memory was released, and the next function call will reuse it. Compilers warn (“address of stack memory associated with local variable returned”) — listen to them.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Given <code>int a = 5, b = 9; int *p = &amp;a, *q = &amp;b;</code>, what are <code>*p + *q</code>, and the values of <code>a</code> and <code>b</code> after <code>*p = *q; p = q; *p = 1;</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>*p + *q</code> = 14. After <code>*p = *q</code>, <code>a</code> = 9. Then <code>p</code> points to <code>b</code>, and <code>*p = 1</code> sets <code>b</code> = 1. Final: a = 9, b = 1.</p></details></li>
+  <li><span class="lvl e">EASY</span> Write <code>void increment(int *n)</code> and call it so that <code>count</code> goes from 0 to 3.
+    <details class="ans"><summary>Show answer</summary><p><code>void increment(int *n) { (*n)++; }</code> — the parentheses matter: <code>*n++</code> would move the pointer instead. Call <code>increment(&amp;count);</code> three times.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>void sort3(int *a, int *b, int *c)</code> that rearranges three variables into increasing order using your <code>swap</code>.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="sort3.c"><script type="text/x-c">
+#include <stdio.h>
+
+void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+void sort3(int *a, int *b, int *c)
+{
+    if (*a > *b) swap(a, b);
+    if (*b > *c) swap(b, c);
+    if (*a > *b) swap(a, b);
+}
+
+int main(void)
+{
+    int x = 9, y = 2, z = 5;
+    sort3(&x, &y, &z);
+    printf("%d %d %d\n", x, y, z);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2 5 9</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Using only a pointer (no indexes), count how many characters of a string are digits.
+    <details class="ans"><summary>Show answer</summary><p><code>int n = 0; for (const char *p = s; *p != '\0'; p++) if (isdigit((unsigned char)*p)) n++;</code></p></details></li>
+  <li><span class="lvl h">HARD</span> Explain the difference between <code>*p++</code>, <code>(*p)++</code> and <code>++*p</code>, using the precedence table from Chapter 3.
+    <details class="ans"><summary>Show answer</summary><p>Postfix <code>++</code> binds tighter than unary <code>*</code>, so <code>*p++</code> is <code>*(p++)</code>: it reads the current element and then moves <code>p</code> to the next one (the classic idiom in <code>while (*dst++ = *src++);</code>). <code>(*p)++</code> increments the value p points to. <code>++*p</code> is <code>++(*p)</code>: also increments the value, but the expression gives the new value.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>&amp;x</code> is the address of x; a pointer stores an address; <code>*p</code> is the object p points to.</li>
+    <li>Draw boxes and arrows. Passing <code>&amp;x</code> lets a function change x (swap, output parameters, scanf).</li>
+    <li><code>NULL</code> means “no object”: check before dereferencing.</li>
+    <li><code>p + i</code> moves by i elements; <code>*(p + i)</code> is <code>p[i]</code>; differences are <code>ptrdiff_t</code>.</li>
+    <li>Never use uninitialised, NULL, dangling or out-of-bounds pointers.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

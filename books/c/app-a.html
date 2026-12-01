@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A. Setting Up a C Toolchain · C, Clearly</title>
+  <meta name="description" content="Appendix A of C, Clearly: installing gcc or clang on Windows, macOS and Linux, setting up VS Code, compiling and running from the terminal, and fixing common setup problems." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="A">
+<main class="chapter">
+
+<header class="ch-head" data-num="A" style="--c1:#3a86ff;--c2:#8338ec">
+  <div class="part">Appendices · Appendix A</div>
+  <h1>Setting Up a C Toolchain</h1>
+  <p>Everything you need to compile and run C on your own laptop, whatever it runs. Fifteen minutes now saves hours later.</p>
+</header>
+
+<div class="goals"><b>You will need</b>
+  <ul>
+    <li>a <b>compiler</b> (gcc or clang) and the C standard library;</li>
+    <li>a <b>terminal</b> to run commands;</li>
+    <li>a good <b>editor</b> (VS Code is free and popular);</li>
+    <li>optionally a <b>debugger</b> (gdb or lldb) and <b>make</b>.</li>
+  </ul>
+</div>
+
+<div class="box tip"><b>No laptop right now?</b><p>Use the <a href="../../index.html#lab">Coding Lab on this site</a>: it compiles and runs C, C++, Python, Rust, Java, Go and JavaScript in your browser, saves your files, and every program in this book opens there with one click. Other good online options are Compiler Explorer (godbolt.org) and OnlineGDB.</p></div>
+
+<h2 class="no-num">Windows</h2>
+<h3>Option 1 (recommended): WSL, a real Linux inside Windows</h3>
+<ol>
+  <li>Open <b>PowerShell as Administrator</b> and run <code>wsl --install</code>. Restart when asked.</li>
+  <li>Open the new <b>Ubuntu</b> app from the Start menu and create a Linux username and password.</li>
+  <li>In Ubuntu, install the tools: <code>sudo apt update &amp;&amp; sudo apt install build-essential gdb</code></li>
+  <li>Check: <code>gcc --version</code> should print a version number.</li>
+</ol>
+<p>You now have the same environment as most servers, online judges and university labs. In VS Code, install the <b>WSL</b> extension and open your folder “in WSL”.</p>
+
+<h3>Option 2: MSYS2 / MinGW-w64, native Windows programs</h3>
+<ol>
+  <li>Download and install MSYS2 from <code>msys2.org</code>.</li>
+  <li>Open the <b>MSYS2 UCRT64</b> terminal and run <code>pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gdb make</code>.</li>
+  <li>Add <code>C:\msys64\ucrt64\bin</code> to your Windows <b>PATH</b> (Settings → System → About → Advanced system settings → Environment Variables).</li>
+  <li>Open a new Command Prompt and check <code>gcc --version</code>.</li>
+</ol>
+<div class="box warn"><b>Avoid Turbo C</b><p>Turbo C/C++ (blue screen, 1990s) predates even C99. It lacks <code>bool</code>, <code>//</code> comments in some modes, <code>long long</code>, <code>snprintf</code> and modern warnings, and it uses the non-standard <code>&lt;conio.h&gt;</code>. If your lab still uses it, practise at home with a modern compiler so your code is correct everywhere.</p></div>
+
+<h2 class="no-num">macOS</h2>
+<ol>
+  <li>Open <b>Terminal</b> and run <code>xcode-select --install</code>. Accept the dialog; it installs Apple's clang, make and lldb (no need for the full Xcode app).</li>
+  <li>Check: <code>cc --version</code> (it says “Apple clang”). On macOS, <code>gcc</code> is also clang under another name.</li>
+  <li>Optional: install Homebrew (<code>brew.sh</code>) to get the real gcc with <code>brew install gcc</code> (it is called <code>gcc-15</code> or similar).</li>
+</ol>
+
+<h2 class="no-num">Linux</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Distribution</th><th>Command</th></tr>
+  <tr><td>Ubuntu, Debian, Mint</td><td><code>sudo apt install build-essential gdb valgrind</code></td></tr>
+  <tr><td>Fedora</td><td><code>sudo dnf install gcc gdb make valgrind</code></td></tr>
+  <tr><td>Arch, Manjaro</td><td><code>sudo pacman -S base-devel gdb valgrind</code></td></tr>
+</table></div>
+
+<h2 class="no-num">Your first build from the terminal</h2>
+<figure class="code" data-file="hello.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Toolchain works!\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Toolchain works!</pre></figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Task</th><th>Command</th></tr>
+  <tr><td>go to your folder</td><td><code>cd ~/c-practice</code> (Windows cmd: <code>cd C:\c-practice</code>)</td></tr>
+  <tr><td>compile with warnings</td><td><code>cc -std=c17 -Wall -Wextra -g -o hello hello.c</code></td></tr>
+  <tr><td>run</td><td><code>./hello</code> (Windows cmd: <code>hello.exe</code>)</td></tr>
+  <tr><td>compile with sanitizers (Linux/macOS)</td><td><code>cc -g -fsanitize=address,undefined hello.c</code></td></tr>
+  <tr><td>several files</td><td><code>cc -o app main.c stats.c</code></td></tr>
+  <tr><td>math functions on Linux</td><td>add <code>-lm</code> at the end</td></tr>
+  <tr><td>threads</td><td>add <code>-pthread</code></td></tr>
+  <tr><td>feed input from a file / save output</td><td><code>./prog &lt; input.txt &gt; output.txt</code></td></tr>
+</table></div>
+
+<h2 class="no-num">Setting up VS Code</h2>
+<ol>
+  <li>Install VS Code from <code>code.visualstudio.com</code>.</li>
+  <li>Install the extensions <b>C/C++</b> (Microsoft) or <b>clangd</b> for autocompletion and error highlighting, and optionally <b>CodeLLDB</b> for debugging.</li>
+  <li>Open your practice <b>folder</b> (File → Open Folder), not just a single file.</li>
+  <li>Use the built-in terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>) to compile and run with the commands above. Learning the commands is more valuable than any “Run” button.</li>
+  <li>Turn on format-on-save and choose a style (for example clang-format with 4-space indentation).</li>
+</ol>
+
+<h2 class="no-num">Common setup problems</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Message</th><th>Fix</th></tr>
+  <tr><td><code>gcc: command not found</code> / <code>'gcc' is not recognized</code></td><td>The compiler is not installed or not on your PATH. Re-check the install steps; open a <b>new</b> terminal after changing PATH.</td></tr>
+  <tr><td><code>undefined reference to 'sqrt'</code></td><td>Add <code>-lm</code> after the source files (Linux).</td></tr>
+  <tr><td><code>undefined reference to 'WinMain'</code></td><td>Your file has no <code>main</code>, or it was not saved before compiling.</td></tr>
+  <tr><td><code>./hello: Permission denied</code></td><td>You are running the source file or a file without execute permission; run the compiled program (<code>-o hello</code>).</td></tr>
+  <tr><td>The window closes immediately (Windows)</td><td>Run the program from a terminal instead of double-clicking it.</td></tr>
+  <tr><td>Changes have no effect</td><td>You forgot to save or to recompile before running.</td></tr>
+  <tr><td><code>fatal error: stdio.h: No such file or directory</code></td><td>The C library headers are missing: install <code>build-essential</code> (Linux) or the Command Line Tools (macOS).</td></tr>
+</table></div>
+
+</main>
+</body>
+</html>

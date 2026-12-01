@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>10. Pointers and Arrays Together · C, Clearly</title>
+  <meta name="description" content="Chapter 10 of C, Clearly: array decay, a[i] as *(a+i), the sizeof trap in functions, const with pointers, pointers to pointers, argv and pointers to rows of 2-D arrays." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="10">
+<main class="chapter">
+
+<header class="ch-head" data-num="10" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 10</div>
+  <h1>Pointers and Arrays Together</h1>
+  <p>Arrays and pointers are not the same thing, but C converts one into the other so often that you must understand exactly when and how. This chapter clears up the confusion for good.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand array-to-pointer <b>decay</b> and its three exceptions;</li>
+    <li>see why <code>a[i]</code> is just <code>*(a + i)</code>;</li>
+    <li>avoid the <code>sizeof</code> trap inside functions;</li>
+    <li>read and write <code>const</code> pointer declarations correctly;</li>
+    <li>use pointers to pointers, <code>argv</code>, and pointers to 2-D rows.</li>
+  </ul>
+</div>
+
+<h2>Arrays decay into pointers</h2>
+<p>In almost every expression, the name of an array is automatically converted to a <b>pointer to its first element</b>. This is called <b>decay</b>. So after <code>int a[5];</code>, writing <code>a</code> in an expression means <code>&amp;a[0]</code>, of type <code>int *</code>.</p>
+<p>There are three exceptions where the array stays an array: as the operand of <code>sizeof</code>, as the operand of <code>&amp;</code>, and a string literal used to initialise a <code>char</code> array.</p>
+
+<figure class="code" data-file="decay.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int a[5] = {10, 20, 30, 40, 50};
+    int *p = a;                       // decay: same as p = &a[0]
+
+    printf("a[2] = %d, *(a + 2) = %d, p[2] = %d, 2[a] = %d\n", a[2], *(a + 2), p[2], 2[a]);
+    printf("sizeof a = %zu (whole array), sizeof p = %zu (a pointer)\n", sizeof a, sizeof p);
+    printf("a == &a[0]? %d\n", a == &a[0]);
+    printf("&a has type int (*)[5]: &a + 1 jumps %td bytes\n", (char *)(&a + 1) - (char *)&a);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output on a 64-bit machine</figcaption><pre>a[2] = 30, *(a + 2) = 30, p[2] = 30, 2[a] = 30
+sizeof a = 20 (whole array), sizeof p = 8 (a pointer)
+a == &a[0]? 1
+&a has type int (*)[5]: &a + 1 jumps 20 bytes</pre></figure>
+
+<div class="box note"><b>Why 2[a] works</b><p>The standard <i>defines</i> <code>E1[E2]</code> as <code>*((E1) + (E2))</code>. Addition does not care about order, so <code>a[2]</code>, <code>*(a + 2)</code> and even <code>2[a]</code> are identical. Never write <code>2[a]</code> in real code — but it proves that indexing is pointer arithmetic.</p></div>
+
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="t10a">
+  <title id="t10a">An array is the boxes; a pointer is one box holding the address of the first element</title>
+  <defs><marker id="t10m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <text x="250" y="30" font-size="14" font-weight="800" class="svg-ink" fill="#1d2330">int a[5]: twenty bytes of data, no pointer stored anywhere</text>
+  <g font-family="monospace" font-weight="800" text-anchor="middle" font-size="18" fill="#fff">
+    <rect x="250" y="44" width="70" height="50" rx="7" fill="#2ec4b6"/><text x="285" y="76">10</text>
+    <rect x="324" y="44" width="70" height="50" rx="7" fill="#2ec4b6"/><text x="359" y="76">20</text>
+    <rect x="398" y="44" width="70" height="50" rx="7" fill="#2ec4b6"/><text x="433" y="76">30</text>
+    <rect x="472" y="44" width="70" height="50" rx="7" fill="#2ec4b6"/><text x="507" y="76">40</text>
+    <rect x="546" y="44" width="70" height="50" rx="7" fill="#2ec4b6"/><text x="581" y="76">50</text>
+  </g>
+  <rect x="30" y="130" width="140" height="50" rx="8" fill="#3a86ff"/>
+  <text x="100" y="161" text-anchor="middle" fill="#fff" font-size="15" font-weight="800" font-family="monospace">&amp;a[0]</text>
+  <text x="100" y="120" text-anchor="middle" font-size="14" font-weight="800" class="svg-ink" fill="#1d2330">int *p = a;</text>
+  <path d="M170 155 C230 155 250 120 280 98" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#t10m)"/>
+  <text x="400" y="150" font-size="13" class="svg-ink2" fill="#4a5468">In expressions, a quietly becomes</text>
+  <text x="400" y="170" font-size="13" class="svg-ink2" fill="#4a5468">a temporary pointer like p.</text>
+  <text x="400" y="194" font-size="13" class="svg-ink2" fill="#4a5468">But you cannot assign to a: a = p; ✗</text>
+</svg>
+<figcaption><b>Figure 10.1</b> An array is storage. A pointer is an address. Decay builds the address on demand.</figcaption>
+</figure>
+
+<h2>Arrays as parameters: the sizeof trap</h2>
+<p>Because of decay, a function can never receive a whole array. A parameter written as <code>int a[]</code> or even <code>int a[100]</code> is <b>adjusted</b> to <code>int *a</code>. Inside the function, <code>sizeof a</code> is the size of a pointer.</p>
+<figure class="code" data-file="sizeof_trap.c" data-flags="-Wno-sizeof-array-argument"><script type="text/x-c">
+#include <stdio.h>
+
+void show(int a[10])              // really: int *a
+{
+    printf("inside:  sizeof a = %zu\n", sizeof a);
+}
+
+int main(void)
+{
+    int a[10] = {0};
+    printf("outside: sizeof a = %zu\n", sizeof a);
+    show(a);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Typical output on a 64-bit machine</figcaption><pre>outside: sizeof a = 40
+inside:  sizeof a = 8</pre></figure>
+<div class="box danger"><b>Danger</b><p>Code like <code>int n = sizeof a / sizeof a[0];</code> inside a function silently gives 2 (8 / 4) on a 64-bit machine. Compute the length where the real array is visible and <b>pass it in</b>. Modern compilers warn about this (the example turns the warning off to show it).</p></div>
+
+<h2>Walking arrays with pointers</h2>
+<p>Many classic C functions take a pointer and walk it forward. These versions of <code>strlen</code> and <code>strcpy</code> are written the way you will see them in real libraries:</p>
+<figure class="code" data-file="pointer_style.c"><script type="text/x-c">
+#include <stdio.h>
+
+size_t length(const char *s)
+{
+    const char *p = s;
+    while (*p) {           // *p != '\0'
+        p++;
+    }
+    return (size_t)(p - s);
+}
+
+char *copy(char *dst, const char *src)
+{
+    char *start = dst;
+    while ((*dst++ = *src++) != '\0') {
+        // copy each char, including the final '\0'
+    }
+    return start;
+}
+
+int sum_range(const int *begin, const int *end)   // [begin, end)
+{
+    int s = 0;
+    for (const int *p = begin; p != end; p++) {
+        s += *p;
+    }
+    return s;
+}
+
+int main(void)
+{
+    char buf[20];
+    printf("%s (%zu)\n", copy(buf, "Dal Lake"), length(buf));
+    int a[] = {1, 2, 3, 4, 5, 6};
+    printf("sum of a[1..3] = %d\n", sum_range(a + 1, a + 4));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Dal Lake (8)
+sum of a[1..3] = 9</pre></figure>
+<p>The pair <code>(begin, end)</code> with <code>end</code> pointing <b>one past</b> the last element is a common idiom; C allows you to form (but not dereference) that one-past-the-end pointer.</p>
+
+<h2>const and pointers</h2>
+<p>With pointers there are two things that can be read-only: the <b>pointer</b> (where it points) and the <b>data</b> (what it points to). Read declarations from right to left, starting at the name:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Declaration</th><th>Read as</th><th><code>*p = 5</code></th><th><code>p = &amp;y</code></th></tr>
+  <tr><td><code>int *p</code></td><td>p is a pointer to int</td><td>✓</td><td>✓</td></tr>
+  <tr><td><code>const int *p</code></td><td>p is a pointer to an int that is const</td><td>✗</td><td>✓</td></tr>
+  <tr><td><code>int *const p</code></td><td>p is a const pointer to int</td><td>✓</td><td>✗</td></tr>
+  <tr><td><code>const int *const p</code></td><td>p is a const pointer to a const int</td><td>✗</td><td>✗</td></tr>
+</table></div>
+<div class="box tip"><b>Good habit: const-correctness</b><p>Give every pointer parameter that is only read a <code>const</code>: <code>size_t length(const char *s)</code>. The standard library does this everywhere (look at the prototype of <code>strlen</code> or <code>printf</code>). It documents intent, catches mistakes, and lets callers pass string literals.</p></div>
+<figure class="code" data-file="const_ptr.c" data-expect="compile-error"><script type="text/x-c">
+void f(const int *data, int *const fixed, int x)
+{
+    data = &x;      // fine: the pointer itself may move
+    *fixed = 1;     // fine: the data may change
+    *data = 3;      // ERROR: data points to const int
+    fixed = &x;     // ERROR: fixed is a const pointer
+}
+</script></figure>
+
+<h2>Pointers to pointers</h2>
+<p>A pointer is a variable, so it has an address too, and you can point to it: <code>int **pp</code>. You need this when a function must change <b>a pointer</b> that belongs to the caller (just as you need <code>int *</code> to change an <code>int</code>).</p>
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="t10b">
+  <title id="t10b">pp points to p which points to x</title>
+  <defs><marker id="t10n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <g font-family="monospace" font-weight="800" text-anchor="middle">
+    <rect x="30" y="60" width="140" height="56" rx="10" fill="#8338ec"/><text x="100" y="94" fill="#fff" font-size="15">&amp;p</text>
+    <rect x="250" y="60" width="140" height="56" rx="10" fill="#3a86ff"/><text x="320" y="94" fill="#fff" font-size="15">&amp;x</text>
+    <rect x="470" y="60" width="140" height="56" rx="10" fill="#2ec4b6"/><text x="540" y="96" fill="#fff" font-size="22">7</text>
+    <g font-size="14" class="svg-ink" fill="#1d2330"><text x="100" y="48">int **pp</text><text x="320" y="48">int *p</text><text x="540" y="48">int x</text></g>
+  </g>
+  <g stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#t10n)"><path d="M172 88 H246"/><path d="M392 88 H466"/></g>
+  <g font-family="monospace" font-size="13" class="svg-ink2" fill="#4a5468" text-anchor="middle">
+    <text x="100" y="144">pp</text><text x="320" y="144">*pp  (is p)</text><text x="540" y="144">**pp  (is x)</text>
+  </g>
+</svg>
+<figcaption><b>Figure 10.2</b> Two stars, two arrows to follow.</figcaption>
+</figure>
+<figure class="code" data-file="ptr_ptr.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+// Moves *cursor past leading spaces. Needs char ** to change the caller's pointer.
+void skip_spaces(const char **cursor)
+{
+    while (**cursor == ' ') {
+        (*cursor)++;
+    }
+}
+
+int main(void)
+{
+    const char *text = "    hello";
+    const char *cur = text;
+    skip_spaces(&cur);
+    printf("[%s] skipped %td spaces\n", cur, cur - text);
+
+    int x = 7;
+    int *p = &x;
+    int **pp = &p;
+    **pp = 99;
+    printf("x = %d\n", x);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[hello] skipped 4 spaces
+x = 99</pre></figure>
+
+<h2>argv: arrays of pointers in real life</h2>
+<p>The full form of <code>main</code> receives the command-line words: <code>int main(int argc, char *argv[])</code>. <code>argv</code> is an array of <code>argc</code> pointers to strings, followed by a <code>NULL</code> pointer. <code>argv[0]</code> is the program's name.</p>
+<figure class="code" data-file="args.c" data-check="none"><script type="text/x-c">
+#include <stdio.h>
+
+int main(int argc, char *argv[])
+{
+    printf("%d argument(s)\n", argc);
+    for (int i = 0; i < argc; i++) {
+        printf("argv[%d] = \"%s\"\n", i, argv[i]);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Running ./args roll 21 "Ram Yadav"</figcaption><pre>4 argument(s)
+argv[0] = "./args"
+argv[1] = "roll"
+argv[2] = "21"
+argv[3] = "Ram Yadav"</pre></figure>
+
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="t10c">
+  <title id="t10c">argv is an array of pointers to the argument strings, ending in NULL</title>
+  <defs><marker id="t10o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <text x="40" y="22" font-size="13" font-weight="800" class="svg-ink" fill="#1d2330">argv</text>
+  <g font-family="monospace" font-size="12.5" font-weight="700" fill="#fff">
+    <rect x="40" y="30" width="80" height="34" rx="6" fill="#3a86ff"/><text x="52" y="52">argv[0]</text>
+    <rect x="40" y="68" width="80" height="34" rx="6" fill="#3a86ff"/><text x="52" y="90">argv[1]</text>
+    <rect x="40" y="106" width="80" height="34" rx="6" fill="#3a86ff"/><text x="52" y="128">argv[2]</text>
+    <rect x="40" y="144" width="80" height="34" rx="6" fill="#3a86ff"/><text x="52" y="166">argv[3]</text>
+    <rect x="40" y="182" width="80" height="34" rx="6" fill="#7a8396"/><text x="58" y="204">NULL</text>
+    <rect x="230" y="30" width="110" height="34" rx="6" fill="#8338ec"/><text x="240" y="52">./args\0</text>
+    <rect x="230" y="68" width="110" height="34" rx="6" fill="#8338ec"/><text x="240" y="90">roll\0</text>
+    <rect x="230" y="106" width="110" height="34" rx="6" fill="#8338ec"/><text x="240" y="128">21\0</text>
+    <rect x="230" y="144" width="150" height="34" rx="6" fill="#8338ec"/><text x="240" y="166">Ram Yadav\0</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#t10o)"><path d="M122 47 H226"/><path d="M122 85 H226"/><path d="M122 123 H226"/><path d="M122 161 H226"/></g>
+  <g font-size="13" class="svg-ink2" fill="#4a5468"><text x="410" y="70">argc = 4</text><text x="410" y="96">argv[1][0] is 'r'</text><text x="410" y="122">quotes keep "Ram Yadav"</text><text x="410" y="142">together as one argument</text></g>
+</svg>
+<figcaption><b>Figure 10.3</b> <code>char *argv[]</code>: an array of pointers, each to a string.</figcaption>
+</figure>
+
+<h2>Pointers to rows of a 2-D array</h2>
+<p>A 2-D array <code>int m[3][4]</code> decays to a pointer to its first <b>row</b>: type <code>int (*)[4]</code>, “pointer to an array of 4 ints”. The parentheses matter: <code>int *x[4]</code> is an array of 4 pointers, while <code>int (*x)[4]</code> is one pointer to a row of 4.</p>
+<figure class="code" data-file="row_ptr.c"><script type="text/x-c">
+#include <stdio.h>
+
+int row_sum(const int (*row)[4])      // pointer to one row of 4 ints
+{
+    int s = 0;
+    for (int j = 0; j < 4; j++) {
+        s += (*row)[j];
+    }
+    return s;
+}
+
+int main(void)
+{
+    int m[3][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
+    int (*r)[4] = m;                  // points to m[0]
+    for (int i = 0; i < 3; i++, r++) { // r++ jumps a whole row (16 bytes)
+        printf("row %d sum = %d\n", i, row_sum(r));
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>row 0 sum = 10
+row 1 sum = 26
+row 2 sum = 42</pre></figure>
+
+<div class="box desi"><b>Exam corner: reading complex declarations</b><p>Start at the name, go right while you can, then left, and respect parentheses. <code>int *a[5]</code>: a is an array of 5 … pointers to int. <code>int (*a)[5]</code>: a is a pointer to … an array of 5 ints. <code>int (*f)(int)</code>: f is a pointer to … a function taking int returning int (Chapter 26). <code>char **argv</code>: argv is a pointer to a pointer to char.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> If <code>int a[] = {3, 6, 9, 12};</code> and <code>int *p = a + 1;</code>, what are <code>*p</code>, <code>p[1]</code>, <code>*(p + 2)</code> and <code>p - a</code>?
+    <details class="ans"><summary>Show answer</summary><p>6, 9, 12 and 1.</p></details></li>
+  <li><span class="lvl e">EASY</span> Which of these compile? <code>a++</code>, <code>p++</code>, <code>a = p</code>, <code>p = a</code> (with <code>int a[4], *p;</code>).
+    <details class="ans"><summary>Show answer</summary><p><code>p++</code> and <code>p = a</code> compile. <code>a++</code> and <code>a = p</code> do not: an array is not a modifiable variable.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>void reverse(int *begin, int *end)</code> that reverses the range <code>[begin, end)</code> using only pointers.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="reverse_ptr.c"><script type="text/x-c">
+#include <stdio.h>
+
+void reverse(int *begin, int *end)
+{
+    while (begin < end && begin < --end) {
+        int t = *begin;
+        *begin++ = *end;
+        *end = t;
+    }
+}
+
+int main(void)
+{
+    int a[] = {1, 2, 3, 4, 5};
+    reverse(a, a + 5);
+    for (int *p = a; p < a + 5; p++) printf("%d ", *p);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>5 4 3 2 1</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a program that prints its command-line arguments in reverse order, and their total number of characters.
+    <details class="ans"><summary>Show answer</summary><p>Loop <code>for (int i = argc - 1; i &gt;= 1; i--)</code>, print <code>argv[i]</code>, and add <code>strlen(argv[i])</code> to a <code>size_t</code> total.</p></details></li>
+  <li><span class="lvl h">HARD</span> Explain each type: <code>char *(*f)[3]</code>, <code>const char *const names[]</code>, <code>int **const p</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>f</code> is a pointer to an array of 3 pointers to char. <code>names</code> is an array of const pointers to const char (neither the pointers nor the strings can change). <code>p</code> is a const pointer to a pointer to int.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>An array name decays to a pointer to its first element, except with <code>sizeof</code>, <code>&amp;</code> and string initialisers.</li>
+    <li><code>a[i]</code> means <code>*(a + i)</code>; array parameters are really pointers, so pass the length.</li>
+    <li>Read <code>const</code> right to left: <code>const int *p</code> protects the data, <code>int *const p</code> protects the pointer.</li>
+    <li>Use <code>T **</code> to let a function change the caller's pointer; <code>argv</code> is an array of string pointers.</li>
+    <li>A 2-D array decays to a pointer to a row: <code>int (*)[COLS]</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

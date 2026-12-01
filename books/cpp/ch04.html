@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Functions and Lambdas · C++, Clearly</title>
+  <meta name="description" content="Chapter 4 of C++, Clearly: overloading, default arguments, returning several values with pair and optional, recursion, lambdas, captures and higher-order functions." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#00599c;--c2:#2ec4b6">
+  <div class="part">Part I · From C to C++ · Chapter 4</div>
+  <h1>Functions and Lambdas</h1>
+  <p>C++ functions can share a name, have default arguments and return several values at once. Lambdas are small functions you write right where you need them, and they power the whole STL.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>overload functions and use default arguments;</li>
+    <li>return several values with <code>pair</code>, structured bindings and <code>optional</code>;</li>
+    <li>write lambdas and choose between capturing by value and by reference;</li>
+    <li>pass functions to functions and return them.</li>
+  </ul>
+</div>
+
+<h2>Overloading and default arguments</h2>
+<p>Two functions may share a name if their parameter lists differ. The compiler picks the best match from the argument types at compile time.</p>
+<figure class="code" data-file="overload.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <string>
+
+int area(int side) { return side * side; }
+int area(int w, int h) { return w * h; }
+double area(double r) { return 3.14159 * r * r; }
+
+void greet(const std::string& name, const std::string& greeting = "Namaste") {
+    std::cout << greeting << ", " << name << "!\n";
+}
+
+int main() {
+    std::cout << area(4) << ' ' << area(3, 5) << ' ' << area(1.0) << '\n';
+    greet("Ram");
+    greet("Zoya", "Salaam");
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>16 15 3.14159
+Namaste, Ram!
+Salaam, Zoya!</pre></figure>
+<div class="box warn"><b>Watch out: ambiguous calls</b><p><code>area(2.5f)</code> works (float → double is a promotion), but if you had both <code>area(long)</code> and <code>area(double)</code>, then <code>area(3)</code> would be ambiguous and fail to compile. Keep overloads clearly different.</p></div>
+
+<h2>Returning several values</h2>
+<figure class="code" data-file="returns.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <optional>
+#include <utility>
+#include <vector>
+
+std::pair<int, int> divmod(int a, int b) { return {a / b, a % b}; }
+
+std::optional<int> find_index(const std::vector<int>& v, int target) {
+    for (int i = 0; i < (int)v.size(); ++i)
+        if (v[i] == target) return i;
+    return std::nullopt;                          // "no answer", without magic values like -1
+}
+
+long long power(long long base, int exp) {        // fast exponentiation: O(log exp) calls
+    if (exp == 0) return 1;
+    long long half = power(base, exp / 2);
+    return exp % 2 ? half * half * base : half * half;
+}
+
+int main() {
+    auto [q, r] = divmod(17, 5);                  // structured binding unpacks the pair
+    std::cout << q << ' ' << r << '\n';
+    std::vector<int> v{4, 8, 15, 16, 23, 42};
+    if (auto i = find_index(v, 16)) std::cout << "found at " << *i << '\n';
+    std::cout << find_index(v, 7).value_or(-1) << '\n';
+    std::cout << power(2, 10) << ' ' << power(3, 20) << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 2
+found at 3
+-1
+1024 3486784401</pre></figure>
+
+<h2>Lambdas</h2>
+<p>A lambda is written <code>[captures](parameters) { body }</code>. The <b>capture list</b> says which outside variables it may use: <code>[x]</code> copies <code>x</code> when the lambda is created, <code>[&amp;x]</code> refers to the real <code>x</code>.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="cp4a">
+  <title id="cp4a">Capture by value copies the variable into the lambda; capture by reference points at the original</title>
+  <defs><marker id="cp4m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <g font-family="monospace" font-weight="800" text-anchor="middle">
+    <rect x="30" y="30" width="130" height="56" rx="12" fill="#00599c"/><text x="95" y="64" fill="#fff" font-size="16">limit = 5</text>
+    <rect x="200" y="20" width="190" height="76" rx="14" fill="#2ec4b6" opacity=".2" stroke="#2ec4b6"/>
+    <text x="295" y="42" font-size="13" fill="#2ec4b6">[limit] lambda</text>
+    <rect x="235" y="52" width="120" height="34" rx="8" fill="#2ec4b6"/><text x="295" y="74" fill="#fff" font-size="14">copy: 5</text>
+    <rect x="30" y="118" width="130" height="56" rx="12" fill="#00599c"/><text x="95" y="152" fill="#fff" font-size="16">counter</text>
+    <rect x="200" y="108" width="190" height="76" rx="14" fill="#8338ec" opacity=".2" stroke="#8338ec"/>
+    <text x="295" y="130" font-size="13" fill="#8338ec">[&amp;counter] lambda</text>
+    <rect x="235" y="140" width="120" height="34" rx="8" fill="#8338ec"/><text x="295" y="162" fill="#fff" font-size="14">ref</text>
+  </g>
+  <path d="M162 58 H232" stroke="#2ec4b6" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <path d="M233 157 H164" stroke="#ff5a5f" stroke-width="2.5" marker-end="url(#cp4m)"/>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="410" y="56">later changes to limit:</text><text x="410" y="74">not seen by the lambda</text>
+    <text x="410" y="144">the lambda reads and</text><text x="410" y="162">changes the real counter</text>
+  </g>
+</svg>
+<figcaption><b>Figure 4.1</b> <code>[=]</code> captures everything used by value, <code>[&amp;]</code> everything by reference. Prefer naming each capture.</figcaption>
+</figure>
+<figure class="code" data-file="lambdas.cpp"><script type="text/x-cpp">
+#include <algorithm>
+#include <functional>
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    auto square = [](int x) { return x * x; };
+    std::cout << square(7) << '\n';
+
+    std::vector<std::string> names{"Zoya", "Ram", "Aarav", "Ishita", "Kabir"};
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        return a.size() != b.size() ? a.size() < b.size() : a < b;   // by length, then A-Z
+    });
+    for (const auto& n : names) std::cout << n << ' ';
+    std::cout << '\n';
+
+    int limit = 5;
+    auto longer = std::count_if(names.begin(), names.end(),
+                                [limit](const std::string& s) { return (int)s.size() >= limit; });
+    std::cout << longer << " names have " << limit << "+ letters\n";
+
+    int counter = 0;
+    auto tick = [&counter]() { ++counter; };
+    tick(); tick(); tick();
+    std::cout << "counter = " << counter << '\n';
+
+    std::function<int(int)> fib = [&fib](int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); };
+    std::cout << fib(15) << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>49
+Ram Zoya Aarav Kabir Ishita
+3 names have 5+ letters
+counter = 3
+610</pre></figure>
+<div class="box danger"><b>Danger: dangling reference captures</b><p>A lambda that captures a local by reference must not outlive that local. Returning <code>[&amp;n] { return n; }</code> from a function leaves the lambda pointing at a dead variable. When a lambda escapes its scope, capture by value.</p></div>
+
+<h2>Functions that take and return functions</h2>
+<figure class="code" data-file="higher.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <vector>
+
+auto make_adder(int n) { return [n](int x) { return x + n; }; }   // returns a lambda
+
+template <typename F>
+std::vector<int> map_all(const std::vector<int>& v, F f) {        // accepts any callable
+    std::vector<int> out;
+    out.reserve(v.size());
+    for (int x : v) out.push_back(f(x));
+    return out;
+}
+
+int main() {
+    auto add10 = make_adder(10);
+    std::vector<int> v{1, 2, 3, 4};
+    for (int x : map_all(v, add10)) std::cout << x << ' ';
+    std::cout << '\n';
+    for (int x : map_all(v, [](int x) { return x * x * x; })) std::cout << x << ' ';
+    std::cout << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>11 12 13 14
+1 8 27 64</pre></figure>
+<p>A template parameter <code>F</code> (Chapter 7) lets the compiler inline the lambda, so this is as fast as a hand-written loop. <code>std::function</code> is more flexible (it can store any callable, as the recursive <code>fib</code> needed) but has a small runtime cost.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Overload <code>print</code> for <code>int</code>, <code>double</code> and <code>std::string</code> so each prints a label with its type.
+    <details class="ans"><summary>Show answer</summary><p>Three functions <code>void print(int)</code>, <code>void print(double)</code>, <code>void print(const std::string&amp;)</code>; note <code>print("hi")</code> needs the string overload (a <code>const char*</code> converts to <code>std::string</code>).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Sort a vector of pairs <code>(name, marks)</code> by marks descending using a lambda.
+    <details class="ans"><summary>Show answer</summary><p><code>std::sort(v.begin(), v.end(), [](const auto&amp; a, const auto&amp; b) { return a.second &gt; b.second; });</code></p></details></li>
+  <li><span class="lvl h">HARD</span> Write <code>compose(f, g)</code> returning a lambda that computes <code>f(g(x))</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>auto compose(auto f, auto g) { return [=](auto x) { return f(g(x)); }; }</code> (C++20 abbreviated templates).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Overloads share a name with different parameters; default arguments fill in trailing parameters.</li>
+    <li>Return several values with <code>pair</code>/<code>tuple</code> or a struct, unpack with <code>auto [a, b]</code>; use <code>optional</code> for “maybe no value”.</li>
+    <li>Lambdas: <code>[captures](params) { body }</code>; <code>[x]</code> copies, <code>[&amp;x]</code> refers.</li>
+    <li>Pass callables with a template parameter (fast) or <code>std::function</code> (flexible).</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

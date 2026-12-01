@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>B. Cheat Sheets · C, Clearly</title>
+  <meta name="description" content="Appendix B of C, Clearly: C cheat sheets: operator precedence, printf and scanf format specifiers, escape sequences, types and ranges, standard headers, common library functions, keywords and compiler flags." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="B">
+<main class="chapter">
+
+<header class="ch-head" data-num="B" style="--c1:#3a86ff;--c2:#8338ec">
+  <div class="part">Appendices · Appendix B</div>
+  <h1>Cheat Sheets</h1>
+  <p>The tables you look up again and again, in one place. Print this appendix (🖨️ PDF) and keep it next to you while you code or revise.</p>
+</header>
+
+<h2 class="no-num">Operator precedence (highest first)</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>#</th><th>Operators</th><th>Associativity</th></tr>
+  <tr><td>1</td><td><code>()</code> <code>[]</code> <code>.</code> <code>-&gt;</code> <code>x++</code> <code>x--</code></td><td>left → right</td></tr>
+  <tr><td>2</td><td><code>++x</code> <code>--x</code> <code>+</code> <code>-</code> <code>!</code> <code>~</code> <code>(type)</code> <code>*</code> <code>&amp;</code> <code>sizeof</code> <code>_Alignof</code></td><td><b>right → left</b></td></tr>
+  <tr><td>3</td><td><code>*</code> <code>/</code> <code>%</code></td><td>left → right</td></tr>
+  <tr><td>4</td><td><code>+</code> <code>-</code></td><td>left → right</td></tr>
+  <tr><td>5</td><td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td><td>left → right</td></tr>
+  <tr><td>6</td><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>left → right</td></tr>
+  <tr><td>7</td><td><code>==</code> <code>!=</code></td><td>left → right</td></tr>
+  <tr><td>8 · 9 · 10</td><td><code>&amp;</code> · <code>^</code> · <code>|</code></td><td>left → right</td></tr>
+  <tr><td>11 · 12</td><td><code>&amp;&amp;</code> · <code>||</code></td><td>left → right</td></tr>
+  <tr><td>13</td><td><code>?:</code></td><td><b>right → left</b></td></tr>
+  <tr><td>14</td><td><code>=</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&amp;=</code> <code>^=</code> <code>|=</code></td><td><b>right → left</b></td></tr>
+  <tr><td>15</td><td><code>,</code></td><td>left → right</td></tr>
+</table></div>
+
+<h2 class="no-num">printf and scanf conversions</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>printf</th><th>scanf</th><th>Type</th><th>printf</th><th>scanf</th></tr>
+  <tr><td><code>int</code></td><td><code>%d</code> <code>%i</code></td><td><code>%d</code></td><td><code>double</code></td><td><code>%f</code> <code>%e</code> <code>%g</code></td><td><code>%lf</code></td></tr>
+  <tr><td><code>unsigned</code></td><td><code>%u</code> <code>%x</code> <code>%X</code> <code>%o</code></td><td><code>%u</code></td><td><code>float</code></td><td><code>%f</code></td><td><code>%f</code></td></tr>
+  <tr><td><code>long</code></td><td><code>%ld</code></td><td><code>%ld</code></td><td><code>long double</code></td><td><code>%Lf</code></td><td><code>%Lf</code></td></tr>
+  <tr><td><code>long long</code></td><td><code>%lld</code></td><td><code>%lld</code></td><td><code>char</code></td><td><code>%c</code></td><td><code>" %c"</code></td></tr>
+  <tr><td><code>unsigned long long</code></td><td><code>%llu</code></td><td><code>%llu</code></td><td>string</td><td><code>%s</code></td><td><code>%31s</code> (with width!)</td></tr>
+  <tr><td><code>size_t</code></td><td><code>%zu</code></td><td><code>%zu</code></td><td>pointer</td><td><code>%p</code> (cast to <code>void *</code>)</td><td>—</td></tr>
+  <tr><td><code>ptrdiff_t</code></td><td><code>%td</code></td><td><code>%td</code></td><td><code>int64_t</code></td><td><code>"%" PRId64</code> (<code>&lt;inttypes.h&gt;</code>)</td><td><code>"%" SCNd64</code></td></tr>
+</table></div>
+<p>Format: <code>%[flags][width][.precision][length]conversion</code>. Flags: <code>-</code> left-align, <code>+</code> show sign, <code>0</code> pad with zeros, <code>#</code> prefix <code>0x</code>/<code>0</code>, space for a leading blank. <code>%%</code> prints a percent sign. <code>%*d</code> takes the width from an argument.</p>
+
+<h2 class="no-num">Escape sequences</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Escape</th><th>Meaning</th><th>Escape</th><th>Meaning</th></tr>
+  <tr><td><code>\n</code></td><td>newline</td><td><code>\\</code></td><td>backslash</td></tr>
+  <tr><td><code>\t</code></td><td>tab</td><td><code>\'</code> <code>\"</code></td><td>quotes</td></tr>
+  <tr><td><code>\r</code></td><td>carriage return</td><td><code>\0</code></td><td>null character (string end)</td></tr>
+  <tr><td><code>\a</code></td><td>bell</td><td><code>\x41</code></td><td>hex code (here 'A')</td></tr>
+  <tr><td><code>\b</code></td><td>backspace</td><td><code>\101</code></td><td>octal code (here 'A')</td></tr>
+</table></div>
+
+<h2 class="no-num">Types on a typical 64-bit Linux/macOS system</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>Bytes</th><th>Range</th><th>Limits macros</th></tr>
+  <tr><td><code>char</code> / <code>signed char</code></td><td>1</td><td>−128 … 127</td><td><code>CHAR_MIN</code>, <code>SCHAR_MAX</code></td></tr>
+  <tr><td><code>unsigned char</code></td><td>1</td><td>0 … 255</td><td><code>UCHAR_MAX</code></td></tr>
+  <tr><td><code>short</code></td><td>2</td><td>−32 768 … 32 767</td><td><code>SHRT_MIN</code>, <code>SHRT_MAX</code></td></tr>
+  <tr><td><code>int</code></td><td>4</td><td>−2 147 483 648 … 2 147 483 647</td><td><code>INT_MIN</code>, <code>INT_MAX</code></td></tr>
+  <tr><td><code>unsigned int</code></td><td>4</td><td>0 … 4 294 967 295</td><td><code>UINT_MAX</code></td></tr>
+  <tr><td><code>long</code></td><td>8 (Windows: 4)</td><td>±9.22 × 10<sup>18</sup></td><td><code>LONG_MIN</code>, <code>LONG_MAX</code></td></tr>
+  <tr><td><code>long long</code></td><td>8</td><td>±9.22 × 10<sup>18</sup></td><td><code>LLONG_MIN</code>, <code>LLONG_MAX</code></td></tr>
+  <tr><td><code>float</code></td><td>4</td><td>±3.4 × 10<sup>38</sup>, ~7 digits</td><td><code>FLT_MAX</code>, <code>FLT_EPSILON</code></td></tr>
+  <tr><td><code>double</code></td><td>8</td><td>±1.8 × 10<sup>308</sup>, ~15–16 digits</td><td><code>DBL_MAX</code>, <code>DBL_EPSILON</code></td></tr>
+  <tr><td>pointers, <code>size_t</code></td><td>8</td><td>0 … 1.8 × 10<sup>19</sup> (size_t)</td><td><code>SIZE_MAX</code></td></tr>
+</table></div>
+
+<h2 class="no-num">Standard headers you will use</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Header</th><th>Gives you</th></tr>
+  <tr><td><code>&lt;stdio.h&gt;</code></td><td><code>printf scanf fgets puts getchar fopen fclose fread fwrite fprintf snprintf perror</code></td></tr>
+  <tr><td><code>&lt;stdlib.h&gt;</code></td><td><code>malloc calloc realloc free exit EXIT_SUCCESS strtol strtod qsort bsearch rand abs</code></td></tr>
+  <tr><td><code>&lt;string.h&gt;</code></td><td><code>strlen strcmp strncmp strchr strstr strcspn memcpy memmove memset memcmp</code></td></tr>
+  <tr><td><code>&lt;ctype.h&gt;</code></td><td><code>isdigit isalpha isalnum isspace isupper islower toupper tolower</code></td></tr>
+  <tr><td><code>&lt;math.h&gt;</code></td><td><code>sqrt pow fabs floor ceil round sin cos exp log</code> (link with <code>-lm</code>)</td></tr>
+  <tr><td><code>&lt;stdbool.h&gt;</code> <code>&lt;stdint.h&gt;</code> <code>&lt;stddef.h&gt;</code></td><td><code>bool</code>; <code>int32_t uint8_t …</code>; <code>size_t NULL offsetof</code></td></tr>
+  <tr><td><code>&lt;limits.h&gt;</code> <code>&lt;float.h&gt;</code></td><td>integer and floating-point limits</td></tr>
+  <tr><td><code>&lt;assert.h&gt;</code> <code>&lt;errno.h&gt;</code></td><td><code>assert</code>; <code>errno</code>, <code>ERANGE</code></td></tr>
+  <tr><td><code>&lt;time.h&gt;</code></td><td><code>time clock difftime strftime</code></td></tr>
+  <tr><td><code>&lt;stdarg.h&gt;</code></td><td><code>va_list va_start va_arg va_end</code></td></tr>
+  <tr><td><code>&lt;stdatomic.h&gt;</code> <code>&lt;threads.h&gt;</code></td><td>atomics; C11 threads (see Chapter 27)</td></tr>
+  <tr><td><code>&lt;stdckdint.h&gt;</code> <code>&lt;stdbit.h&gt;</code></td><td>C23 checked arithmetic; C23 bit utilities</td></tr>
+</table></div>
+
+<h2 class="no-num">Common idioms</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Task</th><th>Code</th></tr>
+  <tr><td>array length</td><td><code>sizeof a / sizeof a[0]</code> (not on parameters)</td></tr>
+  <tr><td>read a line safely</td><td><code>if (fgets(buf, sizeof buf, stdin)) buf[strcspn(buf, "\n")] = '\0';</code></td></tr>
+  <tr><td>build a string safely</td><td><code>snprintf(buf, sizeof buf, "%s-%d", name, id);</code></td></tr>
+  <tr><td>allocate n items</td><td><code>T *p = malloc(n * sizeof *p); if (!p) { /* handle */ }</code></td></tr>
+  <tr><td>grow an array</td><td><code>T *tmp = realloc(p, cap * 2 * sizeof *p); if (tmp) { p = tmp; cap *= 2; }</code></td></tr>
+  <tr><td>swap</td><td><code>int t = a; a = b; b = t;</code></td></tr>
+  <tr><td>digit character to number</td><td><code>c - '0'</code></td></tr>
+  <tr><td>set / clear / toggle / test bit k</td><td><code>x |= 1u&lt;&lt;k; x &amp;= ~(1u&lt;&lt;k); x ^= 1u&lt;&lt;k; (x &gt;&gt; k) &amp; 1u</code></td></tr>
+  <tr><td>safe midpoint</td><td><code>lo + (hi - lo) / 2</code></td></tr>
+  <tr><td>qsort int comparator</td><td><code>return (a &gt; b) - (a &lt; b);</code></td></tr>
+  <tr><td>loop over a list</td><td><code>for (Node *p = head; p; p = p-&gt;next)</code></td></tr>
+</table></div>
+
+<h2 class="no-num">Keywords</h2>
+<p><code>auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while</code> — plus C11/C23: <code>_Alignas/alignas _Alignof/alignof _Atomic _Generic _Noreturn _Static_assert/static_assert _Thread_local/thread_local bool true false nullptr constexpr typeof typeof_unqual _BitInt</code>.</p>
+
+<h2 class="no-num">Compiler flags</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Flag</th><th>Purpose</th></tr>
+  <tr><td><code>-std=c17</code> / <code>-std=c23</code></td><td>choose the language version</td></tr>
+  <tr><td><code>-Wall -Wextra -Wpedantic -Werror</code></td><td>warnings, treated as errors</td></tr>
+  <tr><td><code>-g</code> · <code>-O0</code> · <code>-O2</code></td><td>debug info · no optimisation (debugging) · optimise (release)</td></tr>
+  <tr><td><code>-fsanitize=address,undefined</code> · <code>=thread</code></td><td>memory/UB checks · data-race checks</td></tr>
+  <tr><td><code>-o name</code> · <code>-c</code> · <code>-E</code> · <code>-S</code></td><td>output name · compile only · preprocess only · assembly</td></tr>
+  <tr><td><code>-DNAME=value</code> · <code>-Idir</code></td><td>define a macro · add an include directory</td></tr>
+  <tr><td><code>-lm</code> · <code>-pthread</code></td><td>link the math library · enable POSIX threads</td></tr>
+</table></div>
+
+</main>
+</body>
+</html>

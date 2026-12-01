@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2. Number Theory for Programmers · Math for Programmers, Clearly</title>
+  <meta name="description" content="Chapter 2 of Math for Programmers, Clearly: divisibility, Euclid's gcd, lcm, primes and the sieve of Eratosthenes, prime factorisation, modular arithmetic, fast modular power and inverses, in Python." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="2">
+<main class="chapter">
+
+<header class="ch-head" data-num="2" style="--c1:#06a77d;--c2:#3a86ff">
+  <div class="part">Part I · Discrete Math for DSA · Chapter 2</div>
+  <h1>Number Theory for Programmers</h1>
+  <p>Hashing, cryptography, random numbers and half of all contest problems rest on a few facts about whole numbers: greatest common divisors, primes, and arithmetic “mod m”. Here they are, with the fast algorithms that use them.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>compute gcd with Euclid's algorithm and see why it is fast;</li>
+    <li>find primes with the sieve of Eratosthenes and factorise numbers;</li>
+    <li>do modular arithmetic, including Python's and C's different <code>%</code>;</li>
+    <li>compute huge powers mod m and modular inverses.</li>
+  </ul>
+</div>
+
+<h2>GCD: Euclid's algorithm</h2>
+<p>The key fact: gcd(a, b) = gcd(b, a mod b), because any number dividing a and b also divides a − qb. The numbers shrink at least by half every two steps, so it takes O(log min(a, b)) steps.</p>
+<figure class="code" data-file="gcd.py"><script type="text/x-python">
+import math
+
+def gcd(a, b, show=False):
+    while b:
+        if show:
+            print(f"  gcd({a}, {b}) -> {a} = {a // b}*{b} + {a % b}")
+        a, b = b, a % b
+    return a
+
+print("gcd(252, 105) =", gcd(252, 105, show=True))
+print(math.gcd(252, 105), math.lcm(4, 6), 4 * 6 // math.gcd(4, 6))   # lcm(a, b) = a*b / gcd(a, b)
+
+# Reduce a fraction
+n, d = 84, 126
+g = math.gcd(n, d)
+print(f"{n}/{d} = {n // g}/{d // g}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>  gcd(252, 105) -&gt; 252 = 2*105 + 42
+  gcd(105, 42) -&gt; 105 = 2*42 + 21
+  gcd(42, 21) -&gt; 42 = 2*21 + 0
+gcd(252, 105) = 21
+21 12 12
+84/126 = 2/3</pre></figure>
+
+<h2>Primes and the sieve</h2>
+<p>To test one number, trial division up to √n is enough (if n = a·b, one factor is ≤ √n). To find <i>all</i> primes up to N, the <b>sieve of Eratosthenes</b> crosses out multiples of each prime, in O(N log log N): practically linear.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="m2a">
+  <title id="m2a">Numbers 2 to 30; multiples of 2, 3 and 5 are crossed out, leaving the primes</title>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">
+    <g fill="#fff">
+      <rect x="10" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="30" y="32">2</text>
+      <rect x="52" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="72" y="32">3</text>
+      <rect x="94" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="114" y="32">4</text>
+      <rect x="136" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="156" y="32">5</text>
+      <rect x="178" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="198" y="32">6</text>
+      <rect x="220" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="240" y="32">7</text>
+      <rect x="262" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="282" y="32">8</text>
+      <rect x="304" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="324" y="32">9</text>
+      <rect x="346" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="366" y="32">10</text>
+      <rect x="388" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="408" y="32">11</text>
+      <rect x="430" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="450" y="32">12</text>
+      <rect x="472" y="10" width="40" height="34" rx="6" fill="#06a77d"/><text x="492" y="32">13</text>
+      <rect x="514" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="534" y="32">14</text>
+      <rect x="556" y="10" width="40" height="34" rx="6" fill="#c9ced8"/><text x="576" y="32">15</text>
+      <rect x="10" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="30" y="74">16</text>
+      <rect x="52" y="52" width="40" height="34" rx="6" fill="#06a77d"/><text x="72" y="74">17</text>
+      <rect x="94" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="114" y="74">18</text>
+      <rect x="136" y="52" width="40" height="34" rx="6" fill="#06a77d"/><text x="156" y="74">19</text>
+      <rect x="178" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="198" y="74">20</text>
+      <rect x="220" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="240" y="74">21</text>
+      <rect x="262" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="282" y="74">22</text>
+      <rect x="304" y="52" width="40" height="34" rx="6" fill="#06a77d"/><text x="324" y="74">23</text>
+      <rect x="346" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="366" y="74">24</text>
+      <rect x="388" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="408" y="74">25</text>
+      <rect x="430" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="450" y="74">26</text>
+      <rect x="472" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="492" y="74">27</text>
+      <rect x="514" y="52" width="40" height="34" rx="6" fill="#c9ced8"/><text x="534" y="74">28</text>
+      <rect x="556" y="52" width="40" height="34" rx="6" fill="#06a77d"/><text x="576" y="74">29</text>
+    </g>
+  </g>
+  <text x="10" y="116" font-size="12.5" class="svg-ink2" fill="#4a5468">Green: primes. Grey: crossed out as a multiple of 2, 3 or 5. Since √30 &lt; 6, crossing out multiples of 2, 3, 5 is enough.</text>
+</svg>
+<figcaption><b>Figure 2.1</b> The sieve only needs primes up to √N; start crossing out at p² (smaller multiples are already crossed).</figcaption>
+</figure>
+<figure class="code" data-file="sieve.py"><script type="text/x-python">
+def sieve(n):
+    is_prime = [True] * (n + 1)
+    is_prime[0] = is_prime[1] = False
+    p = 2
+    while p * p <= n:
+        if is_prime[p]:
+            for multiple in range(p * p, n + 1, p):
+                is_prime[multiple] = False
+        p += 1
+    return [i for i, ok in enumerate(is_prime) if ok]
+
+def factorise(n):
+    factors, d = {}, 2
+    while d * d <= n:
+        while n % d == 0:
+            factors[d] = factors.get(d, 0) + 1
+            n //= d
+        d += 1
+    if n > 1:
+        factors[n] = factors.get(n, 0) + 1
+    return factors
+
+print(sieve(50))
+print(len(sieve(1_000_000)), "primes below one million")
+for n in [360, 2026, 9973]:
+    print(n, "=", " * ".join(f"{p}^{e}" if e > 1 else str(p) for p, e in factorise(n).items()))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
+78498 primes below one million
+360 = 2^3 * 3^2 * 5
+2026 = 2 * 1013
+9973 = 9973</pre></figure>
+
+<h2>Modular arithmetic</h2>
+<p>“a mod m” is the remainder after dividing by m: arithmetic on a clock with m hours. Sums, differences and products can be reduced mod m at every step, which keeps numbers small. That is why contest problems say “print the answer modulo 10⁹ + 7” (a prime).</p>
+<figure class="code" data-file="modular.py"><script type="text/x-python">
+MOD = 10**9 + 7
+
+def power_mod(base, exp, mod):           # fast exponentiation by squaring: O(log exp)
+    result = 1
+    base %= mod
+    while exp > 0:
+        if exp & 1:
+            result = result * base % mod
+        base = base * base % mod
+        exp >>= 1
+    return result
+
+print((123456789 * 987654321) % MOD, (123456789 % MOD) * (987654321 % MOD) % MOD)
+print(power_mod(2, 10, 1000), power_mod(2, 10**18, MOD), pow(2, 10**18, MOD))
+
+# Modular inverse: x such that a*x = 1 (mod p). For prime p, x = a^(p-2) (Fermat's little theorem).
+a = 3
+inv = power_mod(a, MOD - 2, MOD)
+print(inv, a * inv % MOD, pow(a, -1, MOD) == inv)
+
+# Python's % follows the sign of the divisor; C's follows the dividend.
+print(-7 % 3, "(C would print -1)")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>259106859 259106859
+24 719476260 719476260
+333333336 1 True
+2 (C would print -1)</pre></figure>
+<div class="box warn"><b>Watch out: division mod m</b><p>(a / b) mod m is <b>not</b> (a mod m) / (b mod m). Multiply by the modular inverse of b instead, which exists when gcd(b, m) = 1. In C/C++, also fix negative remainders with <code>((x % m) + m) % m</code>.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> How many steps does Euclid take for gcd(89, 55)? (These are Fibonacci numbers.)
+    <details class="ans"><summary>Show answer</summary><p>9 steps of division before the remainder reaches 0 (89, 55, 34, 21, 13, 8, 5, 3, 2, 1, 0): consecutive Fibonacci numbers are Euclid's worst case.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the divisors of 360 from its factorisation 2³·3²·5.
+    <details class="ans"><summary>Show answer</summary><p>(3 + 1)(2 + 1)(1 + 1) = 24: each divisor picks an exponent 0..3 for 2, 0..2 for 3, 0..1 for 5.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Compute the last 3 digits of 7²⁰²⁶.
+    <details class="ans"><summary>Show answer</summary><p><code>pow(7, 2026, 1000)</code>, then print it with <code>:03d</code> in case it has fewer than three digits.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>gcd(a, b) = gcd(b, a mod b): O(log n); lcm = a·b / gcd.</li>
+    <li>Trial division to √n tests one number; the sieve lists all primes to N in about O(N).</li>
+    <li>Reduce mod m after every + and ×; fast power is O(log exp); inverse mod prime p is a^(p−2).</li>
+    <li>Python's <code>-7 % 3</code> is 2; C's is −1.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>12. Dynamic Memory · C, Clearly</title>
+  <meta name="description" content="Chapter 12 of C, Clearly: the heap, malloc, calloc, realloc and free, a growable array, returning memory from functions, ownership, and leaks, double frees and use-after-free." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="12">
+<main class="chapter">
+
+<header class="ch-head" data-num="12" style="--c1:#2ec4b6;--c2:#3a86ff">
+  <div class="part">Part II · Working with Data · Chapter 12</div>
+  <h1>Dynamic Memory</h1>
+  <p>Arrays need their size when you compile. Real programs learn sizes while running: how many students, how long the file is. The heap gives you memory on demand, and with that power comes the duty to give it back.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see the difference between stack and heap memory;</li>
+    <li>allocate with <code>malloc</code> and <code>calloc</code>, grow with <code>realloc</code>, release with <code>free</code>;</li>
+    <li>build a growable array, the most useful dynamic structure;</li>
+    <li>return memory from functions and think in terms of <b>ownership</b>;</li>
+    <li>find and avoid leaks, double frees and use-after-free bugs.</li>
+  </ul>
+</div>
+
+<h2>Stack versus heap</h2>
+<p>Local variables live on the <b>stack</b> (Chapter 5): fast, automatic, but limited in size (often 8 MB) and gone when the function returns. The <b>heap</b> is a large pool of memory you request explicitly. A heap block lives until <b>you</b> free it, no matter which function created it.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="m12a">
+  <title id="m12a">A stack pointer variable pointing to a block allocated on the heap</title>
+  <defs><marker id="m12m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <rect x="20" y="20" width="240" height="210" rx="14" fill="#e6efff"/>
+  <text x="140" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#3a86ff">STACK (automatic)</text>
+  <rect x="50" y="70" width="180" height="44" rx="8" fill="#3a86ff"/><text x="140" y="97" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">int n = 5</text>
+  <rect x="50" y="122" width="180" height="44" rx="8" fill="#3a86ff"/><text x="140" y="149" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">int *a = 0x5000</text>
+  <text x="140" y="200" text-anchor="middle" font-size="12" fill="#4a5468" class="svg-ink2">freed automatically on return</text>
+  <rect x="340" y="20" width="280" height="210" rx="14" fill="#e3f7f4"/>
+  <text x="480" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#06a77d">HEAP (manual)</text>
+  <g font-family="monospace" font-weight="800" font-size="14" fill="#fff" text-anchor="middle">
+    <rect x="370" y="120" width="44" height="44" rx="6" fill="#2ec4b6"/><text x="392" y="147">0</text>
+    <rect x="416" y="120" width="44" height="44" rx="6" fill="#2ec4b6"/><text x="438" y="147">1</text>
+    <rect x="462" y="120" width="44" height="44" rx="6" fill="#2ec4b6"/><text x="484" y="147">4</text>
+    <rect x="508" y="120" width="44" height="44" rx="6" fill="#2ec4b6"/><text x="530" y="147">9</text>
+    <rect x="554" y="120" width="44" height="44" rx="6" fill="#2ec4b6"/><text x="576" y="147">16</text>
+  </g>
+  <text x="484" y="106" text-anchor="middle" font-size="12" font-family="monospace" fill="#06a77d">0x5000: malloc(5 * sizeof(int))</text>
+  <text x="484" y="200" text-anchor="middle" font-size="12" fill="#4a5468" class="svg-ink2">lives until free(a)</text>
+  <path d="M232 144 C300 144 320 142 366 142" stroke="#ff5a5f" stroke-width="2.5" fill="none" marker-end="url(#m12m)"/>
+</svg>
+<figcaption><b>Figure 12.1</b> The pointer lives on the stack; the data lives on the heap.</figcaption>
+</figure>
+
+<h2>malloc and free</h2>
+<p><code>malloc(bytes)</code> (from <code>&lt;stdlib.h&gt;</code>) reserves a block of at least that many bytes and returns a <code>void *</code> to it, or <code>NULL</code> if memory ran out. The bytes are <b>not initialised</b>. <code>free(p)</code> gives the block back.</p>
+<figure class="code" data-file="malloc_basic.c" data-stdin="5\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    int n;
+    if (scanf("%d", &n) != 1 || n <= 0) {
+        return 1;
+    }
+
+    int *squares = malloc((size_t)n * sizeof *squares);   // n ints
+    if (squares == NULL) {
+        fprintf(stderr, "out of memory\n");
+        return 1;
+    }
+    for (int i = 0; i < n; i++) {
+        squares[i] = i * i;          // use it exactly like an array
+    }
+    for (int i = 0; i < n; i++) {
+        printf("%d ", squares[i]);
+    }
+    printf("\n");
+
+    free(squares);                   // give it back
+    squares = NULL;                  // and forget the old address
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0 1 4 9 16</pre></figure>
+<div class="box tip"><b>Good habits for malloc</b><p>Write <code>malloc(n * sizeof *p)</code> rather than <code>malloc(n * sizeof(int))</code>: it stays correct if the type of <code>p</code> changes. Always check for <code>NULL</code>. Set the pointer to <code>NULL</code> after freeing it. In C there is no need to cast the result of <code>malloc</code>.</p></div>
+
+<h3>calloc and realloc</h3>
+<ul>
+  <li><code>calloc(count, size)</code> allocates <code>count × size</code> bytes <b>set to zero</b>, and checks the multiplication for overflow.</li>
+  <li><code>realloc(p, new_bytes)</code> resizes a block. It may grow it in place or <b>move</b> it to a new address (copying the old contents). It returns the new address, or <code>NULL</code> on failure, in which case the old block is still valid.</li>
+</ul>
+<div class="box danger"><b>Danger: the realloc trap</b><p><code>p = realloc(p, bigger);</code> loses your only pointer to the old block if <code>realloc</code> fails, causing a leak. Always assign to a temporary first: <code>int *tmp = realloc(p, bigger); if (tmp == NULL) { /* handle, p still valid */ } else p = tmp;</code></p></div>
+
+<h2>A growable array</h2>
+<p>The classic use of <code>realloc</code> is an array that grows as you add items: C++'s <code>vector</code>, Python's <code>list</code>, Java's <code>ArrayList</code>. Doubling the capacity each time it fills up keeps the average cost of adding an element constant.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="m12b">
+  <title id="m12b">Capacity doubling: 1, 2, 4, 8 as elements are added</title>
+  <g font-family="monospace" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">
+    <text x="20" y="40" text-anchor="start" fill="#4a5468" class="svg-ink2">cap 1</text>
+    <rect x="90" y="22" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="110" y="42">7</text>
+    <text x="20" y="90" text-anchor="start" fill="#4a5468" class="svg-ink2">cap 2</text>
+    <rect x="90" y="72" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="110" y="92">7</text>
+    <rect x="132" y="72" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="152" y="92">3</text>
+    <text x="20" y="140" text-anchor="start" fill="#4a5468" class="svg-ink2">cap 4</text>
+    <rect x="90" y="122" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="110" y="142">7</text>
+    <rect x="132" y="122" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="152" y="142">3</text>
+    <rect x="174" y="122" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="194" y="142">9</text>
+    <rect x="216" y="122" width="40" height="30" rx="5" fill="#e9e4d8"/>
+    <text x="20" y="190" text-anchor="start" fill="#4a5468" class="svg-ink2">cap 8</text>
+    <rect x="90" y="172" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="110" y="192">7</text>
+    <rect x="132" y="172" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="152" y="192">3</text>
+    <rect x="174" y="172" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="194" y="192">9</text>
+    <rect x="216" y="172" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="236" y="192">1</text>
+    <rect x="258" y="172" width="40" height="30" rx="5" fill="#2ec4b6"/><text x="278" y="192">5</text>
+    <rect x="300" y="172" width="40" height="30" rx="5" fill="#e9e4d8"/><rect x="342" y="172" width="40" height="30" rx="5" fill="#e9e4d8"/><rect x="384" y="172" width="40" height="30" rx="5" fill="#e9e4d8"/>
+  </g>
+  <g font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="440" y="60">Full? realloc to 2 × capacity.</text>
+    <text x="440" y="84">n pushes cost about 2n copies</text>
+    <text x="440" y="104">in total: O(1) on average.</text>
+    <text x="440" y="140">Grey slots are allocated</text>
+    <text x="440" y="160">but not used yet.</text>
+  </g>
+</svg>
+<figcaption><b>Figure 12.2</b> Growing by doubling. Growing by 1 each time would cost O(n²) copies.</figcaption>
+</figure>
+
+<figure class="code" data-file="vec.c" data-stdin="7 3 9 1 5 8 2 6 4 10\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+typedef struct {
+    int *data;
+    size_t len;      // elements in use
+    size_t cap;      // elements allocated
+} IntVec;
+
+bool vec_push(IntVec *v, int x)
+{
+    if (v->len == v->cap) {
+        size_t new_cap = v->cap ? v->cap * 2 : 1;
+        int *tmp = realloc(v->data, new_cap * sizeof *tmp);
+        if (tmp == NULL) {
+            return false;                    // old data still valid
+        }
+        v->data = tmp;
+        v->cap = new_cap;
+        printf("  (grew to capacity %zu)\n", new_cap);
+    }
+    v->data[v->len++] = x;
+    return true;
+}
+
+void vec_free(IntVec *v)
+{
+    free(v->data);
+    *v = (IntVec){0};
+}
+
+int main(void)
+{
+    IntVec v = {0};                          // empty: data NULL, len 0, cap 0
+    int x;
+    while (scanf("%d", &x) == 1) {
+        if (!vec_push(&v, x)) {
+            fprintf(stderr, "out of memory\n");
+            break;
+        }
+    }
+    long sum = 0;
+    for (size_t i = 0; i < v.len; i++) sum += v.data[i];
+    printf("%zu numbers, sum %ld, capacity %zu\n", v.len, sum, v.cap);
+    vec_free(&v);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>  (grew to capacity 1)
+  (grew to capacity 2)
+  (grew to capacity 4)
+  (grew to capacity 8)
+  (grew to capacity 16)
+10 numbers, sum 55, capacity 16</pre></figure>
+<p><code>realloc(NULL, n)</code> behaves like <code>malloc(n)</code>, which is why the empty vector needs no special case.</p>
+
+<h2>Returning memory from a function</h2>
+<p>Chapter 9 warned that a function must not return the address of a local. Heap memory solves this: it survives the return. But someone must free it later. Decide, and document, who <b>owns</b> each block.</p>
+<figure class="code" data-file="ownership.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Returns a new heap string "first last". The CALLER owns it and must free() it.
+char *full_name(const char *first, const char *last)
+{
+    size_t n = strlen(first) + 1 + strlen(last) + 1;
+    char *s = malloc(n);
+    if (s == NULL) {
+        return NULL;
+    }
+    snprintf(s, n, "%s %s", first, last);
+    return s;
+}
+
+// Copy of a string on the heap (C23 adds strdup to the standard library).
+char *copy_string(const char *src)
+{
+    size_t n = strlen(src) + 1;
+    char *s = malloc(n);
+    if (s != NULL) {
+        memcpy(s, src, n);
+    }
+    return s;
+}
+
+int main(void)
+{
+    char *name = full_name("Ram Mukesh", "Yadav");
+    char *city = copy_string("Srinagar");
+    if (name == NULL || city == NULL) {
+        free(name);
+        free(city);                  // free(NULL) is allowed and does nothing
+        return 1;
+    }
+    printf("%s from %s\n", name, city);
+    free(name);
+    free(city);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram Mukesh Yadav from Srinagar</pre></figure>
+
+<div class="box desi"><b>Exam corner: malloc vs calloc</b><p><b>malloc</b>: one argument (bytes), memory not initialised, slightly faster. <b>calloc</b>: two arguments (count, size), memory zeroed, checks the multiplication for overflow. Both return <code>void *</code> and <code>NULL</code> on failure; both are released with <code>free</code>.</p></div>
+
+<h2>A dynamic 2-D grid</h2>
+<p>For a grid whose size is only known at run time, allocate one block of <code>rows × cols</code> elements and compute the index yourself. One allocation means one <code>free</code> and good cache behaviour.</p>
+<figure class="code" data-file="grid.c" data-stdin="3 5\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    size_t rows, cols;
+    if (scanf("%zu %zu", &rows, &cols) != 2 || rows == 0 || cols == 0) {
+        return 1;
+    }
+    int *g = calloc(rows * cols, sizeof *g);       // all zeros
+    if (g == NULL) {
+        return 1;
+    }
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            g[r * cols + c] = (int)((r + 1) * (c + 1));
+        }
+    }
+    for (size_t r = 0; r < rows; r++) {
+        for (size_t c = 0; c < cols; c++) {
+            printf("%4d", g[r * cols + c]);
+        }
+        printf("\n");
+    }
+    free(g);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>   1   2   3   4   5
+   2   4   6   8  10
+   3   6   9  12  15</pre></figure>
+
+<h2>The heap bugs, and how to catch them</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Bug</th><th>What happens</th><th>Prevention</th></tr>
+  <tr><td><b>Memory leak</b></td><td>You lose the last pointer to a block without freeing it. Long-running programs slowly eat all memory.</td><td>Every <code>malloc</code> has exactly one matching <code>free</code> on every path.</td></tr>
+  <tr><td><b>Use after free</b></td><td>You read or write a block after freeing it; the allocator may have given it to someone else. A favourite of attackers.</td><td>Set pointers to <code>NULL</code> after <code>free</code>.</td></tr>
+  <tr><td><b>Double free</b></td><td>Freeing the same block twice corrupts the allocator's bookkeeping.</td><td>Same: <code>free(p); p = NULL;</code> (and <code>free(NULL)</code> is harmless).</td></tr>
+  <tr><td><b>Heap overflow</b></td><td>Writing past the end of a block.</td><td>Track sizes; use <code>size_t</code>; check <code>n * size</code> for overflow (or use <code>calloc</code>).</td></tr>
+  <tr><td><b>Freeing non-heap memory</b></td><td><code>free</code> on a local array or a string literal: crash.</td><td>Only free what <code>malloc</code>/<code>calloc</code>/<code>realloc</code> returned.</td></tr>
+</table></div>
+
+<figure class="code" data-file="leaky.c" data-check="none"><script type="text/x-c">
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    char *a = malloc(16);
+    strcpy(a, "hello");
+    a = malloc(32);          // LEAK: the first block is unreachable now
+    free(a);
+    free(a);                 // DOUBLE FREE: crashes, or worse
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>What AddressSanitizer reports (cc -fsanitize=address -g leaky.c)</figcaption><pre>==4242==ERROR: AddressSanitizer: attempting double-free on 0x603000000040 in thread T0:
+    #0 in free
+    #1 in main leaky.c:10
+...
+==4242==ERROR: LeakSanitizer: detected memory leaks
+Direct leak of 16 byte(s) in 1 object(s) allocated from:
+    #1 in main leaky.c:6</pre></figure>
+<div class="box tip"><b>Your best friends</b><p>Compile with <code>-fsanitize=address,undefined -g</code> while developing: AddressSanitizer catches out-of-bounds, use-after-free, double-free and leaks with exact line numbers. On Linux, <code>valgrind ./program</code> does similar checks without recompiling. Chapter 17 shows both in detail.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Allocate an array of <code>n</code> doubles with <code>calloc</code>, fill it with 1/1, 1/2, … 1/n, print their sum for n = 4, and free it.
+    <details class="ans"><summary>Show answer</summary><p>The sum is 1 + 0.5 + 0.333… + 0.25 = 2.0833. Use <code>double *h = calloc(n, sizeof *h);</code>, check <code>NULL</code>, loop, then <code>free(h)</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> What is wrong? <code>int *p = malloc(10); for (int i = 0; i &lt; 10; i++) p[i] = i;</code>
+    <details class="ans"><summary>Show answer</summary><p><code>malloc(10)</code> reserves 10 <b>bytes</b>, enough for only 2 ints; writing 10 ints overflows the heap block. Use <code>malloc(10 * sizeof *p)</code>, and check for <code>NULL</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>char *read_line(FILE *in)</code> that reads a line of <b>any</b> length by growing a buffer with <code>realloc</code>, returns it without the newline (caller frees), or <code>NULL</code> at end of input.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="read_any_line.c" data-stdin="a very long line that would not fit in a small fixed buffer at all\nsecond\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+char *read_line(FILE *in)
+{
+    size_t len = 0, cap = 8;
+    char *buf = malloc(cap);
+    if (buf == NULL) return NULL;
+    int c;
+    while ((c = fgetc(in)) != EOF && c != '\n') {
+        if (len + 1 == cap) {                       // keep room for '\0'
+            char *tmp = realloc(buf, cap * 2);
+            if (tmp == NULL) { free(buf); return NULL; }
+            buf = tmp;
+            cap *= 2;
+        }
+        buf[len++] = (char)c;
+    }
+    if (c == EOF && len == 0) { free(buf); return NULL; }
+    buf[len] = '\0';
+    return buf;
+}
+
+int main(void)
+{
+    char *line;
+    while ((line = read_line(stdin)) != NULL) {
+        printf("[%s]\n", line);
+        free(line);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[a very long line that would not fit in a small fixed buffer at all]
+[second]</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add <code>int vec_pop(IntVec *v, int *out)</code> to the growable array. When should it <b>shrink</b> the capacity, and why not at exactly half full?
+    <details class="ans"><summary>Show answer</summary><p>Shrink to half when the length drops to <b>a quarter</b> of the capacity. Shrinking at half full would make a push/pop/push/pop sequence at the boundary resize every time (“thrashing”), costing O(n) per operation.</p></details></li>
+  <li><span class="lvl h">HARD</span> <code>malloc(rows * cols * sizeof(int))</code> with user-supplied <code>rows</code> and <code>cols</code> can be exploited. Explain how, and write a safe check.
+    <details class="ans"><summary>Show answer</summary><p>The multiplication can overflow <code>size_t</code> and wrap to a small number, so a tiny block is allocated and later loops write far past its end (a heap overflow). Check first: <code>if (cols != 0 &amp;&amp; rows &gt; SIZE_MAX / cols / sizeof(int)) fail;</code>, or use <code>calloc(rows * cols, …)</code> after checking <code>rows * cols</code> the same way — or C23's <code>ckd_mul</code> (Chapter 25).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Stack memory is automatic and short-lived; heap memory lives until you <code>free</code> it.</li>
+    <li><code>malloc(n * sizeof *p)</code>, check for <code>NULL</code>; <code>calloc</code> zeroes; <code>realloc</code> via a temporary pointer.</li>
+    <li>Doubling capacity makes a growable array O(1) per push on average.</li>
+    <li>Every block has one owner who frees it exactly once; document it.</li>
+    <li>Leaks, use-after-free and double-free are caught by AddressSanitizer and valgrind: use them.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

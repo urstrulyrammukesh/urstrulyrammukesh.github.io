@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. Strings and Vectors · C++, Clearly</title>
+  <meta name="description" content="Chapter 3 of C++, Clearly: std::string operations, std::vector as a growable array, range-based for loops, 2-D vectors, size versus capacity, and safe access with at()." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="3">
+<main class="chapter">
+
+<header class="ch-head" data-num="3" style="--c1:#00599c;--c2:#2ec4b6">
+  <div class="part">Part I · From C to C++ · Chapter 3</div>
+  <h1>Strings and Vectors</h1>
+  <p><code>std::string</code> and <code>std::vector</code> replace C's char arrays and malloc'd arrays. They know their size, grow automatically and free their memory by themselves: no buffer overflows from forgotten sizes, no leaks.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>build, compare, search and modify <code>std::string</code>s;</li>
+    <li>use <code>std::vector</code> as the default container;</li>
+    <li>loop with range-based <code>for</code> and build 2-D grids;</li>
+    <li>understand size and capacity, and safe access with <code>at()</code>.</li>
+  </ul>
+</div>
+
+<h2>std::string</h2>
+<figure class="code" data-file="strings.cpp"><script type="text/x-cpp">
+#include <algorithm>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string first = "Ram", last = "Yadav";
+    std::string full = first + " Mukesh " + last;            // + concatenates
+    std::cout << full << " (" << full.size() << " chars)\n";
+    std::cout << full[0] << full.back() << ' ' << full.substr(4, 6) << '\n';
+    std::cout << full.find("Yadav") << ' ' << (full.find("xyz") == std::string::npos) << '\n';
+
+    full.replace(0, 3, "R.");                                // change in place: strings are mutable
+    std::cout << full << '\n';
+    std::cout << (std::string("apple") < "banana") << ' ' << (first == "Ram") << '\n';
+
+    std::string s = "Never odd or even";
+    std::string clean;
+    for (char c : s) if (std::isalpha(static_cast<unsigned char>(c))) clean += std::tolower(static_cast<unsigned char>(c));
+    std::string rev(clean.rbegin(), clean.rend());
+    std::cout << clean << " palindrome? " << (clean == rev) << '\n';
+
+    int n = std::stoi("2026");
+    std::string t = std::to_string(n + 1);
+    std::cout << n << ' ' << t << ' ' << t.size() << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram Mukesh Yadav (16 chars)
+Rv Mukesh
+11 1
+R. Mukesh Yadav
+1 1
+neveroddoreven palindrome? 1
+2026 2027 4</pre></figure>
+<div class="box note"><b>Mutable, unlike Java and Python</b><p>A C++ <code>std::string</code> can be changed in place (<code>s[0] = 'r'</code>, <code>s += "x"</code>, <code>replace</code>). It still keeps its own length and memory, so <code>s += …</code> can never overflow a buffer. Use <code>s.c_str()</code> when a C function needs a <code>const char*</code>.</p></div>
+
+<h2>std::vector</h2>
+<p><code>std::vector&lt;T&gt;</code> is the growable array from <i>C, Clearly</i> Chapter 12, written for you: indexing in O(1), <code>push_back</code> in O(1) amortised, automatic memory management.</p>
+<figure class="code" data-file="vectors.cpp"><script type="text/x-cpp">
+#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+int main() {
+    std::vector<int> marks{72, 88, 95, 61};
+    marks.push_back(79);
+    marks.insert(marks.begin(), 50);             // insert at the front: O(n)
+    marks.pop_back();
+
+    for (int m : marks) std::cout << m << ' ';   // range-based for
+    std::cout << "| size " << marks.size() << '\n';
+
+    int sum = std::accumulate(marks.begin(), marks.end(), 0);
+    auto [lo, hi] = std::minmax_element(marks.begin(), marks.end());   // structured binding
+    std::cout << "sum " << sum << ", min " << *lo << ", max " << *hi << '\n';
+
+    std::sort(marks.begin(), marks.end());
+    std::cout << "sorted:";
+    for (int m : marks) std::cout << ' ' << m;
+    std::cout << '\n';
+
+    for (int& m : marks) m += 5;                 // & lets the loop modify elements
+    std::cout << "with grace: " << marks.front() << " ... " << marks.back() << '\n';
+
+    try {
+        std::cout << marks.at(10) << '\n';       // at() checks bounds; [] does not
+    } catch (const std::out_of_range& e) {
+        std::cout << "out_of_range caught\n";
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>50 72 88 95 61 | size 5
+sum 366, min 50, max 95
+sorted: 50 61 72 88 95
+with grace: 55 ... 100
+out_of_range caught</pre></figure>
+
+<h2>Size, capacity and growth</h2>
+<figure class="code" data-file="capacity.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> v;
+    std::size_t last_cap = 0;
+    for (int i = 0; i < 20; ++i) {
+        v.push_back(i);
+        if (v.capacity() != last_cap) {
+            last_cap = v.capacity();
+            std::cout << "size " << v.size() << " -> capacity " << last_cap << '\n';
+        }
+    }
+    std::vector<int> w;
+    w.reserve(1000);                 // allocate once when you know the size in advance
+    std::cout << "reserved: size " << w.size() << ", capacity " << w.capacity() << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output (libc++ on macOS; libstdc++ on Linux grows the same way)</figcaption><pre>size 1 -> capacity 1
+size 2 -> capacity 2
+size 3 -> capacity 4
+size 5 -> capacity 8
+size 9 -> capacity 16
+size 17 -> capacity 32
+reserved: size 0, capacity 1000</pre></figure>
+<div class="box warn"><b>Watch out: invalidated references</b><p>When a vector grows past its capacity, it moves all elements to a new block (exactly like <code>realloc</code>). Any pointer, reference or iterator into the old block becomes dangling. Do not keep references to elements while you <code>push_back</code>; keep indexes instead.</p></div>
+
+<h2>2-D vectors</h2>
+<figure class="code" data-file="grid.cpp"><script type="text/x-cpp">
+#include <iostream>
+#include <vector>
+
+int main() {
+    int rows = 3, cols = 4;
+    std::vector<std::vector<int>> grid(rows, std::vector<int>(cols, 0));   // rows x cols zeros
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c)
+            grid[r][c] = (r + 1) * (c + 1);
+    for (const auto& row : grid) {
+        for (int x : row) std::cout << x << '\t';
+        std::cout << '\n';
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1	2	3	4
+2	4	6	8
+3	6	9	12</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Read words until end of input into a <code>vector&lt;string&gt;</code> and print them in reverse order.
+    <details class="ans"><summary>Show answer</summary><p><code>std::vector&lt;std::string&gt; w; std::string s; while (std::cin &gt;&gt; s) w.push_back(s); for (auto it = w.rbegin(); it != w.rend(); ++it) std::cout &lt;&lt; *it &lt;&lt; ' ';</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Remove all even numbers from a vector using the erase-remove idiom (or C++20 <code>std::erase_if</code>).
+    <details class="ans"><summary>Show answer</summary><p><code>std::erase_if(v, [](int x) { return x % 2 == 0; });</code> — before C++20: <code>v.erase(std::remove_if(v.begin(), v.end(), pred), v.end());</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the frequency of each letter in a string using a <code>vector&lt;int&gt;(26)</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>std::vector&lt;int&gt; f(26); for (char c : s) if (c &gt;= 'a' &amp;&amp; c &lt;= 'z') f[c - 'a']++;</code></p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>std::string</code>: <code>+</code>, <code>size</code>, <code>substr</code>, <code>find</code>/<code>npos</code>, <code>replace</code>, <code>stoi</code>/<code>to_string</code>; mutable and overflow-safe.</li>
+    <li><code>std::vector&lt;T&gt;</code>: the default container; <code>push_back</code>, <code>insert</code>, <code>at</code>, range-for, <code>&lt;algorithm&gt;</code>.</li>
+    <li>Capacity grows geometrically; <code>reserve</code> when you know the size; growth invalidates references.</li>
+    <li>2-D grids: <code>vector&lt;vector&lt;T&gt;&gt; g(rows, vector&lt;T&gt;(cols))</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

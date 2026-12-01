@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. AI, Machine Learning and Deep Learning · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 1 of AI and LLMs, Clearly: what AI, machine learning, deep learning and LLMs mean, how learning from data differs from ordinary programming, and a roadmap through fast.ai's free Practical Deep Learning course." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#8338ec;--c2:#ff5a5f">
+  <div class="part">Part I · How Machines Learn · Chapter 1</div>
+  <h1>AI, Machine Learning and Deep Learning</h1>
+  <p>Everyone talks about AI. This chapter pins down what the words actually mean, shows the one idea underneath all of it (learning a rule from examples instead of writing the rule yourself), and gives you a plan for going from here to building real deep-learning models.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>tell AI, machine learning, deep learning and LLMs apart;</li>
+    <li>see how a learned program differs from a written one;</li>
+    <li>build a tiny classifier and a tiny “learner” in plain Python;</li>
+    <li>plan your path through fast.ai's free <i>Practical Deep Learning for Coders</i>.</li>
+  </ul>
+</div>
+
+<h2>The words, nested</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="ai1a">
+  <title id="ai1a">Nested circles: AI contains machine learning, which contains deep learning, which contains large language models</title>
+  <ellipse cx="320" cy="125" rx="300" ry="115" fill="#8338ec" opacity=".14" stroke="#8338ec"/>
+  <ellipse cx="370" cy="135" rx="225" ry="88" fill="#3a86ff" opacity=".18" stroke="#3a86ff"/>
+  <ellipse cx="420" cy="145" rx="150" ry="60" fill="#ff5a5f" opacity=".22" stroke="#ff5a5f"/>
+  <ellipse cx="465" cy="152" rx="72" ry="30" fill="#2ec4b6"/>
+  <g font-weight="800" font-size="14">
+    <text x="45" y="110" fill="#8338ec">Artificial Intelligence</text>
+    <text x="170" y="138" fill="#3a86ff">Machine Learning</text>
+    <text x="290" y="150" fill="#ff5a5f">Deep Learning</text>
+    <text x="465" y="157" fill="#fff" text-anchor="middle">LLMs</text>
+  </g>
+  <g font-size="11.5" class="svg-ink2" fill="#4a5468">
+    <text x="45" y="128">any machine that acts smart</text>
+    <text x="170" y="156">rules learned from data</text>
+    <text x="290" y="168">many-layer neural nets</text>
+  </g>
+</svg>
+<figcaption><b>Figure 1.1</b> Each field is a special case of the one around it.</figcaption>
+</figure>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Term</th><th>Meaning</th><th>Example</th></tr>
+  <tr><td><b>AI</b></td><td>machines doing tasks we call intelligent</td><td>a chess engine, a route planner, a chatbot</td></tr>
+  <tr><td><b>Machine learning</b></td><td>the program's behaviour is <i>learned from data</i> rather than written as rules</td><td>spam filter trained on labelled emails</td></tr>
+  <tr><td><b>Deep learning</b></td><td>ML with neural networks of many layers</td><td>image recognition, speech-to-text</td></tr>
+  <tr><td><b>LLM</b></td><td>a very large deep network trained to predict the next token of text</td><td>Claude, ChatGPT, Gemini, Llama</td></tr>
+</table></div>
+
+<h2>Writing rules versus learning them</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 170" role="img" aria-labelledby="ai1b">
+  <title id="ai1b">Ordinary programming: rules plus data give answers. Machine learning: data plus answers give the rules.</title>
+  <defs><marker id="ai1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <text x="20" y="22" text-anchor="start" fill="#3a86ff">Ordinary programming</text>
+    <rect x="20" y="32" width="110" height="34" rx="8" fill="#3a86ff"/><text x="75" y="54">rules</text>
+    <rect x="20" y="74" width="110" height="34" rx="8" fill="#3a86ff"/><text x="75" y="96">data</text>
+    <rect x="170" y="52" width="110" height="36" rx="18" fill="#1a2233"/><text x="225" y="75">program</text>
+    <rect x="320" y="52" width="0" height="0"/>
+    <text x="370" y="22" text-anchor="start" fill="#ff5a5f">Machine learning</text>
+    <rect x="370" y="32" width="110" height="34" rx="8" fill="#ff5a5f"/><text x="425" y="54">data</text>
+    <rect x="370" y="74" width="110" height="34" rx="8" fill="#ff5a5f"/><text x="425" y="96">answers</text>
+    <rect x="515" y="52" width="110" height="36" rx="18" fill="#1a2233"/><text x="570" y="75">training</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" fill="none"><path d="M132 49 L166 64" marker-end="url(#ai1m)"/><path d="M132 91 L166 76" marker-end="url(#ai1m)"/><path d="M482 49 L511 64" marker-end="url(#ai1m)"/><path d="M482 91 L511 76" marker-end="url(#ai1m)"/><path d="M225 90 V122" marker-end="url(#ai1m)"/><path d="M570 90 V122" marker-end="url(#ai1m)"/></g>
+  <g font-size="13" font-weight="800" text-anchor="middle"><text x="225" y="142" fill="#3a86ff">answers</text><text x="570" y="142" fill="#ff5a5f">rules (a model)</text></g>
+</svg>
+<figcaption><b>Figure 1.2</b> In ML you supply examples with answers; training finds the rule. The learned rule (the <b>model</b>) then answers new questions.</figcaption>
+</figure>
+<p>Nobody can write down rules that recognise a cat in a photo, but you can collect thousands of labelled photos. That is the kind of problem where learning wins.</p>
+
+<h2>A first learner: nearest neighbours</h2>
+<p>The simplest learning method: to classify a new example, find the <i>k</i> most similar known examples and let them vote. “Similar” here means close as points on a graph.</p>
+<figure class="code" data-file="knn.py"><script type="text/x-python">
+import math
+from collections import Counter
+
+# (hours studied, hours slept) -> result in the last test
+data = [((1, 4), "fail"), ((2, 8), "fail"), ((3, 5), "fail"), ((5, 7), "pass"),
+        ((6, 4), "pass"), ((7, 8), "pass"), ((8, 6), "pass"), ((2, 3), "fail")]
+
+def predict(point, k=3):
+    nearest = sorted(data, key=lambda item: math.dist(item[0], point))[:k]
+    votes = Counter(label for _, label in nearest)
+    return votes.most_common(1)[0][0]
+
+for student in [(4.5, 6), (1.5, 6), (7, 5)]:
+    print(student, "->", predict(student))
+
+# How good is it? Leave each example out once and predict it from the others.
+correct = 0
+for i, (point, label) in enumerate(data):
+    rest = data[:i] + data[i + 1:]
+    nearest = sorted(rest, key=lambda item: math.dist(item[0], point))[:3]
+    guess = Counter(l for _, l in nearest).most_common(1)[0][0]
+    correct += guess == label
+print(f"leave-one-out accuracy: {correct}/{len(data)}")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>(4.5, 6) -> pass
+(1.5, 6) -> fail
+(7, 5) -> pass
+leave-one-out accuracy: 7/8</pre></figure>
+<div class="box note"><b>Training data versus test data</b><p>A model that is only checked on the examples it learned from can fool you: it may have memorised them. Always measure on examples it has <b>not</b> seen. That is why the second loop leaves each example out before predicting it; one of the eight is misjudged, an honest score. fast.ai's course drills this habit from lesson one with validation sets.</p></div>
+
+<h2>A first “training loop”: searching for the rule</h2>
+<p>Suppose we have Celsius and Fahrenheit pairs but have forgotten the formula. Guess that <code>F = w × C + b</code> and search for the <code>w</code> and <code>b</code> that make the smallest error on the data. The error measure is the <b>mean squared error</b> (MSE), the average of (prediction − answer)².</p>
+<figure class="code" data-file="search.py"><script type="text/x-python">
+celsius = [0, 10, 20, 30, 40]
+fahrenheit = [32, 50, 68, 86, 104]
+
+def mse(w, b):
+    errors = [(w * c + b - f) ** 2 for c, f in zip(celsius, fahrenheit)]
+    return sum(errors) / len(errors)
+
+best = None
+tries = 0
+for wi in range(10, 31):          # w from 1.0 to 3.0 in steps of 0.1
+    w = wi / 10
+    for b in range(0, 41):        # b from 0 to 40
+        tries += 1
+        loss = mse(w, b)
+        if best is None or loss < best[0]:
+            best = (loss, w, b)
+
+print(f"tried {tries} rules")
+print(f"best: F = {best[1]} * C + {best[2]}  (MSE {best[0]})")
+print("100 C ->", best[1] * 100 + best[2], "F")
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>tried 861 rules
+best: F = 1.8 * C + 32  (MSE 0.0)
+100 C -> 212.0 F</pre></figure>
+<p>It found the real formula. But trying every combination becomes impossible when a model has millions or billions of parameters, as neural networks do. Chapter 2 replaces blind search with <b>gradient descent</b>, which uses calculus to know which way to move each parameter.</p>
+
+<h2>Kinds of machine learning</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Kind</th><th>Data</th><th>Examples</th></tr>
+  <tr><td>Supervised</td><td>inputs with correct answers (labels)</td><td>pass/fail prediction, house prices, image classes</td></tr>
+  <tr><td>Unsupervised</td><td>inputs only; find structure</td><td>grouping customers (clustering), compressing data</td></tr>
+  <tr><td>Self-supervised</td><td>labels made from the data itself</td><td>predicting the next word: how LLMs are pre-trained</td></tr>
+  <tr><td>Reinforcement</td><td>rewards from acting in an environment</td><td>game-playing agents; tuning chatbots from feedback</td></tr>
+</table></div>
+
+<h2>Your roadmap, and fast.ai's Practical Deep Learning</h2>
+<p><a href="https://course.fast.ai/" target="_blank" rel="noopener"><b>Practical Deep Learning for Coders</b></a> is a free course from fast.ai, taught by Jeremy Howard. It is “top-down”: you train a working image classifier in the first lesson using PyTorch and the fastai library, and only later open up how it works inside. It expects about a year of coding experience, ideally in Python; you do not need advanced math to start. Its companion book, <i>Deep Learning for Coders with fastai and PyTorch</i>, is free to read as notebooks on <a href="https://github.com/fastai/fastbook" target="_blank" rel="noopener">GitHub (fastai/fastbook)</a>.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 140" role="img" aria-labelledby="ai1c">
+  <title id="ai1c">Roadmap: Python book, Math track, this AI track, then the fast.ai course, then projects and Kaggle</title>
+  <defs><marker id="ai1n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8338ec"/></marker></defs>
+  <g font-size="12.5" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="10" y="40" width="110" height="52" rx="12" fill="#3776ab"/><text x="65" y="62">Python, Clearly</text><text x="65" y="80" font-size="11">Ch. 1–10</text>
+    <rect x="137" y="40" width="110" height="52" rx="12" fill="#06a77d"/><text x="192" y="62">Math track</text><text x="192" y="80" font-size="11">vectors, calculus</text>
+    <rect x="264" y="40" width="110" height="52" rx="12" fill="#8338ec"/><text x="319" y="62">This track</text><text x="319" y="80" font-size="11">Ch. 1–7</text>
+    <rect x="391" y="40" width="110" height="52" rx="12" fill="#ff5a5f"/><text x="446" y="62">fast.ai course</text><text x="446" y="80" font-size="11">Part 1</text>
+    <rect x="518" y="40" width="112" height="52" rx="12" fill="#ff9f1c"/><text x="574" y="62">Projects</text><text x="574" y="80" font-size="11">Kaggle, GitHub</text>
+  </g>
+  <g stroke="#8338ec" stroke-width="2"><path d="M121 66 H134" marker-end="url(#ai1n)"/><path d="M248 66 H261" marker-end="url(#ai1n)"/><path d="M375 66 H388" marker-end="url(#ai1n)"/><path d="M502 66 H515" marker-end="url(#ai1n)"/></g>
+  <text x="320" y="122" text-anchor="middle" font-size="12" class="svg-ink2" fill="#4a5468">You can start fast.ai as soon as you are comfortable with Python; come back to the math as you need it.</text>
+</svg>
+<figcaption><b>Figure 1.3</b> A practical path for a first-year student.</figcaption>
+</figure>
+<div class="box tip"><b>How to take the fast.ai course well</b><p>Watch a lesson once without pausing, then rewatch it while running its notebook yourself (free GPUs on Kaggle or Google Colab work). Then build something of your own with the same technique, a classifier for something you care about, and write a short blog post or README about it. The course itself recommends this cycle.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Change <code>k</code> to 1 and to 5 in the nearest-neighbour program. Do any predictions change?
+    <details class="ans"><summary>Show answer</summary><p>Run it and compare. Small k follows individual points closely (it can be fooled by one odd example); large k smooths decisions but can ignore real local patterns. Choosing k is a <b>hyperparameter</b> choice.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add some noise to the Fahrenheit values (e.g. 33, 49, 69, 85, 105). What rule does the search find now, and is its MSE zero?
+    <details class="ans"><summary>Show answer</summary><p>It still finds a rule near w = 1.8, b = 32, but the MSE is no longer 0: with noisy data no straight line fits every point, and the learner picks the best compromise.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Name one task better solved by ordinary rules than by ML, and one the other way round.
+    <details class="ans"><summary>Show answer</summary><p>Rules: computing GST on a bill, sorting names (exact, known rules). ML: detecting handwriting, recommending videos (no known exact rule, plenty of examples).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>AI ⊃ machine learning ⊃ deep learning ⊃ LLMs.</li>
+    <li>ML learns a rule (a model) from examples with answers; measure it on examples it has not seen.</li>
+    <li>Training = searching for parameters that minimise a loss such as MSE.</li>
+    <li>Next: fast.ai's <i>Practical Deep Learning for Coders</i> (course.fast.ai), free, top-down and hands-on.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>18. Undefined Behaviour · C, Clearly</title>
+  <meta name="description" content="Chapter 18 of C, Clearly: undefined, unspecified and implementation-defined behaviour, why UB exists, the classic cases, how optimisers exploit it, and how to write well-defined C." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="18">
+<main class="chapter">
+
+<header class="ch-head" data-num="18" style="--c1:#8338ec;--c2:#3a86ff">
+  <div class="part">Part III · Building Real Programs · Chapter 18</div>
+  <h1>Undefined Behaviour</h1>
+  <p>C trusts you. When a program breaks certain rules, the standard places <b>no requirements</b> on what happens. Understanding this one idea explains strange crashes, “works on my machine” bugs and many security holes.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>distinguish undefined, unspecified and implementation-defined behaviour;</li>
+    <li>understand why C has undefined behaviour at all;</li>
+    <li>recognise the classic cases you have already met in this book;</li>
+    <li>see how an optimising compiler can turn UB into surprising results;</li>
+    <li>write arithmetic and pointer code that is always well defined.</li>
+  </ul>
+</div>
+
+<h2>Three kinds of “it depends”</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Kind</th><th>Meaning</th><th>Examples</th></tr>
+  <tr><td><b>Implementation-defined</b></td><td>The compiler chooses, and must <b>document</b> its choice.</td><td><code>sizeof(int)</code>; whether <code>char</code> is signed; right-shifting a negative number</td></tr>
+  <tr><td><b>Unspecified</b></td><td>Several outcomes are allowed; no need to document or be consistent.</td><td>order in which function arguments are evaluated; whether two equal string literals share memory</td></tr>
+  <tr><td><b>Undefined (UB)</b></td><td>The standard imposes <b>no requirements at all</b>. Anything may happen, including “it seems to work”.</td><td>signed overflow, out-of-bounds access, NULL dereference, use after free, <code>i = i++</code></td></tr>
+</table></div>
+<p>Implementation-defined and unspecified behaviour make code less portable, but the program still means something. <b>Undefined behaviour makes the whole program meaningless</b>, and the effect can even show up before the faulty line runs, because the compiler reasons about the program as a whole.</p>
+
+<h2>Why does C allow this?</h2>
+<p>C runs on everything from 8-bit microcontrollers to supercomputers. If the standard required, say, a check on every array access, or a particular result on signed overflow, every program on every machine would pay for it. Instead C says: <b>a correct program never does these things</b>, and the compiler may assume so. That assumption is what lets C compilers produce extremely fast code. The price is that <b>you</b> are responsible for staying inside the rules.</p>
+
+<h2>The classic cases</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Undefined behaviour</th><th>Example</th><th>Chapter</th></tr>
+  <tr><td>Signed integer overflow</td><td><code>INT_MAX + 1</code></td><td>2, 3</td></tr>
+  <tr><td>Division or remainder by zero</td><td><code>x / 0</code>, <code>INT_MIN / -1</code></td><td>3</td></tr>
+  <tr><td>Reading an uninitialised local</td><td><code>int x; printf("%d", x);</code></td><td>2</td></tr>
+  <tr><td>Modifying a variable twice without ordering</td><td><code>i = i++ + 1;</code></td><td>3</td></tr>
+  <tr><td>Out-of-bounds array access</td><td><code>a[n]</code> for an array of n</td><td>7</td></tr>
+  <tr><td>Writing to a string literal</td><td><code>char *s = "hi"; s[0] = 'H';</code></td><td>8</td></tr>
+  <tr><td>Dereferencing NULL or a dangling pointer</td><td><code>*NULL</code>, using memory after <code>free</code></td><td>9, 12</td></tr>
+  <tr><td>Shift by negative or ≥ width</td><td><code>1 &lt;&lt; 32</code> with 32-bit int</td><td>13</td></tr>
+  <tr><td>Wrong <code>printf</code>/<code>scanf</code> types</td><td><code>printf("%d", 3.5)</code></td><td>6</td></tr>
+  <tr><td>Calling a function through the wrong type</td><td>casting function pointers between incompatible types</td><td>26</td></tr>
+  <tr><td>Accessing an object through an incompatible pointer type</td><td>reading a <code>float</code> through an <code>int *</code> (the strict aliasing rule)</td><td>this chapter</td></tr>
+  <tr><td>Data races between threads</td><td>two threads writing one variable without synchronisation</td><td>27</td></tr>
+  <tr><td>Running off the end of a non-void function and using the result</td><td>forgetting <code>return</code> in <code>int f(void)</code></td><td>5</td></tr>
+</table></div>
+
+<h2>When the optimiser meets UB</h2>
+<p>Consider this function. It looks like it checks whether adding 100 would overflow:</p>
+<figure class="code" data-file="overflow_check.c" data-check="none"><script type="text/x-c">
+#include <limits.h>
+
+int will_overflow(int x)
+{
+    return x + 100 < x;      // "if it wrapped around, the sum is smaller"
+}
+</script></figure>
+<p>But signed overflow is UB, so the compiler may assume <code>x + 100</code> never overflows. Then <code>x + 100 &lt; x</code> is simply <b>always false</b>, and with optimisation turned on (<code>-O2</code>) gcc and clang compile the whole function to <code>return 0;</code>. Your safety check silently disappears.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="u18a">
+  <title id="u18a">The compiler reasons: overflow cannot happen, so x + 100 &lt; x is false, so return 0</title>
+  <defs><marker id="u18m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="10" y="30" width="190" height="70" rx="12" fill="#8338ec"/><text x="105" y="58" font-family="monospace">x + 100 &lt; x</text><text x="105" y="80" font-weight="400" font-size="11.5">what you wrote</text>
+    <rect x="225" y="30" width="190" height="70" rx="12" fill="#3a86ff"/><text x="320" y="56">“signed overflow</text><text x="320" y="74">is impossible”</text><text x="320" y="92" font-weight="400" font-size="11.5">the compiler's assumption</text>
+    <rect x="440" y="30" width="190" height="70" rx="12" fill="#ff5a5f"/><text x="535" y="58" font-family="monospace">return 0;</text><text x="535" y="80" font-weight="400" font-size="11.5">what it generates at -O2</text>
+  </g>
+  <g stroke="#4a5468" stroke-width="2" marker-end="url(#u18m)"><path d="M200 65 H221"/><path d="M415 65 H436"/></g>
+  <text x="320" y="140" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">Algebra: subtract x from both sides → 100 &lt; 0 → false. Correct maths for real numbers,</text>
+  <text x="320" y="160" text-anchor="middle" font-size="13" class="svg-ink2" fill="#4a5468">and allowed for C ints precisely because overflow is undefined.</text>
+  <text x="320" y="196" text-anchor="middle" font-size="13" font-weight="800" fill="#06a77d">Fix: check BEFORE the operation, with values that cannot overflow: x &gt; INT_MAX - 100</text>
+</svg>
+<figcaption><b>Figure 18.1</b> An overflow check that relies on overflow is optimised away.</figcaption>
+</figure>
+
+<p>The well-defined way checks the limits <b>before</b> doing the arithmetic, or uses checked-arithmetic helpers: <code>__builtin_add_overflow</code> in gcc and clang, or <code>ckd_add</code> from C23's <code>&lt;stdckdint.h&gt;</code>.</p>
+<figure class="code" data-file="safe_add.c"><script type="text/x-c">
+#include <stdio.h>
+#include <limits.h>
+#include <stdbool.h>
+
+bool add_ok(int a, int b, int *out)       // portable C17 version
+{
+    if ((b > 0 && a > INT_MAX - b) || (b < 0 && a < INT_MIN - b)) {
+        return false;                      // would overflow: refuse
+    }
+    *out = a + b;
+    return true;
+}
+
+bool mul_ok(int a, int b, int *out)       // gcc/clang builtin
+{
+    return !__builtin_mul_overflow(a, b, out);
+}
+
+int main(void)
+{
+    int r;
+    printf("2e9 + 1e9: %s\n", add_ok(2000000000, 1000000000, &r) ? "ok" : "overflow");
+    printf("2e9 - 1e9: %s", add_ok(2000000000, -1000000000, &r) ? "ok" : "overflow");
+    printf(" = %d\n", r);
+    printf("50000 * 50000: %s\n", mul_ok(50000, 50000, &r) ? "ok" : "overflow");
+    printf("4000 * 4000: %s", mul_ok(4000, 4000, &r) ? "ok" : "overflow");
+    printf(" = %d\n", r);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>2e9 + 1e9: overflow
+2e9 - 1e9: ok = 1000000000
+50000 * 50000: overflow
+4000 * 4000: ok = 16000000</pre></figure>
+
+<h2>More surprises from UB</h2>
+<h3>A loop that never ends</h3>
+<figure class="code" data-file="infinite.c" data-check="none"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    for (int i = 1; i > 0; i *= 2) {    // stops when i "becomes negative"?
+        printf("%d\n", i);
+    }
+    return 0;
+}
+</script></figure>
+<p>Without optimisation this usually prints 1, 2, 4 … 1073741824 and stops when the multiplication wraps to a negative number. With <code>-O2</code>, the compiler knows <code>i</code> starts positive and can only be doubled, so (since overflow “cannot happen”) <code>i &gt; 0</code> is always true: the loop may become <b>infinite</b>. Use <code>unsigned</code> or check before doubling.</p>
+
+<h3>A NULL check that vanishes</h3>
+<figure class="code" data-file="null_after.c" data-check="none"><script type="text/x-c">
+int first_value(int *p)
+{
+    int v = *p;            // dereference first...
+    if (p == NULL) {       // ...check later: the compiler may delete this check,
+        return -1;         // because *p above already "proved" p is not NULL
+    }
+    return v;
+}
+</script></figure>
+<p>Exactly this pattern caused a real security hole in the Linux kernel in 2009. Always check a pointer <b>before</b> using it.</p>
+
+<h3>Strict aliasing</h3>
+<p>C assumes that pointers to different types (say <code>int *</code> and <code>float *</code>) do not point to the same memory. Reading an object through a pointer of an incompatible type is UB. To look at the bytes of an object, use <code>unsigned char *</code> (always allowed) or copy with <code>memcpy</code>:</p>
+<figure class="code" data-file="float_bits.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+int main(void)
+{
+    float f = 1.0f;
+    uint32_t bits;
+    // WRONG: bits = *(uint32_t *)&f;   (violates strict aliasing)
+    memcpy(&bits, &f, sizeof bits);      // RIGHT: copy the bytes
+    printf("1.0f is stored as 0x%08X\n", (unsigned)bits);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1.0f is stored as 0x3F800000</pre></figure>
+<p>Compilers turn that <code>memcpy</code> into a single register move, so the correct version costs nothing.</p>
+
+<h2>Staying well defined</h2>
+<ol>
+  <li><b>Turn on warnings</b> (<code>-Wall -Wextra</code>) and treat them as errors.</li>
+  <li><b>Test with sanitizers</b>: <code>-fsanitize=undefined</code> reports signed overflow, bad shifts, misaligned access and more at run time; <code>-fsanitize=address</code> catches memory UB.</li>
+  <li><b>Use unsigned types</b> for bit manipulation and for values that should wrap (hashes, checksums).</li>
+  <li><b>Check before you compute</b>: limits before arithmetic, bounds before indexing, <code>NULL</code> before dereferencing, divisor before dividing.</li>
+  <li><b>One side effect per variable per expression.</b></li>
+  <li><b>Keep pointers inside their object's lifetime and bounds.</b></li>
+  <li><b>Do not reason “it printed the right answer, so it is fine”.</b> UB can hide until the compiler version, the optimisation level or the input changes.</li>
+</ol>
+
+<div class="box desi"><b>Exam corner</b><p>Questions like “What is the output of <code>int i = 5; printf("%d %d", i++, ++i);</code>?” have no correct numeric answer: it is undefined behaviour (unsequenced modifications of <code>i</code>). In an exam, write “undefined behaviour — <code>i</code> is modified twice without a sequence point”; that is the answer that shows real understanding.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Classify as undefined, unspecified or implementation-defined: (a) <code>sizeof(long)</code>; (b) <code>f(g(), h())</code> calling <code>g</code> or <code>h</code> first; (c) <code>int a[3]; a[3] = 0;</code>; (d) <code>-7 &gt;&gt; 1</code>.
+    <details class="ans"><summary>Show answer</summary><p>(a) implementation-defined, (b) unspecified, (c) undefined, (d) implementation-defined.</p></details></li>
+  <li><span class="lvl e">EASY</span> Rewrite <code>if (a + b &gt; INT_MAX)</code> (with <code>int a, b</code> both positive) so it actually works.
+    <details class="ans"><summary>Show answer</summary><p><code>a + b &gt; INT_MAX</code> can never be true without overflow, which is UB. Write <code>if (a &gt; INT_MAX - b)</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Compute the average of two <code>int</code>s without overflow, for any values (e.g. both near <code>INT_MAX</code>).
+    <details class="ans"><summary>Show answer</summary><p>Use a wider type: <code>(int)(((long long)a + b) / 2)</code>. For indexes that are both non-negative, the binary-search form <code>lo + (hi - lo) / 2</code> also avoids overflow.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Compile Figure 18.1's <code>will_overflow</code> with <code>cc -O2 -S</code> and look at the assembly. Then add <code>-fwrapv</code>. What changes, and why is <code>-fwrapv</code> not a fix for portable code?
+    <details class="ans"><summary>Show answer</summary><p>At <code>-O2</code> the function is just “return 0”. <code>-fwrapv</code> tells gcc/clang to define signed overflow as wrapping, so the comparison is compiled. But it is a compiler-specific option: the code is still UB in standard C and breaks under other compilers or settings. Check limits instead.</p></details></li>
+  <li><span class="lvl h">HARD</span> Why can UB make code <b>before</b> the faulty line behave strangely? Use the NULL-check example to explain.
+    <details class="ans"><summary>Show answer</summary><p>The compiler optimises the function as a whole, assuming it never executes UB. Since <code>*p</code> is always executed, it concludes <code>p</code> can never be NULL anywhere in the function and removes the check, even though the check appears “after” the problem. Effects of UB are not limited to the moment it happens.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Implementation-defined: documented choice. Unspecified: any allowed outcome. Undefined: no rules at all.</li>
+    <li>UB exists so compilers can generate fast code by assuming it never happens.</li>
+    <li>Classic UB: signed overflow, out of bounds, NULL/dangling dereference, uninitialised reads, double modification, bad shifts, data races.</li>
+    <li>Optimisers can delete checks that depend on UB; check limits <b>before</b> computing.</li>
+    <li>Warnings + sanitizers + careful habits keep programs well defined.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

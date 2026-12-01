@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Strings · Python, Clearly</title>
+  <meta name="description" content="Chapter 5 of Python, Clearly: string indexing and slicing, immutability, string methods, f-string formatting, splitting and joining, and text-processing problems." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#ffb400;--c2:#ff5a5f">
+  <div class="part">Part II · Working with Data · Chapter 5</div>
+  <h1>Strings</h1>
+  <p>Text is everywhere: names, messages, files, web pages, DNA. Python strings come with slicing and dozens of built-in methods, so text work that takes pages in C takes a line or two here.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>index and slice strings, including negative indexes and steps;</li>
+    <li>understand that strings are immutable;</li>
+    <li>use the most important string methods;</li>
+    <li>split, join and format text, and solve classic string problems.</li>
+  </ul>
+</div>
+
+<h2>Indexing and slicing</h2>
+<p>A string is a sequence of characters. <code>s[i]</code> is one character; negative indexes count from the end. <code>s[start:stop:step]</code> is a <b>slice</b>: from <code>start</code> up to (not including) <code>stop</code>.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="py5a">
+  <title id="py5a">The string SRINAGAR with positive indexes above and negative indexes below</title>
+  <g font-family="monospace" font-weight="800" text-anchor="middle">
+    <g font-size="12" fill="#3776ab"><text x="95" y="30">0</text><text x="160" y="30">1</text><text x="225" y="30">2</text><text x="290" y="30">3</text><text x="355" y="30">4</text><text x="420" y="30">5</text><text x="485" y="30">6</text><text x="550" y="30">7</text></g>
+    <g font-size="22" fill="#fff">
+      <rect x="66" y="40" width="58" height="52" rx="8" fill="#ffb400"/><text x="95" y="75">S</text>
+      <rect x="131" y="40" width="58" height="52" rx="8" fill="#ffb400"/><text x="160" y="75">R</text>
+      <rect x="196" y="40" width="58" height="52" rx="8" fill="#ff5a5f"/><text x="225" y="75">I</text>
+      <rect x="261" y="40" width="58" height="52" rx="8" fill="#ff5a5f"/><text x="290" y="75">N</text>
+      <rect x="326" y="40" width="58" height="52" rx="8" fill="#ff5a5f"/><text x="355" y="75">A</text>
+      <rect x="391" y="40" width="58" height="52" rx="8" fill="#ffb400"/><text x="420" y="75">G</text>
+      <rect x="456" y="40" width="58" height="52" rx="8" fill="#ffb400"/><text x="485" y="75">A</text>
+      <rect x="521" y="40" width="58" height="52" rx="8" fill="#ffb400"/><text x="550" y="75">R</text>
+    </g>
+    <g font-size="12" fill="#ff5a5f"><text x="95" y="112">-8</text><text x="160" y="112">-7</text><text x="225" y="112">-6</text><text x="290" y="112">-5</text><text x="355" y="112">-4</text><text x="420" y="112">-3</text><text x="485" y="112">-2</text><text x="550" y="112">-1</text></g>
+  </g>
+  <g font-family="monospace" font-size="13" class="svg-ink2" fill="#4a5468">
+    <text x="66" y="146">s[2:5]  → "INA"  (red: 2, 3, 4; stop 5 excluded)</text>
+    <text x="66" y="168">s[-3:]  → "GAR"     s[::2] → "SIAA"     s[::-1] → "RAGANIRS"</text>
+  </g>
+</svg>
+<figcaption><b>Figure 5.1</b> Every position has a positive and a negative index. Slices never raise errors for out-of-range bounds; they just stop at the end.</figcaption>
+</figure>
+
+<figure class="code" data-file="slicing.py"><script type="text/x-python">
+s = "SRINAGAR"
+print(s[0], s[-1], len(s))
+print(s[2:5], s[:3], s[5:], s[-3:])
+print(s[::2], s[::-1])
+print("NAG" in s, s.lower(), s.title())
+
+roll = "25BCS042"
+year, branch, number = roll[:2], roll[2:5], int(roll[5:])
+print(year, branch, number)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>S R 8
+INA SRI GAR GAR
+SIAA RAGANIRS
+True srinagar Srinagar
+25 BCS 42</pre></figure>
+
+<h2>Strings are immutable</h2>
+<p>You cannot change a character in place: <code>s[0] = "s"</code> raises <code>TypeError</code>. Every “change” builds a <b>new</b> string: <code>s = "s" + s[1:]</code>. This makes strings safe to share. For building long text piece by piece, collect the pieces in a list and <code>"".join</code> them once at the end; repeated <code>+=</code> on strings can be slow because each step copies.</p>
+
+<h2>The most useful methods</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Method</th><th>Does</th><th>Example → result</th></tr>
+  <tr><td><code>strip()</code>, <code>lstrip()</code>, <code>rstrip()</code></td><td>remove surrounding whitespace</td><td><code>"  hi \n".strip()</code> → <code>"hi"</code></td></tr>
+  <tr><td><code>lower()</code>, <code>upper()</code>, <code>title()</code></td><td>change case</td><td><code>"nit".upper()</code> → <code>"NIT"</code></td></tr>
+  <tr><td><code>split(sep)</code></td><td>break into a list</td><td><code>"a,b,c".split(",")</code> → <code>['a','b','c']</code></td></tr>
+  <tr><td><code>sep.join(list)</code></td><td>glue a list of strings</td><td><code>"-".join(['a','b'])</code> → <code>"a-b"</code></td></tr>
+  <tr><td><code>replace(old, new)</code></td><td>replace every occurrence</td><td><code>"a.b.c".replace(".", "/")</code></td></tr>
+  <tr><td><code>find(sub)</code> / <code>index(sub)</code></td><td>position or −1 / position or error</td><td><code>"hello".find("l")</code> → 2</td></tr>
+  <tr><td><code>count(sub)</code></td><td>number of occurrences</td><td><code>"banana".count("a")</code> → 3</td></tr>
+  <tr><td><code>startswith</code>, <code>endswith</code></td><td>prefix / suffix test</td><td><code>"lab.py".endswith(".py")</code></td></tr>
+  <tr><td><code>isdigit()</code>, <code>isalpha()</code>, <code>isalnum()</code>, <code>isspace()</code></td><td>character tests</td><td><code>"2026".isdigit()</code> → True</td></tr>
+</table></div>
+
+<figure class="code" data-file="text_tools.py"><script type="text/x-python">
+line = "  Ram Mukesh Yadav ,  CSE , 8.6  "
+name, branch, cgpa = [part.strip() for part in line.split(",")]
+print(f"[{name}] [{branch}] [{float(cgpa)}]")
+
+sentence = "the quick brown fox jumps over the lazy dog"
+words = sentence.split()
+print(len(words), "words; longest:", max(words, key=len))
+print(" ".join(w.capitalize() for w in words))
+print("vowels:", sum(ch in "aeiou" for ch in sentence))
+print(sentence.replace("the", "a", 1))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[Ram Mukesh Yadav] [CSE] [8.6]
+9 words; longest: quick
+The Quick Brown Fox Jumps Over The Lazy Dog
+vowels: 11
+a quick brown fox jumps over the lazy dog</pre></figure>
+
+<h2>Characters and Unicode</h2>
+<p>Python strings are <b>Unicode</b>, so Hindi, Urdu, Kashmiri and emoji work out of the box. <code>ord(c)</code> gives a character's code point and <code>chr(n)</code> goes back; this is how the Caesar cipher in the Cyber Lab works.</p>
+<figure class="code" data-file="caesar.py"><script type="text/x-python">
+def caesar(text, shift):
+    out = []
+    for ch in text:
+        if ch.isalpha() and ch.isascii():
+            base = ord("A") if ch.isupper() else ord("a")
+            out.append(chr((ord(ch) - base + shift) % 26 + base))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+secret = caesar("flag{veni_vidi_vici}", 3)
+print(secret, "->", caesar(secret, -3))
+print("नमस्ते", len("नमस्ते"), ord("A"), chr(9731))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>iodj{yhql_ylgl_ylfl} -> flag{veni_vidi_vici}
+नमस्ते 6 65 ☃</pre></figure>
+
+<h2>Classic string problems</h2>
+<figure class="code" data-file="string_problems.py"><script type="text/x-python">
+from collections import Counter
+
+def is_palindrome(s):
+    clean = [c.lower() for c in s if c.isalnum()]
+    return clean == clean[::-1]
+
+def is_anagram(a, b):
+    return Counter(a.replace(" ", "").lower()) == Counter(b.replace(" ", "").lower())
+
+def compress(s):                      # "aaabcc" -> "a3b1c2"
+    if not s:
+        return ""
+    out, run = [], 1
+    for prev, cur in zip(s, s[1:]):
+        if cur == prev:
+            run += 1
+        else:
+            out.append(f"{prev}{run}")
+            run = 1
+    out.append(f"{s[-1]}{run}")
+    return "".join(out)
+
+print(is_palindrome("Never odd or even"), is_palindrome("Srinagar"))
+print(is_anagram("listen", "silent"), is_anagram("Dormitory", "dirty room"))
+print(compress("aaabccddd"))
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>True False
+True True
+a3b1c2d3</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Given <code>email = "ram.yadav@nitsri.ac.in"</code>, print the username and the domain.
+    <details class="ans"><summary>Show answer</summary><p><code>user, domain = email.split("@")</code> → <code>ram.yadav</code> and <code>nitsri.ac.in</code>. (Or <code>email.partition("@")</code>.)</p></details></li>
+  <li><span class="lvl e">EASY</span> What is <code>"Python"[1:4]</code>, <code>"Python"[-2:]</code>, <code>"Python"[::-2]</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>"yth"</code>, <code>"on"</code>, <code>"nhy"</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count how often each word appears in a sentence and print the three most common.
+    <details class="ans"><summary>Show answer</summary><p><code>Counter(sentence.lower().split()).most_common(3)</code> — Chapter 7 explains <code>Counter</code>.</p></details></li>
+  <li><span class="lvl h">HARD</span> Find the length of the longest substring without repeating characters (LeetCode 3) in O(n).
+    <details class="ans"><summary>Show answer</summary><p>Sliding window: keep <code>last_seen</code> of each character and a <code>start</code> index; when a character repeats inside the window, move <code>start</code> to one past its last position. Track <code>max(i - start + 1)</code>. For <code>"abcabcbb"</code> the answer is 3.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>s[i]</code>, negative indexes, and slices <code>s[start:stop:step]</code> (stop excluded); <code>s[::-1]</code> reverses.</li>
+    <li>Strings are immutable: methods return new strings; build big strings with <code>"".join(parts)</code>.</li>
+    <li>Key methods: <code>strip split join replace find count startswith lower upper isdigit</code>.</li>
+    <li>Strings are Unicode; <code>ord</code>/<code>chr</code> convert between characters and numbers.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

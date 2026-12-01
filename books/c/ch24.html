@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>24. Sorting and Searching · C, Clearly</title>
+  <meta name="description" content="Chapter 24 of C, Clearly: Big-O, bubble, selection and insertion sort, merge sort, quicksort, heaps and heap sort, counting sort, stability, qsort, binary search and lower bound, and memoisation." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="24">
+<main class="chapter">
+
+<header class="ch-head" data-num="24" style="--c1:#06a77d;--c2:#2ec4b6">
+  <div class="part">Part IV · Data Structures and Algorithms in C · Chapter 24</div>
+  <h1>Sorting and Searching</h1>
+  <p>Sorted data is easy to search, merge, deduplicate and present. This chapter builds the classic sorting algorithms from the slow-but-simple ones to the fast ones used by real libraries, and measures the difference.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>compare algorithms with Big-O notation;</li>
+    <li>write bubble, selection and insertion sort, and know when they are fine;</li>
+    <li>write merge sort and quicksort, the O(n log n) workhorses;</li>
+    <li>build a heap, use it as a priority queue, and sort with it;</li>
+    <li>use <code>qsort</code>, binary search with its variants, and memoisation.</li>
+  </ul>
+</div>
+
+<h2>Measuring algorithms: Big-O</h2>
+<p><b>Big-O</b> describes how the running time (or memory) <b>grows</b> as the input size n grows, ignoring constant factors. An O(n²) sort does about 100× more work when n grows 10×; an O(n log n) sort does about 13× more.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 280" role="img" aria-labelledby="s24a">
+  <title id="s24a">Growth curves of O(1), O(log n), O(n), O(n log n) and O(n squared)</title>
+  <path d="M60 240 H610 M60 240 V20" stroke="#4a5468" stroke-width="2"/>
+  <text x="610" y="262" text-anchor="end" font-size="12" fill="#7a8396">input size n →</text>
+  <text x="66" y="30" font-size="12" fill="#7a8396">steps</text>
+  <path d="M60 236 H600" stroke="#06a77d" stroke-width="3"/>
+  <path d="M60 238 C120 205 300 192 600 186" stroke="#2ec4b6" stroke-width="3" fill="none"/>
+  <path d="M60 240 L600 130" stroke="#3a86ff" stroke-width="3"/>
+  <path d="M60 240 C200 200 400 120 600 60" stroke="#ff9f1c" stroke-width="3" fill="none"/>
+  <path d="M60 240 C180 235 260 160 330 20" stroke="#ff5a5f" stroke-width="3" fill="none"/>
+  <g font-size="13" font-weight="800">
+    <text x="340" y="28" fill="#ff5a5f">O(n²)</text><text x="540" y="56" fill="#ff9f1c">O(n log n)</text>
+    <text x="560" y="124" fill="#3a86ff">O(n)</text><text x="540" y="180" fill="#2ec4b6">O(log n)</text><text x="560" y="230" fill="#06a77d">O(1)</text>
+  </g>
+</svg>
+<figcaption><b>Figure 24.1</b> For one million items: log n ≈ 20, n log n ≈ 20 million, n² = one trillion.</figcaption>
+</figure>
+
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Big-O</th><th>Name</th><th>Example</th><th>n = 10⁶ (at ~10⁸ simple steps/s)</th></tr>
+  <tr><td>O(1)</td><td>constant</td><td>array index, hash lookup</td><td>instant</td></tr>
+  <tr><td>O(log n)</td><td>logarithmic</td><td>binary search</td><td>instant</td></tr>
+  <tr><td>O(n)</td><td>linear</td><td>linear search, sum</td><td>~0.01 s</td></tr>
+  <tr><td>O(n log n)</td><td>linearithmic</td><td>merge sort, quicksort</td><td>~0.2 s</td></tr>
+  <tr><td>O(n²)</td><td>quadratic</td><td>bubble sort, nested loops</td><td>~3 hours</td></tr>
+  <tr><td>O(2ⁿ)</td><td>exponential</td><td>naive recursive Fibonacci</td><td>never (for large n)</td></tr>
+</table></div>
+
+<h2>Simple sorts: O(n²)</h2>
+<p>These three are short, sort in place, and are perfectly good for small arrays (a few dozen items). Each one counts its comparisons here so you can see the cost.</p>
+<figure class="code" data-file="simple_sorts.c"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+static long comparisons;
+
+static int less(int a, int b) { comparisons++; return a < b; }
+static void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+void bubble_sort(int *a, int n)          // swap neighbours; big values "bubble" to the end
+{
+    for (int pass = 0; pass < n - 1; pass++) {
+        int swapped = 0;
+        for (int i = 0; i < n - 1 - pass; i++) {
+            if (less(a[i + 1], a[i])) { swap(&a[i], &a[i + 1]); swapped = 1; }
+        }
+        if (!swapped) break;             // already sorted: stop early
+    }
+}
+
+void selection_sort(int *a, int n)       // pick the minimum of the rest, put it in place
+{
+    for (int i = 0; i < n - 1; i++) {
+        int min = i;
+        for (int j = i + 1; j < n; j++) if (less(a[j], a[min])) min = j;
+        swap(&a[i], &a[min]);
+    }
+}
+
+void insertion_sort(int *a, int n)       // insert each value into the sorted prefix
+{
+    for (int i = 1; i < n; i++) {
+        int key = a[i], j = i - 1;
+        while (j >= 0 && less(key, a[j])) { a[j + 1] = a[j]; j--; }
+        a[j + 1] = key;
+    }
+}
+
+void run(const char *name, void (*sort)(int *, int), const int *src, int n)
+{
+    int a[16];
+    memcpy(a, src, (size_t)n * sizeof *a);
+    comparisons = 0;
+    sort(a, n);
+    printf("%-10s", name);
+    for (int i = 0; i < n; i++) printf(" %d", a[i]);
+    printf("  (%ld comparisons)\n", comparisons);
+}
+
+int main(void)
+{
+    int data[] = {29, 10, 14, 37, 13, 5, 88, 1};
+    int sorted[] = {1, 5, 10, 13, 14, 29, 37, 88};
+    run("bubble", bubble_sort, data, 8);
+    run("selection", selection_sort, data, 8);
+    run("insertion", insertion_sort, data, 8);
+    printf("already sorted input:\n");
+    run("bubble", bubble_sort, sorted, 8);
+    run("selection", selection_sort, sorted, 8);
+    run("insertion", insertion_sort, sorted, 8);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>bubble     1 5 10 13 14 29 37 88  (28 comparisons)
+selection  1 5 10 13 14 29 37 88  (28 comparisons)
+insertion  1 5 10 13 14 29 37 88  (21 comparisons)
+already sorted input:
+bubble     1 5 10 13 14 29 37 88  (7 comparisons)
+selection  1 5 10 13 14 29 37 88  (28 comparisons)
+insertion  1 5 10 13 14 29 37 88  (7 comparisons)</pre></figure>
+<p>Selection sort always does n(n−1)/2 = 28 comparisons. Insertion sort adapts: on nearly sorted data it is almost linear, which is why real libraries switch to insertion sort for small pieces. (The <code>run</code> helper takes a <b>function pointer</b>, explained in Chapter 26.)</p>
+
+<h2>Merge sort: divide and conquer</h2>
+<p>Split the array into halves, sort each half recursively, then <b>merge</b> the two sorted halves (the two-finger merge from Chapter 7). There are log₂ n levels of splitting and each level does O(n) merging work: <b>O(n log n)</b> always. It needs an extra buffer of n elements, and it is <b>stable</b> (equal items keep their order).</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 290" role="img" aria-labelledby="s24b">
+  <title id="s24b">Merge sort splits 38 27 43 3 9 82 10 down to single items then merges them back in order</title>
+  <g font-family="monospace" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="160" y="10" width="320" height="30" rx="6" fill="#7a8396"/><text x="320" y="30">38 27 43 3 9 82 10</text>
+    <rect x="80" y="60" width="200" height="30" rx="6" fill="#ff9f1c"/><text x="180" y="80">38 27 43 3</text>
+    <rect x="360" y="60" width="200" height="30" rx="6" fill="#ff9f1c"/><text x="460" y="80">9 82 10</text>
+    <rect x="40" y="110" width="110" height="30" rx="6" fill="#ff7a5f"/><text x="95" y="130">38 27</text>
+    <rect x="200" y="110" width="110" height="30" rx="6" fill="#ff7a5f"/><text x="255" y="130">43 3</text>
+    <rect x="340" y="110" width="110" height="30" rx="6" fill="#ff7a5f"/><text x="395" y="130">9 82</text>
+    <rect x="500" y="110" width="80" height="30" rx="6" fill="#ff7a5f"/><text x="540" y="130">10</text>
+    <rect x="40" y="170" width="110" height="30" rx="6" fill="#2ec4b6"/><text x="95" y="190">27 38</text>
+    <rect x="200" y="170" width="110" height="30" rx="6" fill="#2ec4b6"/><text x="255" y="190">3 43</text>
+    <rect x="340" y="170" width="110" height="30" rx="6" fill="#2ec4b6"/><text x="395" y="190">9 82</text>
+    <rect x="500" y="170" width="80" height="30" rx="6" fill="#2ec4b6"/><text x="540" y="190">10</text>
+    <rect x="80" y="220" width="200" height="30" rx="6" fill="#3a86ff"/><text x="180" y="240">3 27 38 43</text>
+    <rect x="360" y="220" width="200" height="30" rx="6" fill="#3a86ff"/><text x="460" y="240">9 10 82</text>
+    <rect x="160" y="262" width="320" height="26" rx="6" fill="#06a77d"/><text x="320" y="280">3 9 10 27 38 43 82</text>
+  </g>
+  <g font-size="12" font-weight="800"><text x="590" y="85" fill="#ff9f1c">split</text><text x="590" y="135" fill="#ff7a5f">split</text><text x="590" y="195" fill="#2ec4b6">merge</text><text x="590" y="245" fill="#3a86ff">merge</text></g>
+</svg>
+<figcaption><b>Figure 24.2</b> Split down to single elements (sorted by definition), then merge pairs of sorted runs back up.</figcaption>
+</figure>
+
+<h2>Quicksort: partition around a pivot</h2>
+<p>Pick a <b>pivot</b>, rearrange the array so smaller elements come before it and larger ones after it (<b>partition</b>), then sort the two sides recursively. No merging is needed and it sorts in place. On average it is O(n log n) and very fast in practice; but a bad pivot every time (for example always the first element of already sorted data) degrades it to O(n²). Choosing the middle element or a random one avoids that in practice.</p>
+<figure class="code" data-file="fast_sorts.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void merge_sort_rec(int *a, int *tmp, int lo, int hi)    // sorts a[lo..hi)
+{
+    if (hi - lo < 2) return;
+    int mid = lo + (hi - lo) / 2;
+    merge_sort_rec(a, tmp, lo, mid);
+    merge_sort_rec(a, tmp, mid, hi);
+    int i = lo, j = mid, k = lo;
+    while (i < mid && j < hi) tmp[k++] = a[j] < a[i] ? a[j++] : a[i++];   // ties take the left: stable
+    while (i < mid) tmp[k++] = a[i++];
+    while (j < hi) tmp[k++] = a[j++];
+    memcpy(a + lo, tmp + lo, (size_t)(hi - lo) * sizeof *a);
+}
+
+void merge_sort(int *a, int n)
+{
+    int *tmp = malloc((size_t)n * sizeof *tmp);
+    if (!tmp) return;
+    merge_sort_rec(a, tmp, 0, n);
+    free(tmp);
+}
+
+void quick_sort(int *a, int lo, int hi)                       // sorts a[lo..hi] inclusive
+{
+    while (lo < hi) {
+        int pivot = a[lo + (hi - lo) / 2], i = lo, j = hi;
+        while (i <= j) {                                       // Hoare-style partition
+            while (a[i] < pivot) i++;
+            while (a[j] > pivot) j--;
+            if (i <= j) { int t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+        }
+        if (j - lo < hi - i) { quick_sort(a, lo, j); lo = i; }   // recurse on the smaller side,
+        else { quick_sort(a, i, hi); hi = j; }                   // loop on the larger: O(log n) stack
+    }
+}
+
+void print(const char *label, const int *a, int n)
+{
+    printf("%-6s", label);
+    for (int i = 0; i < n; i++) printf(" %d", a[i]);
+    printf("\n");
+}
+
+int main(void)
+{
+    int a[] = {38, 27, 43, 3, 9, 82, 10, 27, -5, 0};
+    int b[10];
+    memcpy(b, a, sizeof a);
+    merge_sort(a, 10);
+    quick_sort(b, 0, 9);
+    print("merge", a, 10);
+    print("quick", b, 10);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>merge  -5 0 3 9 10 27 27 38 43 82
+quick  -5 0 3 9 10 27 27 38 43 82</pre></figure>
+
+<h2>Heaps and priority queues</h2>
+<p>A <b>binary heap</b> is a complete binary tree stored in an array, with the <b>heap property</b>: every parent is at least as large as its children (a max-heap). The children of index i are at 2i + 1 and 2i + 2, its parent at (i − 1) / 2, so no pointers are needed. The largest element is always at index 0.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="s24c">
+  <title id="s24c">A max-heap drawn as a tree and stored as an array</title>
+  <g stroke="#4a5468" stroke-width="2"><path d="M170 34 L100 94"/><path d="M170 34 L240 94"/><path d="M100 94 L60 154"/><path d="M100 94 L140 154"/><path d="M240 94 L200 154"/></g>
+  <g font-family="monospace" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">
+    <circle cx="170" cy="34" r="20" fill="#ff5a5f"/><text x="170" y="39">90</text>
+    <circle cx="100" cy="94" r="20" fill="#ff9f1c"/><text x="100" y="99">70</text><circle cx="240" cy="94" r="20" fill="#ff9f1c"/><text x="240" y="99">80</text>
+    <circle cx="60" cy="154" r="20" fill="#2ec4b6"/><text x="60" y="159">20</text><circle cx="140" cy="154" r="20" fill="#2ec4b6"/><text x="140" y="159">60</text><circle cx="200" cy="154" r="20" fill="#2ec4b6"/><text x="200" y="159">30</text>
+    <rect x="330" y="70" width="48" height="40" rx="5" fill="#ff5a5f"/><text x="354" y="96">90</text>
+    <rect x="380" y="70" width="48" height="40" rx="5" fill="#ff9f1c"/><text x="404" y="96">70</text>
+    <rect x="430" y="70" width="48" height="40" rx="5" fill="#ff9f1c"/><text x="454" y="96">80</text>
+    <rect x="480" y="70" width="48" height="40" rx="5" fill="#2ec4b6"/><text x="504" y="96">20</text>
+    <rect x="530" y="70" width="48" height="40" rx="5" fill="#2ec4b6"/><text x="554" y="96">60</text>
+    <rect x="580" y="70" width="48" height="40" rx="5" fill="#2ec4b6"/><text x="604" y="96">30</text>
+  </g>
+  <g font-family="monospace" font-size="11" fill="#7a8396" text-anchor="middle"><text x="354" y="128">0</text><text x="404" y="128">1</text><text x="454" y="128">2</text><text x="504" y="128">3</text><text x="554" y="128">4</text><text x="604" y="128">5</text></g>
+  <text x="330" y="170" font-size="13" class="svg-ink2" fill="#4a5468">children of i: 2i+1, 2i+2    parent of i: (i−1)/2</text>
+  <text x="330" y="194" font-size="13" class="svg-ink2" fill="#4a5468">push: add at the end, sift up · pop: move last to top, sift down</text>
+</svg>
+<figcaption><b>Figure 24.3</b> A heap is a tree in disguise: level by level in one array.</figcaption>
+</figure>
+<p>Insert and remove-max each take O(log n) (one walk up or down the tree), making a heap the standard <b>priority queue</b>: CPU schedulers, Dijkstra's algorithm, event simulations and “top-k” problems all use one. <b>Heap sort</b> builds a heap from the array in O(n), then repeatedly swaps the maximum to the end: O(n log n) in place, with no bad cases.</p>
+<figure class="code" data-file="heap.c"><script type="text/x-c">
+#include <stdio.h>
+
+static void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+static void sift_down(int *h, int n, int i)        // restore the heap below index i
+{
+    for (;;) {
+        int big = i, l = 2 * i + 1, r = 2 * i + 2;
+        if (l < n && h[l] > h[big]) big = l;
+        if (r < n && h[r] > h[big]) big = r;
+        if (big == i) return;
+        swap(&h[i], &h[big]);
+        i = big;
+    }
+}
+
+void heap_sort(int *a, int n)
+{
+    for (int i = n / 2 - 1; i >= 0; i--) sift_down(a, n, i);   // build a max-heap: O(n)
+    for (int end = n - 1; end > 0; end--) {
+        swap(&a[0], &a[end]);                                  // largest goes to the end
+        sift_down(a, end, 0);
+    }
+}
+
+int main(void)
+{
+    int marks[] = {67, 92, 45, 88, 73, 99, 51, 80};
+    int n = 8;
+    heap_sort(marks, n);
+    printf("sorted:");
+    for (int i = 0; i < n; i++) printf(" %d", marks[i]);
+    printf("\ntop 3:  %d %d %d\n", marks[n - 1], marks[n - 2], marks[n - 3]);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sorted: 45 51 67 73 80 88 92 99
+top 3:  99 92 88</pre></figure>
+
+<h2>Counting sort: beating n log n</h2>
+<p>Comparison-based sorts cannot beat O(n log n) in general. But if the keys are small integers (marks 0–100, ages, characters), you can <b>count</b> instead of compare, using the frequency array idea from Chapter 7: O(n + k) for keys in 0 … k−1.</p>
+<figure class="code" data-file="counting_sort.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int marks[] = {72, 45, 99, 72, 13, 88, 45, 72, 100, 0};
+    int n = 10, count[101] = {0};
+    for (int i = 0; i < n; i++) count[marks[i]]++;
+    printf("sorted:");
+    for (int v = 0; v <= 100; v++)
+        for (int c = 0; c < count[v]; c++) printf(" %d", v);
+    printf("\n");
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>sorted: 0 13 45 45 72 72 72 88 99 100</pre></figure>
+
+<h2>Comparing the algorithms</h2>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra memory</th><th>Stable?</th></tr>
+  <tr><td>Bubble</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>yes</td></tr>
+  <tr><td>Selection</td><td>O(n²)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>no</td></tr>
+  <tr><td>Insertion</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>yes</td></tr>
+  <tr><td>Merge</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n)</td><td>yes</td></tr>
+  <tr><td>Quick</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n²)</td><td>O(log n)</td><td>no</td></tr>
+  <tr><td>Heap</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(1)</td><td>no</td></tr>
+  <tr><td>Counting</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)</td><td>O(k)</td><td>yes (in its full form)</td></tr>
+</table></div>
+<p>A <b>stable</b> sort keeps equal elements in their original order. That matters when you sort records by one field after another: sort students by name, then stably by marks, and students with equal marks stay alphabetical.</p>
+
+<h2>The library: qsort</h2>
+<p>In real code, use <code>qsort</code> from <code>&lt;stdlib.h&gt;</code>. It sorts any array, given the number of elements, the element size and a <b>comparison function</b> that returns negative, zero or positive:</p>
+<figure class="code" data-file="qsort_demo.c"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { const char *name; double cgpa; } Student;
+
+int by_int(const void *pa, const void *pb)
+{
+    int a = *(const int *)pa, b = *(const int *)pb;
+    return (a > b) - (a < b);            // NOT a - b: that can overflow
+}
+
+int by_cgpa_desc_then_name(const void *pa, const void *pb)
+{
+    const Student *a = pa, *b = pb;
+    if (a->cgpa != b->cgpa) return a->cgpa < b->cgpa ? 1 : -1;
+    return strcmp(a->name, b->name);
+}
+
+int main(void)
+{
+    int v[] = {5, -2, 9, 0, 3};
+    qsort(v, 5, sizeof v[0], by_int);
+    for (int i = 0; i < 5; i++) printf("%d ", v[i]);
+    printf("\n");
+
+    Student s[] = {{"Zoya", 8.9}, {"Aman", 9.2}, {"Bilal", 8.9}, {"Chirag", 7.5}};
+    qsort(s, 4, sizeof s[0], by_cgpa_desc_then_name);
+    for (int i = 0; i < 4; i++) printf("%-6s %.1f\n", s[i].name, s[i].cgpa);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>-2 0 3 5 9
+Aman   9.2
+Bilal  8.9
+Zoya   8.9
+Chirag 7.5</pre></figure>
+
+<h2>Searching sorted data</h2>
+<p><b>Binary search</b> halves the range each step: O(log n). A billion sorted items need at most 30 comparisons. The most useful variant is <b>lower bound</b>: the first position whose value is ≥ x. It answers “where would x go?”, “how many values are below x?”, and, with upper bound, “how many copies of x are there?”.</p>
+<figure class="code" data-file="lower_bound.c"><script type="text/x-c">
+#include <stdio.h>
+
+int lower_bound(const int *a, int n, int x)    // first index with a[i] >= x, or n
+{
+    int lo = 0, hi = n;                         // answer is in [lo, hi]
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] < x) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+int main(void)
+{
+    int a[] = {10, 20, 20, 20, 35, 50};
+    int n = 6;
+    printf("lower_bound(20) = %d\n", lower_bound(a, n, 20));
+    printf("copies of 20    = %d\n", lower_bound(a, n, 21) - lower_bound(a, n, 20));
+    printf("insert 30 at    = %d\n", lower_bound(a, n, 30));
+    printf("values < 40     = %d\n", lower_bound(a, n, 40));
+    printf("lower_bound(99) = %d (not found -> n)\n", lower_bound(a, n, 99));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>lower_bound(20) = 1
+copies of 20    = 3
+insert 30 at    = 4
+values < 40     = 5
+lower_bound(99) = 6 (not found -> n)</pre></figure>
+
+<h2>Memoisation: remembering answers</h2>
+<p>Chapter 5's naive Fibonacci made millions of calls because it recomputed the same values. <b>Memoisation</b> stores each answer the first time it is computed; later calls just look it up. This is the bridge to <b>dynamic programming</b>, one of the most important algorithm design techniques.</p>
+<figure class="code" data-file="memo.c"><script type="text/x-c">
+#include <stdio.h>
+
+static long long memo[91];
+static int calls;
+
+long long fib(int n)
+{
+    calls++;
+    if (n < 2) return n;
+    if (memo[n] != 0) return memo[n];          // already known
+    return memo[n] = fib(n - 1) + fib(n - 2);
+}
+
+int main(void)
+{
+    long long f = fib(90);
+    printf("fib(90) = %lld using %d calls\n", f, calls);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>fib(90) = 2880067194370816120 using 179 calls</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Show each pass of insertion sort on <code>5 2 4 6 1 3</code>.
+    <details class="ans"><summary>Show answer</summary><p>2 5 4 6 1 3 → 2 4 5 6 1 3 → 2 4 5 6 1 3 → 1 2 4 5 6 3 → 1 2 3 4 5 6.</p></details></li>
+  <li><span class="lvl e">EASY</span> Why is <code>return a - b;</code> a dangerous comparison function for <code>qsort</code> on <code>int</code>s?
+    <details class="ans"><summary>Show answer</summary><p>For values like <code>INT_MIN</code> and 1, <code>a - b</code> overflows (undefined behaviour) and can return the wrong sign. <code>(a &gt; b) - (a &lt; b)</code> never overflows.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Find the k-th largest element of an unsorted array in O(n log k) with a heap.
+    <details class="ans"><summary>Show answer</summary><p>Keep a <b>min</b>-heap of the k largest values seen so far. For each new value larger than the heap's minimum, replace the minimum and sift down. At the end the heap's top is the k-th largest (LeetCode 215).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Use binary search on the answer: find the integer square root of n (the largest r with r² ≤ n) without <code>sqrt</code>.
+    <details class="ans"><summary>Show answer</summary><p>Search r in [0, n]; test <code>mid &lt;= n / mid</code> (to avoid overflow) and keep the last mid that passes. O(log n) steps (LeetCode 69).</p></details></li>
+  <li><span class="lvl h">HARD</span> Count the <b>inversions</b> of an array (pairs i &lt; j with a[i] &gt; a[j]) in O(n log n).
+    <details class="ans"><summary>Show answer</summary><p>Modify merge sort: during a merge, whenever an element from the right half is taken before remaining elements of the left half, it forms an inversion with each of them, so add <code>mid - i</code> to the count. The total over all merges is the inversion count.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Big-O describes growth: O(log n) ≪ O(n) ≪ O(n log n) ≪ O(n²).</li>
+    <li>Bubble/selection/insertion are O(n²); insertion sort is great for small or nearly sorted data.</li>
+    <li>Merge sort (stable, O(n) extra) and quicksort (in place, fast on average) are O(n log n); heap sort has no bad case.</li>
+    <li>Heaps make O(log n) priority queues; counting sort is O(n + k) for small keys; use <code>qsort</code> in real code.</li>
+    <li>Binary search and lower bound find things in O(log n); memoisation turns exponential recursion into linear.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

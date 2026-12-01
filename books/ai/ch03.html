@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3. Neural Networks from Scratch · AI &amp; LLMs, Clearly</title>
+  <meta name="description" content="Chapter 3 of AI and LLMs, Clearly: why one neuron cannot learn XOR, hidden layers and activations, the forward pass and backpropagation, written in plain Python, then the same idea in PyTorch." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="3">
+<main class="chapter">
+
+<header class="ch-head" data-num="3" style="--c1:#8338ec;--c2:#ff5a5f">
+  <div class="part">Part I · How Machines Learn · Chapter 3</div>
+  <h1>Neural Networks from Scratch</h1>
+  <p>One neuron draws one straight line. Some problems need bends. Put neurons in layers, add a non-linear activation between them, and the network can learn shapes no straight line can, while still training with the gradient descent of Chapter 2.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see why a single neuron cannot learn XOR;</li>
+    <li>understand hidden layers and why activations must be non-linear;</li>
+    <li>follow backpropagation, the chain rule applied layer by layer;</li>
+    <li>train a tiny network in pure Python, then see the same thing in PyTorch.</li>
+  </ul>
+</div>
+
+<h2>The XOR problem</h2>
+<p>XOR outputs 1 when exactly one input is 1. Plot the four cases: the 1s sit on one diagonal, the 0s on the other. No single straight line separates them, so a single neuron (Chapter 2) cannot learn XOR.</p>
+<figure class="code" data-file="one_neuron_xor.py"><script type="text/x-python">
+import math
+
+X = [(0, 0), (0, 1), (1, 0), (1, 1)]
+Y = [0, 1, 1, 0]
+w1 = w2 = b = 0.0
+for _ in range(5000):
+    for (a, c), y in zip(X, Y):
+        p = 1 / (1 + math.exp(-(w1 * a + w2 * c + b)))
+        w1 -= 0.5 * (p - y) * a
+        w2 -= 0.5 * (p - y) * c
+        b -= 0.5 * (p - y)
+for (a, c), y in zip(X, Y):
+    p = 1 / (1 + math.exp(-(w1 * a + w2 * c + b)))
+    print((a, c), "->", round(p, 2), "want", y)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>(0, 0) -&gt; 0.57 want 0
+(0, 1) -&gt; 0.5 want 1
+(1, 0) -&gt; 0.43 want 1
+(1, 1) -&gt; 0.36 want 0</pre></figure>
+<p>It stays stuck near 0.5 and puts two of the four cases on the wrong side of 0.5. No setting of three numbers can do better, because no straight line splits the diagonals.</p>
+
+<h2>Layers</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="ai3a">
+  <title id="ai3a">A network with 2 inputs, a hidden layer of 3 tanh neurons, and 1 sigmoid output; every input connects to every hidden neuron</title>
+  <g stroke="#8338ec" stroke-width="1.6" opacity=".6">
+    <path d="M100 80 L300 50"/><path d="M100 80 L300 115"/><path d="M100 80 L300 180"/>
+    <path d="M100 150 L300 50"/><path d="M100 150 L300 115"/><path d="M100 150 L300 180"/>
+    <path d="M300 50 L500 115"/><path d="M300 115 L500 115"/><path d="M300 180 L500 115"/>
+  </g>
+  <g font-family="monospace" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <circle cx="100" cy="80" r="24" fill="#3a86ff"/><text x="100" y="85">x₁</text>
+    <circle cx="100" cy="150" r="24" fill="#3a86ff"/><text x="100" y="155">x₂</text>
+    <circle cx="300" cy="50" r="24" fill="#8338ec"/><text x="300" y="55">h₁</text>
+    <circle cx="300" cy="115" r="24" fill="#8338ec"/><text x="300" y="120">h₂</text>
+    <circle cx="300" cy="180" r="24" fill="#8338ec"/><text x="300" y="185">h₃</text>
+    <circle cx="500" cy="115" r="26" fill="#ff5a5f"/><text x="500" y="120">ŷ</text>
+  </g>
+  <g font-size="12.5" font-weight="800" text-anchor="middle">
+    <text x="100" y="215" fill="#3a86ff">input</text><text x="300" y="222" fill="#8338ec">hidden layer (tanh)</text><text x="500" y="160" fill="#ff5a5f">output (sigmoid)</text>
+  </g>
+</svg>
+<figcaption><b>Figure 3.1</b> A 2-3-1 network: 2×3 + 3 hidden parameters plus 3 + 1 output parameters = 13 numbers to learn.</figcaption>
+</figure>
+<p>Each hidden neuron draws its own line and bends it with <code>tanh</code>; the output neuron combines those bent pieces. Without the non-linear activation, layers would collapse: a line of lines is still a line, however many layers you stack.</p>
+
+<h2>Backpropagation</h2>
+<p>To train, we need the slope of the loss with respect to <i>every</i> weight. The <b>chain rule</b> says slopes multiply along a path: how the loss changes with a hidden weight = (how loss changes with the output) × (how the output changes with that hidden neuron) × (how the hidden neuron changes with its weight). Backpropagation computes these from the output backwards, reusing each product.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 120" role="img" aria-labelledby="ai3b">
+  <title id="ai3b">Forward pass left to right computes predictions; backward pass right to left computes gradients</title>
+  <defs><marker id="ai3m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a86ff"/></marker><marker id="ai3n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5a5f"/></marker></defs>
+  <g font-size="13" font-weight="800" text-anchor="middle" fill="#fff">
+    <rect x="20" y="40" width="90" height="40" rx="10" fill="#3a86ff"/><text x="65" y="65">x</text>
+    <rect x="180" y="40" width="110" height="40" rx="10" fill="#8338ec"/><text x="235" y="65">h = tanh(…)</text>
+    <rect x="360" y="40" width="110" height="40" rx="10" fill="#ff5a5f"/><text x="415" y="65">ŷ = σ(…)</text>
+    <rect x="540" y="40" width="80" height="40" rx="10" fill="#1a2233"/><text x="580" y="65">loss</text>
+  </g>
+  <g stroke-width="2" fill="none"><path d="M112 50 H176" stroke="#3a86ff" marker-end="url(#ai3m)"/><path d="M292 50 H356" stroke="#3a86ff" marker-end="url(#ai3m)"/><path d="M472 50 H536" stroke="#3a86ff" marker-end="url(#ai3m)"/>
+    <path d="M538 72 H474" stroke="#ff5a5f" marker-end="url(#ai3n)"/><path d="M358 72 H294" stroke="#ff5a5f" marker-end="url(#ai3n)"/><path d="M178 72 H114" stroke="#ff5a5f" marker-end="url(#ai3n)"/></g>
+  <g font-size="12" font-weight="700"><text x="20" y="24" fill="#3a86ff">forward: compute predictions →</text><text x="620" y="110" text-anchor="end" fill="#ff5a5f">← backward: ŷ − y, then × w × (1 − h²), …</text></g>
+</svg>
+<figcaption><b>Figure 3.2</b> For tanh, the local slope is 1 − h²; for sigmoid with cross-entropy, the output slope is ŷ − y.</figcaption>
+</figure>
+<figure class="code" data-file="xor_net.py"><script type="text/x-python">
+import math, random
+
+random.seed(7)                     # same "random" start every run
+X = [(0, 0), (0, 1), (1, 0), (1, 1)]
+Y = [0, 1, 1, 0]
+H = 3                              # hidden neurons
+W1 = [[random.uniform(-1, 1) for _ in range(2)] for _ in range(H)]
+b1 = [0.0] * H
+W2 = [random.uniform(-1, 1) for _ in range(H)]
+b2 = 0.0
+lr = 0.5
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+def forward(x):
+    h = [math.tanh(W1[j][0] * x[0] + W1[j][1] * x[1] + b1[j]) for j in range(H)]
+    out = sigmoid(sum(W2[j] * h[j] for j in range(H)) + b2)
+    return h, out
+
+for epoch in range(1, 3001):
+    loss = 0.0
+    for x, y in zip(X, Y):
+        h, p = forward(x)                                   # forward pass
+        loss -= y * math.log(p) + (1 - y) * math.log(1 - p)
+        dz2 = p - y                                         # backward pass starts here
+        for j in range(H):
+            dh = dz2 * W2[j] * (1 - h[j] ** 2)              # chain rule through tanh
+            W2[j] -= lr * dz2 * h[j]
+            W1[j][0] -= lr * dh * x[0]
+            W1[j][1] -= lr * dh * x[1]
+            b1[j] -= lr * dh
+        b2 -= lr * dz2
+    if epoch in (1, 100, 500, 1000, 3000):
+        print(f"epoch {epoch:4}: loss {loss / 4:.4f}")
+
+for x, y in zip(X, Y):
+    print(x, "->", round(forward(x)[1], 3), "want", y)
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>epoch    1: loss 0.9800
+epoch  100: loss 0.0473
+epoch  500: loss 0.0032
+epoch 1000: loss 0.0014
+epoch 3000: loss 0.0004
+(0, 0) -&gt; 0.0 want 0
+(0, 1) -&gt; 0.999 want 1
+(1, 0) -&gt; 1.0 want 1
+(1, 1) -&gt; 0.001 want 0</pre></figure>
+<div class="box note"><b>What you just built</b><p>Forward pass, loss, backward pass, update: that four-step loop is exactly what trains every modern network. GPT-style models do the same thing with billions of weights, matrix operations on GPUs instead of Python loops, and the gradients computed automatically.</p></div>
+
+<h2>The same network in PyTorch</h2>
+<p>In real projects (and in the fast.ai course) you use PyTorch. It stores numbers in <b>tensors</b>, runs on GPUs, and computes every gradient for you with <code>loss.backward()</code>. This is the same 2-3-1 network; install PyTorch to run it (<code>pip install torch</code>), or run it in Kaggle or Colab.</p>
+<figure class="code" data-file="xor_torch.py" data-check="none"><script type="text/x-python">
+import torch
+from torch import nn
+
+torch.manual_seed(0)
+X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]])
+Y = torch.tensor([[0.], [1.], [1.], [0.]])
+
+model = nn.Sequential(nn.Linear(2, 3), nn.Tanh(), nn.Linear(3, 1))   # outputs z; sigmoid is in the loss
+loss_fn = nn.BCEWithLogitsLoss()
+opt = torch.optim.SGD(model.parameters(), lr=0.5)
+
+for epoch in range(3000):
+    loss = loss_fn(model(X), Y)    # forward pass and loss
+    opt.zero_grad()
+    loss.backward()                # backpropagation: every gradient, automatically
+    opt.step()                     # gradient descent update
+
+print(torch.sigmoid(model(X)).round(decimals=3))
+</script></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> In <code>xor_net.py</code>, set <code>H = 1</code>. Can it still learn XOR?
+    <details class="ans"><summary>Show answer</summary><p>No (or only very poorly): one hidden neuron gives the output one bent line, not enough to separate the diagonals. Two or more hidden neurons can.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Replace <code>math.tanh</code> with the identity (<code>h = z</code>, slope 1). What happens, and why?
+    <details class="ans"><summary>Show answer</summary><p>It fails like the single neuron: without a non-linearity the whole network is one linear function of the inputs.</p></details></li>
+  <li><span class="lvl h">HARD</span> Change the random seed to several values. Does training always succeed? What does that tell you?
+    <details class="ans"><summary>Show answer</summary><p>Usually, but some starts converge slower or get stuck. Training is sensitive to initialisation; real libraries use careful initial weight scales, and more hidden units make training more reliable.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>One neuron = one straight boundary; XOR needs a hidden layer.</li>
+    <li>Non-linear activations (tanh, ReLU, sigmoid) are what make depth useful.</li>
+    <li>Backpropagation = chain rule from the loss backwards, giving every weight's gradient.</li>
+    <li>PyTorch does forward pass, <code>loss.backward()</code> and <code>opt.step()</code> for you.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

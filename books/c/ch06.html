@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>6. Input and Output · C, Clearly</title>
+  <meta name="description" content="Chapter 6 of C, Clearly: printf field widths, precision and flags; scanf and its traps; reading lines safely with fgets and strtol; getchar, EOF and stderr." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="6">
+<main class="chapter">
+
+<header class="ch-head" data-num="6" style="--c1:#ff5a5f;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 6</div>
+  <h1>Input and Output</h1>
+  <p>Programs talk to people through text. Learn to print neat tables with <code>printf</code>, read numbers with <code>scanf</code> without falling into its traps, and read whole lines safely.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>control width, alignment, precision and signs in <code>printf</code>;</li>
+    <li>know the right conversion for every type (<code>%zu</code>, <code>%lld</code>, <code>%p</code>, <code>%e</code>…);</li>
+    <li>read input with <code>scanf</code>, check its return value, and understand the input buffer;</li>
+    <li>read lines with <code>fgets</code> and convert them with <code>strtol</code> / <code>strtod</code>;</li>
+    <li>process input character by character until end of file.</li>
+  </ul>
+</div>
+
+<h2>Streams: stdin, stdout, stderr</h2>
+<p>When a C program starts, it already has three open <b>streams</b> of characters:</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Stream</th><th>Normally connected to</th><th>Used by</th></tr>
+  <tr><td><code>stdin</code></td><td>the keyboard</td><td><code>scanf</code>, <code>getchar</code>, <code>fgets(…, stdin)</code></td></tr>
+  <tr><td><code>stdout</code></td><td>the screen</td><td><code>printf</code>, <code>putchar</code>, <code>puts</code></td></tr>
+  <tr><td><code>stderr</code></td><td>the screen too, but kept separate</td><td><code>fprintf(stderr, …)</code> for error messages</td></tr>
+</table></div>
+<p>The shell can <b>redirect</b> them: <code>./marks &lt; input.txt &gt; report.txt</code> reads from a file and writes to another, and the program does not even notice. That is how the Lab and online judges feed your programs test input. Error messages go to <code>stderr</code> so they still appear on screen when <code>stdout</code> goes into a file.</p>
+
+<h2>printf in depth</h2>
+<p>A conversion specification has this shape. Only the <code>%</code> and the final letter are required:</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="p1t">
+  <title id="p1t">Parts of a printf conversion: percent, flags, width, precision, length, conversion letter</title>
+  <g font-family="monospace" font-size="34" font-weight="800" text-anchor="middle">
+    <rect x="40" y="30" width="60" height="64" rx="10" fill="#4a5468"/><text x="70" y="75" fill="#fff">%</text>
+    <rect x="110" y="30" width="80" height="64" rx="10" fill="#ff5a5f"/><text x="150" y="75" fill="#fff">-+0</text>
+    <rect x="200" y="30" width="80" height="64" rx="10" fill="#ff9f1c"/><text x="240" y="75" fill="#fff">10</text>
+    <rect x="290" y="30" width="80" height="64" rx="10" fill="#2ec4b6"/><text x="330" y="75" fill="#fff">.2</text>
+    <rect x="380" y="30" width="80" height="64" rx="10" fill="#3a86ff"/><text x="420" y="75" fill="#fff">l</text>
+    <rect x="470" y="30" width="80" height="64" rx="10" fill="#8338ec"/><text x="510" y="75" fill="#fff">f</text>
+  </g>
+  <g font-size="13" font-weight="800" text-anchor="middle">
+    <text x="70" y="120" fill="#4a5468">start</text>
+    <text x="150" y="120" fill="#ff5a5f">flags</text>
+    <text x="240" y="120" fill="#ff9f1c">width</text>
+    <text x="330" y="120" fill="#2ec4b6">precision</text>
+    <text x="420" y="120" fill="#3a86ff">length</text>
+    <text x="510" y="120" fill="#8338ec">conversion</text>
+  </g>
+  <g font-size="12" text-anchor="middle" fill="#7a8396">
+    <text x="150" y="140">- left align</text><text x="150" y="156">+ always sign</text><text x="150" y="172">0 pad with 0</text>
+    <text x="240" y="140">minimum</text><text x="240" y="156">characters</text>
+    <text x="330" y="140">digits after .</text><text x="330" y="156">or max chars</text><text x="330" y="172">of a string</text>
+    <text x="420" y="140">hh h l ll z</text><text x="420" y="156">(type size)</text>
+    <text x="510" y="140">d u x f e g</text><text x="510" y="156">c s p %</text>
+  </g>
+</svg>
+<figcaption><b>Figure 6.1</b> <code>%-+010.2lf</code> would be legal, though you rarely need every part at once.</figcaption>
+</figure>
+
+<figure class="code" data-file="printf_widths.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    printf("[%d]\n", 42);          // as wide as needed
+    printf("[%6d]\n", 42);         // right-aligned in 6 columns
+    printf("[%-6d]\n", 42);        // left-aligned
+    printf("[%06d]\n", 42);        // zero padded
+    printf("[%+d] [%+d]\n", 42, -42);
+    printf("[%8.3f]\n", 3.14159);  // width 8, 3 decimals
+    printf("[%.0f] [%.1f]\n", 2.5, 2.45);
+    printf("[%e] [%g] [%g]\n", 123456.789, 123456.789, 0.0000123);
+    printf("[%10s] [%-10s] [%.3s]\n", "NIT", "NIT", "Srinagar");
+    printf("[%x] [%X] [%#o]\n", 255, 255, 8);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[42]
+[    42]
+[42    ]
+[000042]
+[+42] [-42]
+[   3.142]
+[2] [2.5]
+[1.234568e+05] [123457] [1.23e-05]
+[       NIT] [NIT       ] [Sri]
+[ff] [FF] [010]</pre></figure>
+
+<div class="box note"><b>Rounding surprises</b><p><code>%.0f</code> of 2.5 printed <code>2</code>: printf rounds halfway cases to the <b>even</b> neighbour. And 2.45 printed as <code>2.5</code> with one decimal, but 2.45 is really stored as 2.4500000000000001776…, so it was not exactly halfway. Chapter 2 explained why.</p></div>
+
+<h3>The right conversion for each type</h3>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Type</th><th>printf</th><th>scanf</th></tr>
+  <tr><td><code>int</code></td><td><code>%d</code></td><td><code>%d</code></td></tr>
+  <tr><td><code>unsigned int</code></td><td><code>%u</code>, <code>%x</code>, <code>%o</code></td><td><code>%u</code></td></tr>
+  <tr><td><code>long</code> / <code>long long</code></td><td><code>%ld</code> / <code>%lld</code></td><td><code>%ld</code> / <code>%lld</code></td></tr>
+  <tr><td><code>size_t</code></td><td><code>%zu</code></td><td><code>%zu</code></td></tr>
+  <tr><td><code>float</code></td><td><code>%f</code> (promoted to double)</td><td><code>%f</code></td></tr>
+  <tr><td><code>double</code></td><td><code>%f</code>, <code>%e</code>, <code>%g</code></td><td><b><code>%lf</code></b></td></tr>
+  <tr><td><code>char</code></td><td><code>%c</code></td><td><code>%c</code> (or <code>" %c"</code>)</td></tr>
+  <tr><td>string (<code>char *</code>)</td><td><code>%s</code></td><td><code>%Ns</code> with a width</td></tr>
+  <tr><td>pointer</td><td><code>%p</code> (cast to <code>void *</code>)</td><td>—</td></tr>
+</table></div>
+<div class="box warn"><b>Watch out: %f vs %lf</b><p>For <code>printf</code>, <code>%f</code> works for both <code>float</code> and <code>double</code>. For <code>scanf</code> it does not: reading a <code>double</code> needs <code>%lf</code>, otherwise the value stored is garbage.</p></div>
+
+<h3>Printing a neat table</h3>
+<figure class="code" data-file="marksheet.c"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    const char *names[] = {"Aditi", "Ram", "Mohammad Faiz", "Zoya"};
+    int marks[] = {91, 78, 85, 64};
+    double cgpa[] = {9.42, 8.1, 8.75, 7.0};
+
+    printf("%-3s %-15s %6s %6s\n", "#", "Name", "Marks", "CGPA");
+    printf("--- --------------- ------ ------\n");
+    for (int i = 0; i < 4; i++) {
+        printf("%-3d %-15s %6d %6.2f\n", i + 1, names[i], marks[i], cgpa[i]);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>#   Name             Marks   CGPA
+--- --------------- ------ ------
+1   Aditi               91   9.42
+2   Ram                 78   8.10
+3   Mohammad Faiz       85   8.75
+4   Zoya                64   7.00</pre></figure>
+<p>Text columns are usually left-aligned (<code>%-15s</code>) and number columns right-aligned (<code>%6d</code>), so the digits line up. Use the same widths in the header and the rows.</p>
+
+<h2>Reading with scanf</h2>
+<p><code>scanf</code> reads from <code>stdin</code> according to a format, converts the text, and <b>stores the results at the addresses you give it</b>. That is why every variable is passed with <code>&amp;</code> (the “address of” operator, explained in Chapter 9). Strings are the exception, because an array name already is an address.</p>
+
+<figure class="code" data-file="read_two.c" data-stdin="21 3.5\n"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int age;
+    double height;
+
+    printf("Enter age and height: ");
+    int got = scanf("%d %lf", &age, &height);
+    if (got != 2) {
+        printf("\nplease type a whole number and a decimal number\n");
+        return 1;
+    }
+    printf("\nage %d, height %.1f\n", age, height);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Enter age and height:
+age 21, height 3.5</pre></figure>
+<p>(The input <code>21 3.5</code> was typed by the user, so it does not appear in the program's output. The Lab's <b>stdin</b> box plays the role of the keyboard.)</p>
+
+<div class="box danger"><b>Danger: always check the return value</b><p><code>scanf</code> returns <b>how many</b> items it successfully converted, or <code>EOF</code> if input ended. If the user types <code>abc</code> where a number was expected, it returns 0, leaves the variable unchanged (possibly uninitialised!) and leaves <code>abc</code> waiting in the input. Programs that ignore the return value then print garbage or loop forever.</p></div>
+
+<h3>The input buffer</h3>
+<p>What you type does not go straight into your variables. It waits in an <b>input buffer</b>, and each <code>scanf</code> takes only what its format needs, leaving the rest, including the <b>newline</b> from <kbd>Enter</kbd>, for the next read.</p>
+
+<figure class="dia">
+<svg viewBox="0 0 640 230" role="img" aria-labelledby="p2t">
+  <title id="p2t">The input buffer after typing 42 and Enter: scanf %d takes 42 and leaves the newline</title>
+  <g font-family="monospace" font-size="20" font-weight="800" text-anchor="middle">
+    <rect x="60" y="30" width="50" height="50" rx="8" fill="#3a86ff"/><text x="85" y="63" fill="#fff">4</text>
+    <rect x="114" y="30" width="50" height="50" rx="8" fill="#3a86ff"/><text x="139" y="63" fill="#fff">2</text>
+    <rect x="168" y="30" width="50" height="50" rx="8" fill="#ff5a5f"/><text x="193" y="63" fill="#fff" font-size="16">\n</text>
+    <rect x="222" y="30" width="50" height="50" rx="8" fill="#e9e4d8"/><rect x="276" y="30" width="50" height="50" rx="8" fill="#e9e4d8"/>
+  </g>
+  <text x="20" y="60" font-size="13" font-weight="700" fill="#4a5468" class="svg-ink2">buffer</text>
+  <path d="M60 92 h104" stroke="#3a86ff" stroke-width="4"/>
+  <text x="112" y="112" text-anchor="middle" font-size="13" font-weight="800" fill="#3a86ff">scanf("%d") takes these</text>
+  <path d="M168 128 h50" stroke="#ff5a5f" stroke-width="4"/>
+  <text x="193" y="148" text-anchor="middle" font-size="13" font-weight="800" fill="#ff5a5f">left behind!</text>
+  <g font-size="13.5" fill="#4a5468" class="svg-ink2">
+    <text x="360" y="44">A following scanf("%c") reads that '\n'</text>
+    <text x="360" y="64">immediately, without waiting for you.</text>
+    <text x="360" y="100" font-weight="800" fill="#06a77d">Fix: scanf(" %c") — the space in the</text>
+    <text x="360" y="120" font-weight="800" fill="#06a77d">format skips any whitespace first.</text>
+    <text x="360" y="156">%d, %lf and %s skip leading whitespace</text>
+    <text x="360" y="176">by themselves. %c and %[ do not.</text>
+  </g>
+  <text x="320" y="216" text-anchor="middle" font-size="12" fill="#7a8396">The leftover newline is behind the famous “scanf skips my input” bug.</text>
+</svg>
+<figcaption><b>Figure 6.2</b> scanf leaves unread characters in the buffer for the next call.</figcaption>
+</figure>
+
+<figure class="code" data-file="char_after_number.c" data-stdin="3\ny\n"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int qty;
+    char confirm;
+
+    if (scanf("%d", &qty) != 1) {
+        return 1;
+    }
+    if (scanf(" %c", &confirm) != 1) {     // note the space before %c
+        return 1;
+    }
+    printf("qty=%d confirm=%c\n", qty, confirm);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>qty=3 confirm=y</pre></figure>
+
+<h3>Reading until the input ends</h3>
+<p>A loop that reads while <code>scanf</code> succeeds processes any amount of input. On a keyboard, end the input with <kbd>Ctrl</kbd>+<kbd>D</kbd> (Linux/macOS) or <kbd>Ctrl</kbd>+<kbd>Z</kbd> then <kbd>Enter</kbd> (Windows).</p>
+<figure class="code" data-file="stats.c" data-stdin="72 88 95 61 79\n"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int x, count = 0;
+    long long sum = 0;
+    int lo = 0, hi = 0;
+
+    while (scanf("%d", &x) == 1) {
+        if (count == 0 || x < lo) lo = x;
+        if (count == 0 || x > hi) hi = x;
+        sum += x;
+        count++;
+    }
+    if (count == 0) {
+        printf("no numbers\n");
+        return 0;
+    }
+    printf("count %d, min %d, max %d, average %.2f\n", count, lo, hi, (double)sum / count);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>count 5, min 61, max 95, average 79.00</pre></figure>
+
+<h2>Reading lines safely: fgets</h2>
+<p><code>scanf("%s", name)</code> stops at the first space and, worse, has no idea how big <code>name</code> is: a long input writes past the end of the array (a <b>buffer overflow</b>, Chapter 28). Prefer reading a whole line with <code>fgets</code>, which never writes more than the size you give it:</p>
+<figure class="code" data-file="read_line.c" data-stdin="Ram Mukesh Yadav\n"><script type="text/x-c">
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    char name[40];
+
+    printf("Full name: ");
+    if (fgets(name, sizeof name, stdin) == NULL) {
+        return 1;                              // input ended
+    }
+    name[strcspn(name, "\n")] = '\0';          // cut off the newline, if any
+    printf("\nHello, %s! Your name has %zu characters.\n", name, strlen(name));
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Full name:
+Hello, Ram Mukesh Yadav! Your name has 16 characters.</pre></figure>
+<ul>
+  <li><code>fgets(buf, size, stdin)</code> reads at most <code>size − 1</code> characters, stops after a newline, and always adds the terminating <code>'\0'</code>.</li>
+  <li>It keeps the <code>'\n'</code>. <code>strcspn(name, "\n")</code> finds its position (or the end), and we overwrite it with <code>'\0'</code>.</li>
+  <li>It returns <code>NULL</code> at end of input or on error.</li>
+</ul>
+
+<h3>Line first, then convert</h3>
+<p>The most robust pattern for numbers: read a line with <code>fgets</code>, then convert with <code>strtol</code> (integers) or <code>strtod</code> (doubles). They tell you <b>where conversion stopped</b>, so you can reject input like <code>12abc</code>, and they report overflow.</p>
+<figure class="code" data-file="safe_int.c" data-stdin="abc\n12abc\n99999999999\n250\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <limits.h>
+#include <ctype.h>
+#include <stdbool.h>
+
+// Parse a whole line as an int. Returns false if it is not a clean integer.
+bool parse_int(const char *line, int *out)
+{
+    char *end;
+    errno = 0;
+    long v = strtol(line, &end, 10);
+    if (end == line) return false;                       // no digits at all
+    while (isspace((unsigned char)*end)) end++;          // allow trailing spaces / newline
+    if (*end != '\0') return false;                      // junk after the number
+    if (errno == ERANGE || v < INT_MIN || v > INT_MAX) return false;
+    *out = (int)v;
+    return true;
+}
+
+int main(void)
+{
+    char line[100];
+    int marks;
+    while (true) {
+        printf("marks: ");
+        if (fgets(line, sizeof line, stdin) == NULL) {
+            printf("\nno valid input\n");
+            return 1;
+        }
+        if (parse_int(line, &marks)) {
+            break;
+        }
+        printf("not a valid whole number, try again\n");
+    }
+    printf("got %d\n", marks);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>marks: not a valid whole number, try again
+marks: not a valid whole number, try again
+marks: not a valid whole number, try again
+marks: got 250</pre></figure>
+<div class="box tip"><b>Good habit</b><p>For anything a real user types, use <code>fgets</code> + <code>strtol</code>/<code>strtod</code>. Keep <code>scanf</code> for quick experiments and for trusted, well-formed input such as competitive-programming test files. Avoid <code>atoi</code>: it cannot report errors (<code>atoi("abc")</code> is simply 0).</p></div>
+
+<h2>One character at a time</h2>
+<p><code>getchar()</code> reads one character and returns it as an <code>int</code>, or the special value <code>EOF</code> (usually −1) when input ends. The return type is <code>int</code>, not <code>char</code>, precisely so that <code>EOF</code> can be told apart from every real character. <code>putchar(c)</code> writes one character.</p>
+<figure class="code" data-file="wc.c" data-stdin="C is fun.\nC is fast.\nI love C!\n"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+#include <stdbool.h>
+
+int main(void)
+{
+    int c;                                   // int, not char!
+    long chars = 0, words = 0, lines = 0;
+    bool in_word = false;
+
+    while ((c = getchar()) != EOF) {
+        chars++;
+        if (c == '\n') {
+            lines++;
+        }
+        if (isspace(c)) {
+            in_word = false;
+        } else if (!in_word) {
+            in_word = true;
+            words++;
+        }
+    }
+    printf("%ld lines, %ld words, %ld characters\n", lines, words, chars);
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>3 lines, 9 words, 31 characters</pre></figure>
+<p>This is a tiny version of the Unix <code>wc</code> command. The expression <code>(c = getchar()) != EOF</code> assigns and tests in one go; the parentheses are essential because <code>!=</code> binds tighter than <code>=</code>.</p>
+
+<h3>A filter: upper-casing its input</h3>
+<figure class="code" data-file="upper.c" data-stdin="hello, nit srinagar 2026\n"><script type="text/x-c">
+#include <stdio.h>
+#include <ctype.h>
+
+int main(void)
+{
+    int c;
+    while ((c = getchar()) != EOF) {
+        putchar(toupper(c));
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>HELLO, NIT SRINAGAR 2026</pre></figure>
+
+<h2>Error messages and exit codes</h2>
+<p>Write problems to <code>stderr</code> and return a non-zero exit code, so scripts (and you) can tell that something failed:</p>
+<figure class="code" data-file="errors_to_stderr.c" data-stdin="0\n"><script type="text/x-c">
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    int n;
+    if (scanf("%d", &n) != 1) {
+        fprintf(stderr, "error: expected a number\n");
+        return EXIT_FAILURE;
+    }
+    if (n == 0) {
+        fprintf(stderr, "error: cannot divide by zero\n");
+        return EXIT_FAILURE;
+    }
+    printf("100 / %d = %d\n", n, 100 / n);
+    return EXIT_SUCCESS;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre></pre></figure>
+<p>With input <code>0</code>, nothing reaches <code>stdout</code>; the message goes to <code>stderr</code> (the Lab shows it in yellow) and the exit code is 1. <code>EXIT_SUCCESS</code> and <code>EXIT_FAILURE</code> come from <code>&lt;stdlib.h&gt;</code>.</p>
+
+<div class="box note"><b>Buffering</b><p><code>stdout</code> is usually <b>line-buffered</b> on a terminal: text is collected and actually written when a <code>'\n'</code> arrives, when the buffer fills, or when you read input. That is why a prompt without <code>\n</code> sometimes appears late. <code>fflush(stdout);</code> forces it out. <code>stderr</code> is unbuffered, so errors appear at once. (Never call <code>fflush(stdin)</code>: it is undefined behaviour.)</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print the number 7 as <code>007</code>, as <code>+7</code>, and right-aligned in 5 columns between brackets.
+    <details class="ans"><summary>Show answer</summary><p><code>printf("%03d %+d [%5d]\n", 7, 7, 7);</code> prints <code>007 +7 [    7]</code>.</p></details></li>
+  <li><span class="lvl e">EASY</span> Which is wrong, and why? <code>double d; scanf("%f", &amp;d);</code> and <code>int n; scanf("%d", n);</code>
+    <details class="ans"><summary>Show answer</summary><p>Both. A <code>double</code> needs <code>%lf</code> in <code>scanf</code>; and <code>scanf</code> needs the address <code>&amp;n</code>, not the value <code>n</code> (passing the value makes it write to a random address).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Read numbers until end of input and print each one with its square and cube in a neat right-aligned table.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="powers_table.c" data-stdin="2 5 12\n"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    long long x;
+    printf("%5s %8s %10s\n", "n", "n^2", "n^3");
+    while (scanf("%lld", &x) == 1) {
+        printf("%5lld %8lld %10lld\n", x, x * x, x * x * x);
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>    n      n^2        n^3
+    2        4          8
+    5       25        125
+   12      144       1728</pre></figure></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write a program that reads text and prints it with every run of spaces squeezed to a single space.
+    <details class="ans"><summary>Show answer</summary>
+      <figure class="code" data-file="squeeze.c" data-stdin="too    many     spaces   here\n"><script type="text/x-c">
+#include <stdio.h>
+
+int main(void)
+{
+    int c, prev = 0;
+    while ((c = getchar()) != EOF) {
+        if (!(c == ' ' && prev == ' ')) {
+            putchar(c);
+        }
+        prev = c;
+    }
+    return 0;
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>too many spaces here</pre></figure></details></li>
+  <li><span class="lvl h">HARD</span> Extend <code>parse_int</code> into <code>parse_double</code> using <code>strtod</code>, and use it to read a temperature such as <code>36.6</code> while rejecting <code>36,6</code> and <code>hot</code>.
+    <details class="ans"><summary>Show answer</summary><p>Same structure: <code>double v = strtod(line, &amp;end);</code>, reject when <code>end == line</code>, skip trailing whitespace, reject if <code>*end != '\0'</code>, and check <code>errno == ERANGE</code>. With <code>36,6</code> conversion stops at the comma, so the junk check rejects it.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Every program has <code>stdin</code>, <code>stdout</code> and <code>stderr</code>; the shell can redirect them.</li>
+    <li><code>printf</code>: <code>%[flags][width][.precision][length]conversion</code>. Match the conversion to the type (<code>%zu</code>, <code>%lld</code>, <code>%lf</code> in scanf).</li>
+    <li><code>scanf</code> needs addresses, returns the number of items read, and leaves leftovers (like <code>'\n'</code>) in the buffer: use <code>" %c"</code>.</li>
+    <li>For real user input: <code>fgets</code> a line, then <code>strtol</code>/<code>strtod</code> with error checks.</li>
+    <li><code>getchar</code> returns an <code>int</code> so it can signal <code>EOF</code>. Errors go to <code>stderr</code> with a non-zero exit code.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

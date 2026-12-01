@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>8. C++ for Competitive Programming · C++, Clearly</title>
+  <meta name="description" content="Chapter 8 of C++, Clearly: a contest template, fast input and output, reading constraints, prefix sums, BFS on a grid, Dijkstra with a priority queue and classic dynamic programming." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="8">
+<main class="chapter">
+
+<header class="ch-head" data-num="8" style="--c1:#8338ec;--c2:#00599c">
+  <div class="part">Part II · Modern C++ · Chapter 8</div>
+  <h1>C++ for Competitive Programming</h1>
+  <p>On Codeforces, CodeChef and LeetCode, most top solutions are in C++: it is fast and the STL hands you every data structure. This chapter is your contest kit: a template, the constraint-to-complexity table, and four classic solutions.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>set up a contest template with fast I/O;</li>
+    <li>pick an algorithm from the input limits;</li>
+    <li>solve range-sum queries, grid shortest paths and weighted shortest paths;</li>
+    <li>write two classic dynamic programming solutions.</li>
+  </ul>
+</div>
+
+<h2>A contest template</h2>
+<figure class="code" data-file="template.cpp" data-check="none"><script type="text/x-cpp">
+#include <bits/stdc++.h>          // GCC only: includes the whole standard library
+using namespace std;
+using ll = long long;
+
+void solve() {
+    int n;
+    cin >> n;
+    vector<ll> a(n);
+    for (auto& x : a) cin >> x;
+    cout << accumulate(a.begin(), a.end(), 0LL) << '\n';
+}
+
+int main() {
+    ios::sync_with_stdio(false);   // stop syncing with C stdio: much faster cin/cout
+    cin.tie(nullptr);              // don't flush cout before every cin
+    int t = 1;
+    cin >> t;                      // many problems have t test cases
+    while (t--) solve();
+}
+</script></figure>
+<div class="box warn"><b>Watch out: contest-only habits</b><p><code>&lt;bits/stdc++.h&gt;</code> works with GCC (what judges use) but not with Clang on macOS or MSVC, and <code>using namespace std</code> is fine in a contest file but not in real projects (Chapter 1). Use <code>long long</code> whenever values can pass about 2·10⁹, and <code>'\n'</code>, never <code>endl</code>, in loops.</p></div>
+
+<h2>From constraints to complexity</h2>
+<p>A judge runs roughly 10⁸ simple operations per second. Read the limit on <i>n</i> first; it tells you which complexity the intended solution has.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>n up to</th><th>Target</th><th>Typical ideas</th></tr>
+  <tr><td>10–12</td><td>O(n!)</td><td>try all permutations (<code>next_permutation</code>)</td></tr>
+  <tr><td>20–25</td><td>O(2ⁿ)</td><td>subsets, bitmasks, backtracking</td></tr>
+  <tr><td>500</td><td>O(n³)</td><td>Floyd–Warshall, interval DP</td></tr>
+  <tr><td>5000</td><td>O(n²)</td><td>two nested loops, 2-D DP</td></tr>
+  <tr><td>10⁵–10⁶</td><td>O(n log n)</td><td>sorting, binary search, heaps, <code>set</code>/<code>map</code></td></tr>
+  <tr><td>10⁸ or more</td><td>O(n) or O(log n)</td><td>math formulas, two pointers, fast exponentiation</td></tr>
+</table></div>
+
+<h2>Prefix sums: range queries in O(1)</h2>
+<figure class="code" data-file="prefix.cpp" data-stdin="5 3\n1 2 3 4 5\n1 3\n2 5\n4 4\n"><script type="text/x-cpp">
+#include <iostream>
+#include <vector>
+using namespace std;
+using ll = long long;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n, q;
+    cin >> n >> q;
+    vector<ll> pre(n + 1, 0);                    // pre[i] = a[1] + ... + a[i]
+    for (int i = 1; i <= n; ++i) { ll x; cin >> x; pre[i] = pre[i - 1] + x; }
+    while (q--) {
+        int l, r;
+        cin >> l >> r;
+        cout << pre[r] - pre[l - 1] << '\n';    // sum of a[l..r]
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>6
+14
+4</pre></figure>
+
+<h2>BFS: shortest path on a grid</h2>
+<p>When every move costs the same, breadth-first search finds the shortest path: it explores cells in order of distance, using a queue (<i>C, Clearly</i> Chapter 27).</p>
+<figure class="dia">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="cp8a">
+  <title id="cp8a">A 4 by 5 grid with walls; BFS distances spread from S and reach E at distance 7</title>
+  <g font-family="monospace" font-size="14" font-weight="800" text-anchor="middle">
+    <g fill="#2ec4b6">
+      <rect x="20" y="10" width="40" height="40" rx="6"/><rect x="62" y="10" width="40" height="40" rx="6"/><rect x="104" y="10" width="40" height="40" rx="6"/><rect x="188" y="10" width="40" height="40" rx="6" opacity=".35"/>
+      <rect x="20" y="52" width="40" height="40" rx="6" opacity=".35"/><rect x="104" y="52" width="40" height="40" rx="6"/><rect x="146" y="52" width="40" height="40" rx="6"/><rect x="188" y="52" width="40" height="40" rx="6"/>
+      <rect x="20" y="94" width="40" height="40" rx="6" opacity=".35"/><rect x="104" y="94" width="40" height="40" rx="6" opacity=".35"/><rect x="188" y="94" width="40" height="40" rx="6"/>
+      <rect x="20" y="136" width="40" height="40" rx="6" opacity=".35"/><rect x="62" y="136" width="40" height="40" rx="6" opacity=".35"/><rect x="104" y="136" width="40" height="40" rx="6" opacity=".35"/><rect x="188" y="136" width="40" height="40" rx="6"/>
+    </g>
+    <g fill="#1a2233"><rect x="146" y="10" width="40" height="40" rx="6"/><rect x="62" y="52" width="40" height="40" rx="6"/><rect x="62" y="94" width="40" height="40" rx="6"/><rect x="146" y="94" width="40" height="40" rx="6"/><rect x="146" y="136" width="40" height="40" rx="6"/></g>
+    <g fill="#fff"><text x="40" y="36">S</text><text x="82" y="36">1</text><text x="124" y="36">2</text><text x="124" y="78">3</text><text x="166" y="78">4</text><text x="208" y="78">5</text><text x="208" y="120">6</text><text x="208" y="162">E</text><text x="208" y="36">6</text></g>
+  </g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468">
+    <text x="260" y="40">Dark cells are walls (#).</text>
+    <text x="260" y="62">Numbers are BFS distances from S on the shortest path.</text>
+    <text x="260" y="84">E is reached at distance 7.</text>
+    <text x="260" y="118">Each cell enters the queue once: O(rows × cols).</text>
+  </g>
+</svg>
+<figcaption><b>Figure 8.1</b> BFS visits cells in waves of equal distance from the start.</figcaption>
+</figure>
+<figure class="code" data-file="bfs.cpp" data-stdin="4 5\nS..#.\n.#...\n.#.#.\n...#E\n"><script type="text/x-cpp">
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int R, C;
+    cin >> R >> C;
+    vector<string> g(R);
+    for (auto& row : g) cin >> row;
+    vector<vector<int>> dist(R, vector<int>(C, -1));
+    queue<pair<int, int>> q;
+    for (int r = 0; r < R; ++r)
+        for (int c = 0; c < C; ++c)
+            if (g[r][c] == 'S') { dist[r][c] = 0; q.push({r, c}); }
+
+    const int dr[] = {1, -1, 0, 0}, dc[] = {0, 0, 1, -1};
+    while (!q.empty()) {
+        auto [r, c] = q.front();
+        q.pop();
+        if (g[r][c] == 'E') { cout << "shortest path: " << dist[r][c] << " steps\n"; return 0; }
+        for (int k = 0; k < 4; ++k) {
+            int nr = r + dr[k], nc = c + dc[k];
+            if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;
+            if (g[nr][nc] == '#' || dist[nr][nc] != -1) continue;
+            dist[nr][nc] = dist[r][c] + 1;
+            q.push({nr, nc});
+        }
+    }
+    cout << "no path\n";
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>shortest path: 7 steps</pre></figure>
+
+<h2>Dijkstra: shortest paths with weights</h2>
+<figure class="code" data-file="dijkstra.cpp" data-stdin="5 6\n1 2 4\n1 3 1\n3 2 2\n2 4 5\n3 4 8\n4 5 3\n"><script type="text/x-cpp">
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <queue>
+#include <vector>
+using namespace std;
+using ll = long long;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<pair<int, ll>>> adj(n + 1);          // adj[u] = {(v, weight), ...}
+    for (int i = 0; i < m; ++i) {
+        int u, v; ll w;
+        cin >> u >> v >> w;
+        adj[u].push_back({v, w});
+        adj[v].push_back({u, w});                      // undirected
+    }
+    const ll INF = numeric_limits<ll>::max();
+    vector<ll> dist(n + 1, INF);
+    priority_queue<pair<ll, int>, vector<pair<ll, int>>, greater<>> pq;   // min-heap of (dist, node)
+    dist[1] = 0;
+    pq.push({0, 1});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top();
+        pq.pop();
+        if (d > dist[u]) continue;                     // an outdated entry: skip it
+        for (auto [v, w] : adj[u])
+            if (dist[u] + w < dist[v]) {
+                dist[v] = dist[u] + w;
+                pq.push({dist[v], v});
+            }
+    }
+    for (int v = 1; v <= n; ++v) cout << dist[v] << (v == n ? '\n' : ' ');
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>0 3 1 8 11</pre></figure>
+<p>Node 2 is reached more cheaply through 3 (1 + 2 = 3) than directly (4). Complexity: O((n + m) log n).</p>
+
+<h2>Dynamic programming classics</h2>
+<figure class="code" data-file="dp.cpp"><script type="text/x-cpp">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int lis_length(const vector<int>& a) {            // longest strictly increasing subsequence, O(n log n)
+    vector<int> tails;                            // tails[k] = smallest tail of an increasing run of length k+1
+    for (int x : a) {
+        auto it = lower_bound(tails.begin(), tails.end(), x);
+        if (it == tails.end()) tails.push_back(x);
+        else *it = x;
+    }
+    return (int)tails.size();
+}
+
+int min_coins(const vector<int>& coins, int amount) {   // fewest coins to make amount, O(amount * coins)
+    const int INF = 1e9;
+    vector<int> dp(amount + 1, INF);
+    dp[0] = 0;
+    for (int s = 1; s <= amount; ++s)
+        for (int c : coins)
+            if (c <= s && dp[s - c] + 1 < dp[s]) dp[s] = dp[s - c] + 1;
+    return dp[amount] >= INF ? -1 : dp[amount];
+}
+
+int main() {
+    cout << lis_length({10, 9, 2, 5, 3, 7, 101, 18}) << '\n';
+    cout << min_coins({1, 2, 5}, 11) << ' ' << min_coins({2}, 3) << ' ' << min_coins({1, 5, 10, 20}, 47) << '\n';
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>4
+3 -1 5</pre></figure>
+<div class="box tip"><b>Where to practise</b><p>Do problems in rating order on <a href="https://codeforces.com/problemset" target="_blank" rel="noopener">Codeforces</a> (800 → 1600), follow the free <a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a> topic by topic, and read the free <a href="https://usaco.guide/" target="_blank" rel="noopener">USACO Guide</a> for explanations. Upsolve every contest problem you could not finish.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Given n numbers, print how many distinct values there are, in O(n log n).
+    <details class="ans"><summary>Show answer</summary><p>Sort, then <code>unique</code> and take the new size; or insert into a <code>set</code> and print its size.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Count the number of islands (connected groups of <code>'1'</code>) in a grid.
+    <details class="ans"><summary>Show answer</summary><p>For each unvisited <code>'1'</code>, increment the count and BFS/DFS from it marking all connected land as visited. O(rows × cols).</p></details></li>
+  <li><span class="lvl h">HARD</span> 0/1 knapsack: n items with weight and value, capacity W ≤ 10⁵. Maximum value?
+    <details class="ans"><summary>Show answer</summary><p><code>dp[w]</code> = best value with capacity w; for each item, loop <code>w</code> from W down to its weight: <code>dp[w] = max(dp[w], dp[w - wt] + val)</code>. Going downward uses each item at most once. O(n·W).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>Template: fast I/O (<code>sync_with_stdio(false)</code>, <code>cin.tie(nullptr)</code>), <code>long long</code>, <code>'\n'</code>.</li>
+    <li>Read the limits first: they tell you the intended complexity.</li>
+    <li>Prefix sums for range sums; BFS for unweighted and Dijkstra for weighted shortest paths.</li>
+    <li>DP: define the state, the transition and the base case; LIS and coin change are the classics.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

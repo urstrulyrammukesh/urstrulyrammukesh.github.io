@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1. Hello, JavaScript · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 1 of JavaScript, Clearly: where JavaScript runs, engines and runtimes, console.log, running code in the Lab, the browser console and Node, comments, semicolons and reading errors." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="1">
+<main class="chapter">
+
+<header class="ch-head" data-num="1" style="--c1:#e0b800;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 1</div>
+  <h1>Hello, JavaScript</h1>
+  <p>JavaScript is the language every web browser understands. It started as a small scripting language in 1995 and now runs websites, servers, mobile and desktop apps, and the very Lab on this portfolio.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>see where JavaScript runs: browsers, Node.js and other runtimes;</li>
+    <li>print with <code>console.log</code> and run code in the Lab, the browser console and Node;</li>
+    <li>write statements, comments and understand semicolons;</li>
+    <li>read JavaScript errors.</li>
+  </ul>
+</div>
+
+<h2>Where JavaScript runs</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 220" role="img" aria-labelledby="js1a">
+  <title id="js1a">The same JavaScript engine core is embedded in browsers, Node.js and other runtimes, each adding its own APIs</title>
+  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="20" y="20" width="180" height="120" rx="14" fill="#3a86ff"/><text x="110" y="46">Browser</text>
+    <rect x="230" y="20" width="180" height="120" rx="14" fill="#06a77d"/><text x="320" y="46">Node.js / Deno / Bun</text>
+    <rect x="440" y="20" width="180" height="120" rx="14" fill="#8338ec"/><text x="530" y="46">Elsewhere</text>
+  </g>
+  <g font-size="11.5" fill="#fff" text-anchor="middle">
+    <text x="110" y="70">document, window, fetch</text><text x="110" y="88">events, localStorage</text>
+    <text x="320" y="70">files (fs), servers (http)</text><text x="320" y="88">process, npm packages</text>
+    <text x="530" y="70">mobile apps (React Native)</text><text x="530" y="88">desktop (Electron), scripts</text>
+  </g>
+  <rect x="20" y="104" width="600" height="30" rx="8" fill="#e0b800"/>
+  <text x="320" y="124" text-anchor="middle" font-size="13" font-weight="800" fill="#1d2330">the language itself (ECMAScript) + an engine: V8, SpiderMonkey, JavaScriptCore</text>
+  <text x="320" y="170" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">The core language is the same everywhere; each runtime adds different built-in objects.</text>
+  <text x="320" y="192" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">This book teaches the core, which works in all of them, and shows the browser parts in Chapter 8.</text>
+</svg>
+<figcaption><b>Figure 1.1</b> JavaScript = the ECMAScript language + a runtime. Engines compile JavaScript to machine code on the fly (JIT), which is why modern JS is fast.</figcaption>
+</figure>
+<div class="box note"><b>JavaScript is not Java</b><p>The names are a 1990s marketing accident. JavaScript is dynamically typed, uses prototypes and first-class functions, and runs in browsers; Java is statically typed, class-based and runs on the JVM.</p></div>
+
+<h2>Your first program</h2>
+<figure class="code" data-file="hello.js"><script type="text/x-js">
+console.log("Hello, JavaScript!");
+console.log("Welcome to NIT Srinagar");
+console.log("2 + 3 =", 2 + 3);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Hello, JavaScript!
+Welcome to NIT Srinagar
+2 + 3 = 5</pre></figure>
+<p><code>console.log</code> prints its arguments separated by spaces. Three ways to run JavaScript:</p>
+<ul>
+  <li><b>The Lab</b>: press <b>▶ Run in Lab</b>. JavaScript runs inside your own browser (in a separate worker), so it is instant and works offline.</li>
+  <li><b>The browser console</b>: press <kbd>F12</kbd> (or <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>J</kbd> on a Mac), open <b>Console</b>, type code, press Enter.</li>
+  <li><b>Node.js</b>: install it from <code>nodejs.org</code>, save <code>hello.js</code>, run <code>node hello.js</code>.</li>
+</ul>
+<div class="box tip"><b>How this book prints objects</b><p>The outputs here are exactly what the Lab prints: strings as they are, and arrays and objects as JSON, like <code>[1,2,3]</code>. Node and browser consoles show the same data with a little more spacing, such as <code>[ 1, 2, 3 ]</code>.</p></div>
+
+<h2>Statements, comments and semicolons</h2>
+<figure class="code" data-file="basics.js"><script type="text/x-js">
+// a one-line comment
+/* a comment
+   over several lines */
+const name = "Ram";                  // a constant: cannot be reassigned
+let year = 1;                        // a variable: can change
+year = year + 1;
+console.log(`${name} is in year ${year}`);   // a template literal with backticks
+
+if (year > 1) {
+  console.log("not a fresher any more");
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram is in year 2
+not a fresher any more</pre></figure>
+<p>JavaScript inserts missing semicolons automatically (“ASI”), but the rules have traps (a line starting with <code>(</code> or <code>[</code> can join the previous line). Most style guides either always write semicolons or use a formatter like Prettier. This book writes them.</p>
+
+<h2>Reading errors</h2>
+<figure class="code" data-file="errors.js"><script type="text/x-js">
+try {
+  const marks = [72, 88];
+  console.log(marks.lenght.toFixed(1));      // typo: lenght
+} catch (err) {
+  console.log(err.name + ": " + err.message);
+}
+
+try {
+  const pi = 3.14;
+  pi = 3;                                    // reassigning a const
+} catch (err) {
+  console.log(err.name);
+}
+
+try {
+  console.log(undefinedVariable);
+} catch (err) {
+  console.log(err.name);
+}
+</script></figure>
+<figure class="out"><figcaption>Output in Safari's engine (Chrome words the first message differently)</figcaption><pre>TypeError: undefined is not an object (evaluating 'marks.lenght.toFixed')
+TypeError
+ReferenceError</pre></figure>
+<p>Exact messages differ between engines (Chrome says <i>Cannot read properties of undefined (reading 'toFixed')</i>), but the <b>type</b> of error is the same everywhere. Notice the first bug: a misspelled property does not cause an error by itself; it silently gives <code>undefined</code>, and the error appears one step later. Reading the line number in the console is the fastest way to find it.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Error</th><th>Usual cause</th></tr>
+  <tr><td><code>SyntaxError</code></td><td>a missing bracket, quote or comma; the code cannot even start</td></tr>
+  <tr><td><code>ReferenceError</code></td><td>a name that was never declared (often a typo)</td></tr>
+  <tr><td><code>TypeError</code></td><td>using a value the wrong way: calling a non-function, reading a property of <code>undefined</code>/<code>null</code>, assigning to a <code>const</code></td></tr>
+  <tr><td><code>RangeError</code></td><td>a value out of range, e.g. infinite recursion (“Maximum call stack size exceeded”)</td></tr>
+</table></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Print your name, branch and college with one <code>console.log</code> and a template literal over three lines.
+    <details class="ans"><summary>Show answer</summary><p><code>console.log(`Ram Mukesh Yadav\nB.Tech CSE\nNIT Srinagar`);</code> — template literals may also contain real line breaks.</p></details></li>
+  <li><span class="lvl e">EASY</span> What does <code>console.log("5" + 3, "5" - 3, "5" * "2");</code> print?
+    <details class="ans"><summary>Show answer</summary><p><code>53 2 10</code>: <code>+</code> with a string concatenates, but <code>-</code> and <code>*</code> convert strings to numbers. Chapter 2 explains these conversions.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Open your browser console on any page and type <code>document.title</code>, then <code>document.title = "Hacked by Ram"</code>. What happens, and why is that only on your screen?
+    <details class="ans"><summary>Show answer</summary><p>The tab title changes, because the console runs JavaScript in that page in <b>your</b> browser. Nothing changes on the server or for anyone else; reloading restores it.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>JavaScript (ECMAScript) runs in browsers, Node.js and more; each runtime adds its own APIs.</li>
+    <li><code>console.log</code> prints; run code in the Lab, the browser console (<kbd>F12</kbd>) or with <code>node</code>.</li>
+    <li><code>const</code> for values that never change, <code>let</code> for ones that do; template literals use backticks.</li>
+    <li>Errors have types: SyntaxError, ReferenceError, TypeError, RangeError.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

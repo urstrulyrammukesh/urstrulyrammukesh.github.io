@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5. Classes and Objects · Java, Clearly</title>
+  <meta name="description" content="Chapter 5 of Java, Clearly: classes, fields and methods, constructors and this, encapsulation with private fields, getters and setters, static members, toString and equals, and how references work." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="5">
+<main class="chapter">
+
+<header class="ch-head" data-num="5" style="--c1:#5382a1;--c2:#8338ec">
+  <div class="part">Part II · Objects and Beyond · Chapter 5</div>
+  <h1>Classes and Objects</h1>
+  <p>Java is built around objects. A class describes what an object knows (fields) and what it can do (methods); <code>new</code> creates objects on the heap and gives you a reference to each one.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>write classes with fields, constructors and methods, and use <code>this</code>;</li>
+    <li>protect data with <code>private</code> fields and public methods (encapsulation);</li>
+    <li>tell instance members from <code>static</code> members;</li>
+    <li>override <code>toString</code> and <code>equals</code>;</li>
+    <li>picture references, <code>null</code> and garbage collection.</li>
+  </ul>
+</div>
+
+<h2>A class with encapsulation</h2>
+<figure class="code" data-file="BankAccount.java"><script type="text/x-java">
+public class Main {
+    static class BankAccount {
+        private static int nextNumber = 1001;    // static: one per class, shared
+        private final int number;                // final: set once, in the constructor
+        private final String owner;
+        private long balancePaise;               // private: only this class can touch it
+
+        BankAccount(String owner) { this(owner, 0); }         // constructor chaining
+        BankAccount(String owner, long openingPaise) {
+            this.number = nextNumber++;
+            this.owner = owner;                               // this.owner = the field
+            this.balancePaise = openingPaise;
+        }
+
+        void deposit(long paise) {
+            if (paise <= 0) throw new IllegalArgumentException("deposit must be positive");
+            balancePaise += paise;
+        }
+
+        boolean withdraw(long paise) {
+            if (paise <= 0 || paise > balancePaise) return false;
+            balancePaise -= paise;
+            return true;
+        }
+
+        long getBalancePaise() { return balancePaise; }       // read-only access
+
+        @Override
+        public String toString() {
+            return String.format("#%d %s: Rs %d.%02d", number, owner, balancePaise / 100, balancePaise % 100);
+        }
+    }
+
+    public static void main(String[] args) {
+        BankAccount ram = new BankAccount("Ram", 150050);
+        BankAccount zoya = new BankAccount("Zoya");
+        ram.deposit(2500);
+        System.out.println(ram.withdraw(500000) + " " + ram.withdraw(20000));
+        zoya.deposit(99900);
+        System.out.println(ram);
+        System.out.println(zoya);
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>false true
+#1001 Ram: Rs 1325.50
+#1002 Zoya: Rs 999.00</pre></figure>
+<ul>
+  <li>A <b>constructor</b> has the class's name and no return type; it runs on <code>new</code>. <code>this(...)</code> calls another constructor.</li>
+  <li><b>Encapsulation</b>: fields are <code>private</code>; the outside world uses methods that keep the object valid (no negative deposits, no overdrafts).</li>
+  <li><code>static</code> members belong to the class (one shared <code>nextNumber</code>), instance members to each object.</li>
+  <li>We nested the class inside <code>Main</code> (<code>static class</code>) so the example is one file. In real projects each public class gets its own <code>.java</code> file.</li>
+</ul>
+
+<h2>References</h2>
+<p>A variable of a class type holds a <b>reference</b> (an arrow), never the object itself. <code>new</code> creates the object on the heap. Copying a variable copies the arrow, so two variables can point to the same object. A variable can also hold <code>null</code>: no object at all.</p>
+<figure class="dia">
+<svg viewBox="0 0 640 210" role="img" aria-labelledby="j5a">
+  <title id="j5a">Variables a and b refer to the same Point object; c refers to another; d is null</title>
+  <defs><marker id="j5m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5382a1"/></marker></defs>
+  <text x="80" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#7a8396">STACK</text>
+  <text x="450" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#7a8396">HEAP</text>
+  <g font-family="monospace" font-weight="800" font-size="14" fill="#fff" text-anchor="middle">
+    <rect x="40" y="34" width="80" height="34" rx="8" fill="#5382a1"/><text x="80" y="56">a</text>
+    <rect x="40" y="78" width="80" height="34" rx="8" fill="#5382a1"/><text x="80" y="100">b</text>
+    <rect x="40" y="122" width="80" height="34" rx="8" fill="#5382a1"/><text x="80" y="144">c</text>
+    <rect x="40" y="166" width="80" height="34" rx="8" fill="#7a8396"/><text x="80" y="188">d</text>
+    <rect x="330" y="44" width="240" height="54" rx="10" fill="#e76f00"/><text x="450" y="76">Point{x=3, y=4}</text>
+    <rect x="330" y="126" width="240" height="54" rx="10" fill="#e76f00"/><text x="450" y="158">Point{x=3, y=4}</text>
+  </g>
+  <g stroke="#5382a1" stroke-width="2.4" fill="none" marker-end="url(#j5m)"><path d="M122 51 H326"/><path d="M122 95 C220 95 250 80 326 76"/><path d="M122 139 C220 139 250 150 326 152"/></g>
+  <text x="130" y="188" font-size="12" font-weight="800" fill="#7a8396">null</text>
+  <g font-size="12" class="svg-ink2" fill="#4a5468"><text x="200" y="120">a == b → true (same object)</text><text x="200" y="205">a == c → false, a.equals(c) → true (if equals is overridden)</text></g>
+</svg>
+<figcaption><b>Figure 5.1</b> <code>==</code> compares arrows; <code>equals</code> compares contents. Calling a method on <code>d</code> throws <code>NullPointerException</code>.</figcaption>
+</figure>
+<figure class="code" data-file="Points.java"><script type="text/x-java">
+import java.util.Objects;
+
+public class Main {
+    static class Point {
+        final int x, y;
+        Point(int x, int y) { this.x = x; this.y = y; }
+
+        @Override public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Point p)) return false;      // pattern matching for instanceof
+            return x == p.x && y == p.y;
+        }
+        @Override public int hashCode() { return Objects.hash(x, y); }   // always pair with equals
+        @Override public String toString() { return "Point{x=" + x + ", y=" + y + "}"; }
+    }
+
+    public static void main(String[] args) {
+        Point a = new Point(3, 4);
+        Point b = a;
+        Point c = new Point(3, 4);
+        Point d = null;
+        System.out.println((a == b) + " " + (a == c) + " " + a.equals(c));
+        System.out.println(a);
+        try {
+            System.out.println(d.x);
+        } catch (NullPointerException e) {
+            System.out.println("NullPointerException: d refers to no object");
+        }
+        a = null; b = null;    // the first Point is now unreachable: the garbage collector frees it
+    }
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>true false true
+Point{x=3, y=4}
+NullPointerException: d refers to no object</pre></figure>
+<div class="box note"><b>No free(), no leaks?</b><p>Java has a <b>garbage collector</b>: objects that no reference can reach are freed automatically, so there is no <code>free</code>, no dangling pointers and no double frees. You can still “leak” by keeping references you no longer need (for example in an ever-growing static list).</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Write a <code>Student</code> class with private <code>name</code> and <code>cgpa</code>, a constructor that rejects CGPA outside 0–10, getters, and <code>toString</code>.
+    <details class="ans"><summary>Show answer</summary><p>In the constructor: <code>if (cgpa &lt; 0 || cgpa &gt; 10) throw new IllegalArgumentException("bad cgpa");</code>. Getters return the fields; <code>toString</code> returns <code>name + " (" + cgpa + ")"</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why must you override <code>hashCode</code> when you override <code>equals</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>HashMap</code> and <code>HashSet</code> first use <code>hashCode</code> to find a bucket, then <code>equals</code> inside it. Equal objects with different hash codes land in different buckets, so a set may contain “duplicates” and lookups fail.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Add a static method <code>BankAccount.totalAccounts()</code>. Where should the counter live and why?
+    <details class="ans"><summary>Show answer</summary><p>In a <code>private static int</code> field incremented in the constructor: it describes the class as a whole, not any single account.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>A class has fields, constructors and methods; <code>new</code> creates an object and returns a reference.</li>
+    <li>Encapsulation: private fields, public methods that keep the object valid; <code>final</code> fields never change.</li>
+    <li><code>static</code> belongs to the class; instance members belong to each object.</li>
+    <li>Variables hold references; <code>==</code> compares references, <code>equals</code> compares contents (override with <code>hashCode</code>).</li>
+    <li>Unreachable objects are garbage-collected; using <code>null</code> throws <code>NullPointerException</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

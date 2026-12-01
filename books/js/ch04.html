@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4. Arrays and Objects · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 4 of JavaScript, Clearly: array methods map, filter, reduce, find, sort and more; objects and properties; destructuring and spread; references and copying; Map and Set; and JSON." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="4">
+<main class="chapter">
+
+<header class="ch-head" data-num="4" style="--c1:#e0b800;--c2:#ff9f1c">
+  <div class="part">Part I · Foundations · Chapter 4</div>
+  <h1>Arrays and Objects</h1>
+  <p>Almost all data in JavaScript is arrays and objects, and almost every API sends and receives them as JSON. Learn the array methods and you will write less code with fewer loops.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>use <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>find</code>, <code>some</code>, <code>every</code> and <code>sort</code>;</li>
+    <li>create and update objects, and loop over their entries;</li>
+    <li>destructure and spread arrays and objects;</li>
+    <li>understand references, shallow and deep copies;</li>
+    <li>use <code>Map</code>, <code>Set</code> and <code>JSON</code>.</li>
+  </ul>
+</div>
+
+<h2>Array methods</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 200" role="img" aria-labelledby="js4a">
+  <title id="js4a">map transforms each item, filter keeps some items, reduce combines all items into one value</title>
+  <g font-family="monospace" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">
+    <text x="60" y="34" fill="#4a5468" class="svg-ink2">[1, 2, 3, 4]</text>
+    <rect x="140" y="14" width="150" height="32" rx="8" fill="#3a86ff"/><text x="215" y="35">.map(x =&gt; x * 10)</text>
+    <text x="380" y="35" fill="#3a86ff">[10, 20, 30, 40]</text>
+    <rect x="140" y="74" width="150" height="32" rx="8" fill="#06a77d"/><text x="215" y="95">.filter(x =&gt; x % 2)</text>
+    <text x="380" y="95" fill="#06a77d">[1, 3]</text>
+    <rect x="140" y="134" width="150" height="32" rx="8" fill="#8338ec"/><text x="215" y="155">.reduce((a,x)=&gt;a+x,0)</text>
+    <text x="380" y="155" fill="#8338ec">10</text>
+  </g>
+  <g font-size="12.5" class="svg-ink2" fill="#4a5468"><text x="470" y="35">same length</text><text x="470" y="95">same or fewer</text><text x="470" y="155">a single value</text></g>
+  <text x="320" y="192" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">None of these change the original array; they return new values. Chain them: arr.filter(...).map(...).reduce(...)</text>
+</svg>
+<figcaption><b>Figure 4.1</b> The three methods behind most data processing.</figcaption>
+</figure>
+<figure class="code" data-file="arrays.js"><script type="text/x-js">
+const students = [
+  { name: "Aman", branch: "CSE", cgpa: 9.2 },
+  { name: "Zoya", branch: "ECE", cgpa: 8.9 },
+  { name: "Ram", branch: "CSE", cgpa: 8.6 },
+  { name: "Bilal", branch: "ME", cgpa: 7.4 },
+];
+
+const names = students.map((s) => s.name);
+const cse = students.filter((s) => s.branch === "CSE");
+const avg = students.reduce((sum, s) => sum + s.cgpa, 0) / students.length;
+console.log(names.join(", "));
+console.log(cse.map((s) => s.name).join(", "), avg.toFixed(2));
+
+console.log(students.find((s) => s.cgpa > 9)?.name, students.findIndex((s) => s.name === "Ram"));
+console.log(students.some((s) => s.cgpa < 7.5), students.every((s) => s.cgpa > 7));
+
+const ranked = [...students].sort((a, b) => b.cgpa - a.cgpa);   // copy first: sort() mutates
+console.log(ranked.map((s) => `${s.name}:${s.cgpa}`).join(" "));
+
+const marks = [72, 88, 95];
+marks.push(61);                     // add at end
+marks.unshift(50);                  // add at start
+console.log(marks, marks.slice(1, 3), marks.includes(88), marks.indexOf(95), marks.at(-1));
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Aman, Zoya, Ram, Bilal
+Aman, Ram 8.53
+Aman 2
+true true
+Aman:9.2 Zoya:8.9 Ram:8.6 Bilal:7.4
+[50,72,88,95,61] [72,88] true 3 61</pre></figure>
+
+<h2>Objects</h2>
+<figure class="code" data-file="objects.js"><script type="text/x-js">
+const student = { name: "Ram", roll: 21, "home town": "Srinagar" };
+student.cgpa = 8.6;                       // add a property
+student["roll"] = 22;                     // bracket notation (needed for spaces or variables)
+delete student["home town"];
+console.log(student, "cgpa" in student, Object.keys(student).length);
+
+for (const [key, value] of Object.entries(student)) console.log(`${key} -> ${value}`);
+
+const key = "branch";
+const withBranch = { ...student, [key]: "CSE", cgpa: 8.7 };   // spread + computed key + override
+console.log(withBranch);
+const { name, cgpa: score, hostel = "none" } = withBranch;   // destructuring with rename and default
+console.log(name, score, hostel);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>{"name":"Ram","roll":22,"cgpa":8.6} true 3
+name -> Ram
+roll -> 22
+cgpa -> 8.6
+{"name":"Ram","roll":22,"cgpa":8.7,"branch":"CSE"}
+Ram 8.7 none</pre></figure>
+
+<h2>References and copies</h2>
+<p>Like Python and Java, arrays and objects are reached through references. Assignment copies the reference; spread (<code>[...a]</code>, <code>{...o}</code>) makes a <b>shallow</b> copy; <code>structuredClone</code> (modern browsers and Node) or JSON round-tripping makes a deep copy.</p>
+<figure class="code" data-file="copies.js"><script type="text/x-js">
+const a = { name: "Ram", marks: [72, 88] };
+const alias = a;
+const shallow = { ...a };
+const deep = JSON.parse(JSON.stringify(a));
+
+alias.name = "Ram M.";
+a.marks.push(95);
+console.log(a.name, shallow.name, deep.name);
+console.log(shallow.marks, deep.marks);
+console.log(a === alias, a === shallow, [1, 2] === [1, 2]);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram M. Ram Ram
+[72,88,95] [72,88]
+true false false</pre></figure>
+
+<h2>Map and Set</h2>
+<p>A plain object only allows string (or symbol) keys and inherits some properties. <code>Map</code> takes keys of any type and keeps insertion order; <code>Set</code> stores unique values. Both are hash tables with O(1) average operations.</p>
+<figure class="code" data-file="mapset.js"><script type="text/x-js">
+const text = "to be or not to be that is the question";
+const counts = new Map();
+for (const w of text.split(" ")) counts.set(w, (counts.get(w) ?? 0) + 1);
+const top = [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, 3);
+console.log(top, counts.size);
+
+const rolls = [21, 7, 21, 42, 7];
+const unique = [...new Set(rolls)];
+console.log(unique, new Set(rolls).has(42));
+
+const coding = new Set(["Ram", "Aman", "Zoya"]);
+const robotics = new Set(["Zoya", "Bilal"]);
+console.log([...coding].filter((x) => robotics.has(x)));          // intersection
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>[["be",2],["to",2],["is",1]] 8
+[21,7,42] true
+["Zoya"]</pre></figure>
+
+<h2>JSON</h2>
+<figure class="code" data-file="json.js"><script type="text/x-js">
+const profile = { name: "Ram", skills: ["C", "JS"], cgpa: 8.6, github: null, joined: "2025-08-01" };
+const text = JSON.stringify(profile);
+console.log(text);
+const back = JSON.parse(text);
+console.log(back.skills[1], typeof back.joined);
+try {
+  JSON.parse("{name: 'Ram'}");               // JSON needs double quotes on keys and strings
+} catch (e) {
+  console.log(e.name);
+}
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>{"name":"Ram","skills":["C","JS"],"cgpa":8.6,"github":null,"joined":"2025-08-01"}
+JS string
+SyntaxError</pre></figure>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> From <code>[3, 8, 1, 9, 4]</code>, get the squares of the even numbers in one chain.
+    <details class="ans"><summary>Show answer</summary><p><code>[3, 8, 1, 9, 4].filter((x) =&gt; x % 2 === 0).map((x) =&gt; x * x)</code> → <code>[64, 16]</code>.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Group the students array by branch into an object <code>{ CSE: [...], ECE: [...] }</code> using <code>reduce</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>students.reduce((g, s) =&gt; ((g[s.branch] ??= []).push(s.name), g), {})</code> (newer engines also have <code>Object.groupBy</code>).</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why does <code>[10, 9, 1].sort()</code> give <code>[1, 10, 9]</code>?
+    <details class="ans"><summary>Show answer</summary><p>Without a comparator, <code>sort</code> converts elements to strings and compares them in dictionary order: “1” &lt; “10” &lt; “9”. Use <code>.sort((a, b) =&gt; a - b)</code>.</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li><code>map</code>/<code>filter</code>/<code>reduce</code> and friends return new values; <code>sort</code>, <code>push</code>, <code>splice</code> mutate.</li>
+    <li>Objects hold key-value properties; use dot or bracket notation, <code>Object.entries</code> to loop.</li>
+    <li>Destructuring and spread make copying, merging and extracting concise.</li>
+    <li>Assignment shares references; spread copies one level; JSON round-trip or <code>structuredClone</code> copies deeply.</li>
+    <li><code>Map</code>/<code>Set</code> for any-type keys and uniqueness; <code>JSON.stringify/parse</code> for data exchange.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>C. Interview and Exam Questions · C, Clearly</title>
+  <meta name="description" content="Appendix C of C, Clearly: 100 short C programming interview and exam questions with answers, grouped by topic, from basics and pointers to undefined behaviour and data structures." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="C">
+<main class="chapter">
+
+<header class="ch-head" data-num="C" style="--c1:#3a86ff;--c2:#8338ec">
+  <div class="part">Appendices · Appendix C</div>
+  <h1>Interview and Exam Questions</h1>
+  <p>100 questions that university exams, viva voce and placement interviews ask again and again. Try to answer each one aloud before opening the answer.</p>
+</header>
+
+<div class="box tip"><b>How to use this appendix</b><p>Cover the answers, answer in one or two sentences, then check. For every question you get wrong, re-read the chapter named in the section heading and run its examples in the Lab. Printing with 🖨️ PDF opens every answer automatically.</p></div>
+
+<h2 class="no-num">Basics, types and values <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 1–2</small></h2>
+<ol class="ex" start="1" style="counter-reset: ex 0">
+  <li>Why is C called a middle-level language?
+    <details class="ans"><summary>Show answer</summary><p>It has high-level features (functions, types, structured control flow) but also low-level access to memory through pointers and bit operations, so it can be used to write operating systems and drivers.</p></details></li>
+  <li>What are the four stages of compiling a C program?
+    <details class="ans"><summary>Show answer</summary><p>Preprocessing (<code>#include</code>, macros), compilation to assembly, assembly to an object file, and linking with libraries into an executable.</p></details></li>
+  <li>What does <code>main</code> return, and what does the value mean?
+    <details class="ans"><summary>Show answer</summary><p>An <code>int</code> exit status for the operating system: 0 (or <code>EXIT_SUCCESS</code>) means success, non-zero means failure.</p></details></li>
+  <li>Is <code>void main()</code> valid?
+    <details class="ans"><summary>Show answer</summary><p>No. Standard C requires <code>int main(void)</code> or <code>int main(int argc, char *argv[])</code>.</p></details></li>
+  <li>Difference between a declaration and a definition?
+    <details class="ans"><summary>Show answer</summary><p>A declaration introduces a name and its type (<code>extern int x;</code>, a prototype). A definition also creates the object or function body. Many declarations are allowed; exactly one definition.</p></details></li>
+  <li>What is the size of <code>int</code>, <code>char</code>, <code>long</code> and a pointer?
+    <details class="ans"><summary>Show answer</summary><p><code>char</code> is always 1 byte. The rest are implementation-defined; on typical 64-bit Linux/macOS: int 4, long 8, pointer 8 (64-bit Windows: long 4).</p></details></li>
+  <li>What is the range of a signed 8-bit integer and why?
+    <details class="ans"><summary>Show answer</summary><p>−128 to 127: two's complement gives the top bit a weight of −128, so 2<sup>8</sup> patterns cover 128 negatives, zero and 127 positives.</p></details></li>
+  <li>What happens on unsigned overflow? On signed overflow?
+    <details class="ans"><summary>Show answer</summary><p>Unsigned arithmetic wraps around modulo 2<sup>N</sup> (defined). Signed overflow is undefined behaviour.</p></details></li>
+  <li>What is the value of an uninitialised local variable?
+    <details class="ans"><summary>Show answer</summary><p>Indeterminate (garbage); reading it is undefined behaviour. Static and global variables start at zero.</p></details></li>
+  <li>What is <code>017</code> in decimal?
+    <details class="ans"><summary>Show answer</summary><p>15: a leading zero makes the literal octal.</p></details></li>
+  <li>Why should you not use <code>float</code> for money?
+    <details class="ans"><summary>Show answer</summary><p>Binary floating point cannot represent most decimal fractions exactly (0.1 + 0.2 ≠ 0.3). Store amounts as integers (paise).</p></details></li>
+  <li>What is the difference between <code>'A'</code> and <code>"A"</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>'A'</code> is a character constant (an <code>int</code> with value 65). <code>"A"</code> is a string literal: an array of two chars, <code>'A'</code> and <code>'\0'</code>.</p></details></li>
+</ol>
+<h2 class="no-num">Operators and expressions <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapter 3</small></h2>
+<ol class="ex" start="13" style="counter-reset: ex 12">
+  <li>What are <code>-7 / 2</code> and <code>-7 % 2</code>?
+    <details class="ans"><summary>Show answer</summary><p>−3 and −1. Division truncates toward zero and the remainder takes the sign of the left operand.</p></details></li>
+  <li>Difference between <code>++i</code> and <code>i++</code>?
+    <details class="ans"><summary>Show answer</summary><p>Both add one. <code>++i</code> yields the new value, <code>i++</code> yields the old value.</p></details></li>
+  <li>What is the output of <code>i = 5; i = i++ + ++i;</code>?
+    <details class="ans"><summary>Show answer</summary><p>Undefined behaviour: <code>i</code> is modified more than once without sequencing. There is no correct numeric answer.</p></details></li>
+  <li>What is short-circuit evaluation?
+    <details class="ans"><summary>Show answer</summary><p><code>&amp;&amp;</code> stops if the left side is false, <code>||</code> stops if the left side is true; the right side is then not evaluated. Useful in <code>p != NULL &amp;&amp; p-&gt;x &gt; 0</code>.</p></details></li>
+  <li>Why is <code>if (0 &lt; x &lt; 10)</code> always true?
+    <details class="ans"><summary>Show answer</summary><p>It means <code>(0 &lt; x) &lt; 10</code>; the inner result is 0 or 1, both less than 10. Write <code>0 &lt; x &amp;&amp; x &lt; 10</code>.</p></details></li>
+  <li>What is <code>sizeof</code>: function or operator? Does it evaluate its operand?
+    <details class="ans"><summary>Show answer</summary><p>An operator evaluated at compile time (except for variable-length arrays); <code>sizeof(i++)</code> does not increment <code>i</code>.</p></details></li>
+  <li>Which operators are right-associative?
+    <details class="ans"><summary>Show answer</summary><p>Unary operators, the conditional operator <code>?:</code>, and all assignment operators.</p></details></li>
+  <li>Why is <code>-1 &lt; 1u</code> false?
+    <details class="ans"><summary>Show answer</summary><p>In a mixed comparison the <code>int</code> −1 is converted to <code>unsigned int</code>, becoming 4 294 967 295.</p></details></li>
+  <li>How do you get 3.5 from <code>7 / 2</code>?
+    <details class="ans"><summary>Show answer</summary><p>Make one operand floating: <code>7.0 / 2</code> or <code>(double)a / b</code>.</p></details></li>
+  <li>Difference between <code>&amp;</code> and <code>&amp;&amp;</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>&amp;</code> is bitwise AND on every bit and always evaluates both sides; <code>&amp;&amp;</code> is logical AND giving 0 or 1, with short-circuiting.</p></details></li>
+</ol>
+<h2 class="no-num">Control flow <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapter 4</small></h2>
+<ol class="ex" start="23" style="counter-reset: ex 22">
+  <li>Difference between <code>while</code> and <code>do … while</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>while</code> tests before each iteration (may run zero times); <code>do … while</code> tests after (runs at least once).</p></details></li>
+  <li>What happens if you omit <code>break</code> in a <code>switch</code> case?
+    <details class="ans"><summary>Show answer</summary><p>Execution falls through into the next case's statements until a <code>break</code> or the end of the switch.</p></details></li>
+  <li>Can you <code>switch</code> on a string or a double?
+    <details class="ans"><summary>Show answer</summary><p>No. Case labels must be integer constant expressions (integers, characters, enum constants).</p></details></li>
+  <li>Difference between <code>break</code> and <code>continue</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>break</code> leaves the innermost loop; <code>continue</code> skips to the next iteration (to the update step in a <code>for</code>).</p></details></li>
+  <li>How many times does <code>for (i = 0; i &lt;= n; i++)</code> run?
+    <details class="ans"><summary>Show answer</summary><p>n + 1 times. Using <code>&lt;=</code> with array length n is a classic off-by-one bug.</p></details></li>
+  <li>Write the loop that reverses an integer.
+    <details class="ans"><summary>Show answer</summary><p><code>while (n &gt; 0) { rev = rev * 10 + n % 10; n /= 10; }</code></p></details></li>
+  <li>Why test divisors only up to √n in a prime check?
+    <details class="ans"><summary>Show answer</summary><p>If n = a × b with a ≤ b, then a ≤ √n, so any factor pair has a member no larger than √n.</p></details></li>
+  <li>When is <code>goto</code> acceptable?
+    <details class="ans"><summary>Show answer</summary><p>Mainly to jump forward to a single cleanup/error-handling block at the end of a function.</p></details></li>
+</ol>
+<h2 class="no-num">Functions and recursion <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapter 5</small></h2>
+<ol class="ex" start="31" style="counter-reset: ex 30">
+  <li>Does C support call by reference?
+    <details class="ans"><summary>Show answer</summary><p>No; C is always call by value. Passing a pointer (by value) lets a function modify the object it points to.</p></details></li>
+  <li>Why does a <code>swap(int a, int b)</code> function not work?
+    <details class="ans"><summary>Show answer</summary><p>It swaps its own copies. It must take pointers: <code>swap(int *a, int *b)</code>, called as <code>swap(&amp;x, &amp;y)</code>.</p></details></li>
+  <li>What is a function prototype and why is it needed?
+    <details class="ans"><summary>Show answer</summary><p>A declaration of the function's return and parameter types, so the compiler can check calls that appear before the definition (or in other files).</p></details></li>
+  <li>What is a stack frame?
+    <details class="ans"><summary>Show answer</summary><p>The block of stack memory for one function call: parameters, local variables, return address and saved registers. It is removed when the call returns.</p></details></li>
+  <li>What are the two parts of every recursive function?
+    <details class="ans"><summary>Show answer</summary><p>A base case that returns without recursing, and a recursive case that moves towards the base case.</p></details></li>
+  <li>What causes a stack overflow?
+    <details class="ans"><summary>Show answer</summary><p>Too deep recursion (often a missing or unreachable base case) or very large local arrays.</p></details></li>
+  <li>What does a <code>static</code> local variable do?
+    <details class="ans"><summary>Show answer</summary><p>It is initialised once and keeps its value between calls, while staying visible only inside its function.</p></details></li>
+  <li>Why is naive recursive Fibonacci slow, and how do you fix it?
+    <details class="ans"><summary>Show answer</summary><p>It recomputes the same values exponentially many times. Use a loop, or memoise results in an array.</p></details></li>
+</ol>
+<h2 class="no-num">Input and output <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapter 6</small></h2>
+<ol class="ex" start="39" style="counter-reset: ex 38">
+  <li>Why does <code>scanf</code> need <code>&amp;</code>?
+    <details class="ans"><summary>Show answer</summary><p>It must store values into your variables, so it needs their addresses. Arrays (strings) already decay to addresses.</p></details></li>
+  <li>What does <code>scanf</code> return?
+    <details class="ans"><summary>Show answer</summary><p>The number of items successfully converted and stored, or <code>EOF</code> if input ended before the first conversion.</p></details></li>
+  <li>Why does a <code>scanf("%c")</code> after <code>scanf("%d")</code> read a newline?
+    <details class="ans"><summary>Show answer</summary><p><code>%d</code> leaves the Enter key's <code>'\n'</code> in the input buffer. Use <code>" %c"</code> to skip whitespace first.</p></details></li>
+  <li>Why is <code>gets</code> dangerous?
+    <details class="ans"><summary>Show answer</summary><p>It cannot know the buffer size, so long input overflows it. It was removed from C11; use <code>fgets</code>.</p></details></li>
+  <li>Why does <code>getchar</code> return <code>int</code>?
+    <details class="ans"><summary>Show answer</summary><p>So it can return every possible character value plus the distinct value <code>EOF</code>.</p></details></li>
+  <li>Difference between <code>printf("%f")</code> and <code>scanf("%lf")</code> for doubles?
+    <details class="ans"><summary>Show answer</summary><p>printf promotes floats to double, so <code>%f</code> prints both. scanf writes through a pointer, so a <code>double *</code> needs <code>%lf</code>.</p></details></li>
+</ol>
+<h2 class="no-num">Arrays and strings <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 7–8</small></h2>
+<ol class="ex" start="45" style="counter-reset: ex 44">
+  <li>What is the index of the last element of <code>int a[10]</code>?
+    <details class="ans"><summary>Show answer</summary><p>9. Valid indexes are 0 to 9; C does not check bounds.</p></details></li>
+  <li>How do you find the number of elements of an array?
+    <details class="ans"><summary>Show answer</summary><p><code>sizeof a / sizeof a[0]</code>, where the array itself (not a pointer parameter) is visible.</p></details></li>
+  <li>Can you assign one array to another with <code>=</code>?
+    <details class="ans"><summary>Show answer</summary><p>No. Copy element by element or with <code>memcpy</code>. (Structs containing arrays can be assigned.)</p></details></li>
+  <li>How is a 2-D array stored in memory?
+    <details class="ans"><summary>Show answer</summary><p>Row-major: row 0's elements, then row 1's, and so on. <code>a[i][j]</code> is at offset <code>i × COLS + j</code>.</p></details></li>
+  <li>What terminates a C string?
+    <details class="ans"><summary>Show answer</summary><p>The null character <code>'\0'</code> (value 0). Functions find the end by searching for it.</p></details></li>
+  <li>Difference between <code>strlen(s)</code> and <code>sizeof s</code> for <code>char s[20] = "NIT"</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>strlen</code> is 3 (characters before <code>'\0'</code>); <code>sizeof</code> is 20 (the whole array).</p></details></li>
+  <li>How do you compare two strings?
+    <details class="ans"><summary>Show answer</summary><p><code>strcmp(a, b) == 0</code> for equality. <code>a == b</code> compares addresses.</p></details></li>
+  <li>Difference between <code>char s[] = "hi"</code> and <code>char *s = "hi"</code>?
+    <details class="ans"><summary>Show answer</summary><p>The first is a writable array copy; the second points to a read-only literal (writing to it is undefined behaviour; declare it <code>const char *</code>).</p></details></li>
+  <li>Why is <code>strcpy</code> considered unsafe?
+    <details class="ans"><summary>Show answer</summary><p>It does not know the destination size, so a long source overflows the buffer. Use <code>snprintf</code> or check lengths first.</p></details></li>
+  <li>How do you convert the character <code>'7'</code> to the number 7?
+    <details class="ans"><summary>Show answer</summary><p><code>'7' - '0'</code>, because digit codes are consecutive.</p></details></li>
+</ol>
+<h2 class="no-num">Pointers <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 9–10</small></h2>
+<ol class="ex" start="55" style="counter-reset: ex 54">
+  <li>What is a pointer?
+    <details class="ans"><summary>Show answer</summary><p>A variable that stores the address of an object (or function); its type says what it points to.</p></details></li>
+  <li>What do <code>&amp;</code> and <code>*</code> do?
+    <details class="ans"><summary>Show answer</summary><p><code>&amp;x</code> gives the address of x; <code>*p</code> accesses the object p points to (dereferencing).</p></details></li>
+  <li>What is a NULL pointer, and what happens if you dereference it?
+    <details class="ans"><summary>Show answer</summary><p>A pointer that points to no object. Dereferencing it is undefined behaviour, usually a segmentation fault.</p></details></li>
+  <li>What is a dangling pointer?
+    <details class="ans"><summary>Show answer</summary><p>A pointer to memory whose lifetime has ended (a returned local, or freed memory).</p></details></li>
+  <li>What is a wild pointer?
+    <details class="ans"><summary>Show answer</summary><p>An uninitialised pointer that holds a random address.</p></details></li>
+  <li>If <code>int *p</code> holds 1000, what is <code>p + 1</code>?
+    <details class="ans"><summary>Show answer</summary><p>1004 on systems where int is 4 bytes: pointer arithmetic moves by whole elements.</p></details></li>
+  <li>Why is <code>a[i]</code> the same as <code>*(a + i)</code>?
+    <details class="ans"><summary>Show answer</summary><p>The standard defines subscripting that way; the array decays to a pointer to its first element.</p></details></li>
+  <li>Difference between <code>const int *p</code> and <code>int *const p</code>?
+    <details class="ans"><summary>Show answer</summary><p>The first is a pointer to const data (can move, cannot write through it). The second is a const pointer (cannot move, can write).</p></details></li>
+  <li>What is a <code>void *</code>?
+    <details class="ans"><summary>Show answer</summary><p>A generic pointer that can hold any object address; it must be converted to a specific type before dereferencing.</p></details></li>
+  <li>Why does <code>sizeof</code> of an array parameter give 8?
+    <details class="ans"><summary>Show answer</summary><p>Array parameters are adjusted to pointers, so it is the size of a pointer. Pass the length separately.</p></details></li>
+  <li>Explain <code>int *a[5]</code> and <code>int (*a)[5]</code>.
+    <details class="ans"><summary>Show answer</summary><p>The first is an array of 5 pointers to int; the second is one pointer to an array of 5 ints.</p></details></li>
+  <li>Why would a function take <code>Node **</code>?
+    <details class="ans"><summary>Show answer</summary><p>To modify the caller's pointer itself (for example, change the head of a linked list).</p></details></li>
+</ol>
+<h2 class="no-num">Structures, memory and bits <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 11–13</small></h2>
+<ol class="ex" start="67" style="counter-reset: ex 66">
+  <li>Difference between <code>.</code> and <code>-&gt;</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>s.x</code> accesses a member of a struct; <code>p-&gt;x</code> accesses a member through a pointer and means <code>(*p).x</code>.</p></details></li>
+  <li>Why can <code>sizeof</code> a struct be larger than the sum of its members?
+    <details class="ans"><summary>Show answer</summary><p>Padding is inserted so members meet their alignment requirements; ordering members largest-first reduces it.</p></details></li>
+  <li>Difference between a struct and a union?
+    <details class="ans"><summary>Show answer</summary><p>A struct stores all members at different offsets; a union stores all members at the same address and holds one at a time; its size is that of the largest member.</p></details></li>
+  <li>Difference between <code>malloc</code> and <code>calloc</code>?
+    <details class="ans"><summary>Show answer</summary><p><code>malloc(bytes)</code> leaves memory uninitialised; <code>calloc(n, size)</code> zeroes it and checks <code>n × size</code> for overflow.</p></details></li>
+  <li>What does <code>realloc</code> return on failure, and what is the classic mistake?
+    <details class="ans"><summary>Show answer</summary><p><code>NULL</code>, leaving the old block valid. Writing <code>p = realloc(p, n)</code> loses the old pointer (leak) on failure; use a temporary.</p></details></li>
+  <li>What is a memory leak?
+    <details class="ans"><summary>Show answer</summary><p>Allocated memory that can no longer be freed because no pointer to it remains.</p></details></li>
+  <li>What are double free and use-after-free?
+    <details class="ans"><summary>Show answer</summary><p>Freeing the same block twice, and using a block after freeing it; both are undefined behaviour and security risks.</p></details></li>
+  <li>How do you set, clear, toggle and test bit k?
+    <details class="ans"><summary>Show answer</summary><p><code>x |= 1u&lt;&lt;k</code>, <code>x &amp;= ~(1u&lt;&lt;k)</code>, <code>x ^= 1u&lt;&lt;k</code>, <code>(x &gt;&gt; k) &amp; 1u</code>.</p></details></li>
+  <li>How do you test whether x is a power of two?
+    <details class="ans"><summary>Show answer</summary><p><code>x != 0 &amp;&amp; (x &amp; (x - 1)) == 0</code>.</p></details></li>
+  <li>What is endianness?
+    <details class="ans"><summary>Show answer</summary><p>The byte order of multi-byte values in memory. Little-endian (x86, ARM) stores the least significant byte first.</p></details></li>
+</ol>
+<h2 class="no-num">Preprocessor, scope and files <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 14–16</small></h2>
+<ol class="ex" start="77" style="counter-reset: ex 76">
+  <li>Why does <code>#define SQ(x) x*x</code> give 5 for <code>SQ(1+2)</code>?
+    <details class="ans"><summary>Show answer</summary><p>It expands to <code>1+2*1+2</code>. Parenthesise: <code>#define SQ(x) ((x)*(x))</code>.</p></details></li>
+  <li>What is a header guard?
+    <details class="ans"><summary>Show answer</summary><p><code>#ifndef H / #define H / … / #endif</code> around a header so its contents are included only once per translation unit.</p></details></li>
+  <li>Difference between <code>#include &lt;x.h&gt;</code> and <code>#include "x.h"</code>?
+    <details class="ans"><summary>Show answer</summary><p>Angle brackets search the system include paths; quotes search the current directory first.</p></details></li>
+  <li>What does <code>static</code> mean for a global variable or function?
+    <details class="ans"><summary>Show answer</summary><p>Internal linkage: it is private to its source file.</p></details></li>
+  <li>What does <code>extern</code> mean?
+    <details class="ans"><summary>Show answer</summary><p>It declares a variable or function defined elsewhere (usually another file) without defining it.</p></details></li>
+  <li>Where are local variables, globals, heap memory and string literals stored?
+    <details class="ans"><summary>Show answer</summary><p>Stack; data/BSS segments; heap; read-only data segment.</p></details></li>
+  <li>What does <code>fopen(path, "w")</code> do to an existing file?
+    <details class="ans"><summary>Show answer</summary><p>Truncates it to zero length. Use <code>"a"</code> to append or <code>"wx"</code> to refuse existing files.</p></details></li>
+  <li>Why is <code>while (!feof(f))</code> a bug?
+    <details class="ans"><summary>Show answer</summary><p><code>feof</code> becomes true only after a read fails, so the last item is processed twice. Loop on the read function's return value.</p></details></li>
+</ol>
+<h2 class="no-num">Undefined behaviour and debugging <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 17–18</small></h2>
+<ol class="ex" start="85" style="counter-reset: ex 84">
+  <li>Name five kinds of undefined behaviour.
+    <details class="ans"><summary>Show answer</summary><p>Signed overflow, out-of-bounds access, NULL/dangling dereference, reading uninitialised variables, modifying a variable twice without sequencing (also: bad shifts, data races, writing to literals).</p></details></li>
+  <li>Difference between undefined, unspecified and implementation-defined behaviour?
+    <details class="ans"><summary>Show answer</summary><p>Undefined: no requirements at all. Unspecified: one of several allowed outcomes. Implementation-defined: the compiler chooses and documents it.</p></details></li>
+  <li>What does AddressSanitizer detect?
+    <details class="ans"><summary>Show answer</summary><p>Out-of-bounds accesses, use-after-free, double free and memory leaks, reported at the exact line.</p></details></li>
+  <li>What does <code>assert</code> do, and when is it removed?
+    <details class="ans"><summary>Show answer</summary><p>Aborts with a message if its condition is false; it is compiled out when <code>NDEBUG</code> is defined.</p></details></li>
+  <li>What is a segmentation fault?
+    <details class="ans"><summary>Show answer</summary><p>The OS stopping a program that accessed memory it may not access (often NULL, freed or out-of-bounds memory).</p></details></li>
+  <li>How do you write an overflow-safe check for <code>a + b</code> with positive ints?
+    <details class="ans"><summary>Show answer</summary><p><code>if (a &gt; INT_MAX - b)</code> before adding (or C23 <code>ckd_add</code>).</p></details></li>
+</ol>
+<h2 class="no-num">Data structures and algorithms <small style="font-size:.8rem;color:var(--muted);font-weight:600">· Chapters 19–24</small></h2>
+<ol class="ex" start="91" style="counter-reset: ex 90">
+  <li>Array vs linked list: when is each better?
+    <details class="ans"><summary>Show answer</summary><p>Arrays: O(1) indexing, cache-friendly, compact. Lists: O(1) insertion/removal at a known position or the front, no shifting, stable node addresses.</p></details></li>
+  <li>How do you reverse a singly linked list?
+    <details class="ans"><summary>Show answer</summary><p>Walk with three pointers <code>prev</code>, <code>cur</code>, <code>next</code>, setting <code>cur-&gt;next = prev</code> at each step; O(n) time, O(1) space.</p></details></li>
+  <li>How do you detect a cycle in a linked list?
+    <details class="ans"><summary>Show answer</summary><p>Floyd's algorithm: a slow pointer (1 step) and a fast pointer (2 steps); they meet if and only if there is a cycle.</p></details></li>
+  <li>Difference between a stack and a queue?
+    <details class="ans"><summary>Show answer</summary><p>Stack: LIFO (push/pop at the top). Queue: FIFO (enqueue at the back, dequeue at the front).</p></details></li>
+  <li>What is the inorder traversal of a BST?
+    <details class="ans"><summary>Show answer</summary><p>The keys in sorted order (left subtree, node, right subtree).</p></details></li>
+  <li>Time complexity of BST search?
+    <details class="ans"><summary>Show answer</summary><p>O(height): O(log n) when balanced, O(n) when degenerate (for example after inserting sorted keys).</p></details></li>
+  <li>How does a hash table achieve O(1) average lookup?
+    <details class="ans"><summary>Show answer</summary><p>A hash function maps the key directly to a bucket; collisions are handled by chaining or probing while the load factor stays bounded.</p></details></li>
+  <li>BFS vs DFS?
+    <details class="ans"><summary>Show answer</summary><p>BFS uses a queue and explores level by level (shortest paths in unweighted graphs). DFS uses recursion/a stack and goes deep first (components, cycles, topological sort). Both O(V + E).</p></details></li>
+  <li>Which sorting algorithms are O(n log n) in the worst case?
+    <details class="ans"><summary>Show answer</summary><p>Merge sort and heap sort. Quicksort is O(n log n) on average but O(n²) in the worst case.</p></details></li>
+  <li>What makes a sort stable, and which common ones are?
+    <details class="ans"><summary>Show answer</summary><p>Equal elements keep their original order. Stable: insertion, merge, bubble, counting sort. Not stable: selection, quick, heap sort.</p></details></li>
+</ol>
+
+</main>
+</body>
+</html>

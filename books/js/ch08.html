@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>8. Asynchronous JavaScript · JavaScript, Clearly</title>
+  <meta name="description" content="Chapter 8 of JavaScript, Clearly: the event loop with tasks and microtasks, callbacks, promises, async and await, error handling, Promise.all and race, fetch, and a first look at the DOM." />
+  <link rel="stylesheet" href="../shared/book.css?v=4" />
+  <script src="def.js?v=1"></script>
+  <script src="../shared/book.js?v=1" defer></script>
+</head>
+<body data-ch="8">
+<main class="chapter">
+
+<header class="ch-head" data-num="8" style="--c1:#ff5a5f;--c2:#8338ec">
+  <div class="part">Part II · How JavaScript Really Works · Chapter 8</div>
+  <h1>Asynchronous JavaScript</h1>
+  <p>JavaScript runs on one thread, yet a web page stays responsive while it downloads data, waits for clicks and runs timers. The <b>event loop</b> makes this possible, and <code>async</code>/<code>await</code> makes it readable.</p>
+</header>
+
+<div class="goals"><b>In this chapter you will</b>
+  <ul>
+    <li>understand the call stack, task queue and microtask queue;</li>
+    <li>move from callbacks to promises to <code>async</code>/<code>await</code>;</li>
+    <li>handle errors and run work in parallel with <code>Promise.all</code>;</li>
+    <li>fetch data from an API and update a web page through the DOM.</li>
+  </ul>
+</div>
+
+<h2>The event loop</h2>
+<figure class="dia">
+<svg viewBox="0 0 640 260" role="img" aria-labelledby="js8a">
+  <title id="js8a">The call stack runs code; finished timers go to the task queue, promise callbacks to the microtask queue; the event loop drains microtasks before each task</title>
+  <defs><marker id="js8m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5468"/></marker></defs>
+  <rect x="20" y="20" width="160" height="200" rx="14" fill="#e0b800" opacity=".2" stroke="#e0b800"/>
+  <text x="100" y="44" text-anchor="middle" font-size="14" font-weight="800" fill="#b38f00">call stack</text>
+  <g font-family="monospace" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">
+    <rect x="40" y="150" width="120" height="30" rx="6" fill="#e0b800"/><text x="100" y="170" fill="#1d2330">main script</text>
+    <rect x="40" y="114" width="120" height="30" rx="6" fill="#e0b800"/><text x="100" y="134" fill="#1d2330">console.log</text>
+  </g>
+  <rect x="230" y="20" width="170" height="90" rx="14" fill="#3a86ff"/>
+  <text x="315" y="46" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">Web APIs / runtime</text>
+  <text x="315" y="70" text-anchor="middle" fill="#fff" font-size="11.5">timers, fetch, events</text>
+  <text x="315" y="88" text-anchor="middle" fill="#fff" font-size="11.5">(work happens off the stack)</text>
+  <rect x="450" y="20" width="170" height="90" rx="14" fill="#8338ec"/>
+  <text x="535" y="46" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">microtask queue</text>
+  <text x="535" y="70" text-anchor="middle" fill="#fff" font-size="11.5">promise .then, await</text>
+  <text x="535" y="88" text-anchor="middle" fill="#fff" font-size="11.5">runs FIRST, all of it</text>
+  <rect x="450" y="140" width="170" height="80" rx="14" fill="#ff5a5f"/>
+  <text x="535" y="166" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">task queue</text>
+  <text x="535" y="190" text-anchor="middle" fill="#fff" font-size="11.5">setTimeout, clicks</text>
+  <text x="535" y="206" text-anchor="middle" fill="#fff" font-size="11.5">one per loop turn</text>
+  <g stroke="#4a5468" stroke-width="2" fill="none" marker-end="url(#js8m)"><path d="M182 60 H226"/><path d="M402 65 H446"/><path d="M402 90 C430 140 430 170 446 178"/><path d="M448 100 C300 150 250 160 182 150"/><path d="M448 205 C300 230 240 220 182 190"/></g>
+  <text x="300" y="246" text-anchor="middle" font-size="12.5" class="svg-ink2" fill="#4a5468">When the stack is empty: run ALL microtasks, then ONE task, then repeat.</text>
+</svg>
+<figcaption><b>Figure 8.1</b> One thread, three places to wait. Long synchronous code blocks everything, including clicks and rendering.</figcaption>
+</figure>
+<figure class="code" data-file="eventloop.js"><script type="text/x-js">
+console.log("1 start");
+setTimeout(() => console.log("5 timeout (task)"), 0);
+Promise.resolve().then(() => console.log("3 promise (microtask)"));
+queueMicrotask(() => console.log("4 another microtask"));
+console.log("2 end of script");
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>1 start
+2 end of script
+3 promise (microtask)
+4 another microtask
+5 timeout (task)</pre></figure>
+<p>Even with a delay of 0, the timeout runs last: the script must finish, then all microtasks run, then the next task.</p>
+
+<h2>From callbacks to promises</h2>
+<p>Early JavaScript passed <b>callbacks</b> to be called later; nesting them for several steps gives the infamous “callback pyramid”. A <b>Promise</b> is an object representing a future value that is <i>pending</i>, then either <i>fulfilled</i> with a value or <i>rejected</i> with an error. <code>.then</code> chains steps; <code>.catch</code> handles any error in the chain.</p>
+<figure class="code" data-file="promises.js"><script type="text/x-js">
+const wait = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+const fetchMarks = (roll) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => (roll > 0 ? resolve({ roll, marks: [72, 88, 95] }) : reject(new Error("invalid roll"))), 5);
+  });
+
+fetchMarks(21)
+  .then((data) => data.marks)
+  .then((marks) => marks.reduce((a, b) => a + b) / marks.length)
+  .then((avg) => console.log("average", avg))
+  .catch((err) => console.log("error:", err.message))
+  .finally(() => console.log("done (first chain)"));
+
+fetchMarks(-1)
+  .then(() => console.log("never printed"))
+  .catch((err) => console.log("error:", err.message));
+
+wait(20, "waited 20 ms").then(console.log);
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>average 85
+done (first chain)
+error: invalid roll
+waited 20 ms</pre></figure>
+
+<h2>async and await</h2>
+<p>An <code>async</code> function always returns a promise, and inside it <code>await</code> pauses until a promise settles, without blocking the thread. Code reads top to bottom like ordinary code, and errors use normal <code>try</code>/<code>catch</code>.</p>
+<figure class="code" data-file="asyncawait.js"><script type="text/x-js">
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function getStudent(roll) {
+  await wait(5);                              // pretend this is a network request
+  if (roll === 0) throw new Error("not found");
+  return { roll, name: roll === 21 ? "Ram" : "Zoya", cgpa: roll === 21 ? 8.6 : 8.9 };
+}
+
+async function main() {
+  try {
+    const s = await getStudent(21);
+    console.log(`${s.name} has CGPA ${s.cgpa}`);
+    await getStudent(0);
+  } catch (err) {
+    console.log("caught:", err.message);
+  }
+
+  let t = Date.now();
+  const a = await getStudent(21), b = await getStudent(7);       // one after the other
+  console.log("sequential:", a.name, b.name);
+
+  const [c, d] = await Promise.all([getStudent(21), getStudent(7)]);   // both at once
+  console.log("parallel:", c.name, d.name);
+
+  const results = await Promise.allSettled([getStudent(7), getStudent(0)]);
+  console.log(results.map((r) => r.status).join(", "));
+  const first = await Promise.race([wait(30).then(() => "slow"), wait(1).then(() => "fast")]);
+  console.log("race winner:", first);
+}
+main();
+</script></figure>
+<figure class="out"><figcaption>Output</figcaption><pre>Ram has CGPA 8.6
+caught: not found
+sequential: Ram Zoya
+parallel: Ram Zoya
+fulfilled, rejected
+race winner: fast</pre></figure>
+<div class="box tip"><b>Parallel when independent</b><p><code>await a(); await b();</code> takes the sum of both times. If the calls do not depend on each other, start them together with <code>Promise.all([a(), b()])</code>: it takes as long as the slowest one. <code>Promise.all</code> fails fast on the first rejection; <code>allSettled</code> waits for all and reports each result.</p></div>
+
+<h2>fetch: talking to an API</h2>
+<p>In browsers (and Node 18+), <code>fetch</code> requests a URL and returns a promise of a response. This program needs network access, so it is shown here for reading; try it in your browser console on any page.</p>
+<figure class="code" data-file="fetch.js" data-check="none"><script type="text/x-js">
+async function githubProfile(user) {
+  const res = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);       // fetch only rejects on network failure
+  const data = await res.json();
+  return `${data.login}: ${data.public_repos} public repos`;
+}
+githubProfile("urstrulyrammukesh").then(console.log).catch((e) => console.log("failed:", e.message));
+</script></figure>
+
+<h2>A first look at the DOM</h2>
+<p>In a browser, the page is a tree of objects, the <b>DOM</b> (Document Object Model). JavaScript can find elements, change them, and react to events. Here is a complete, tiny page with a counter button: save it as <code>counter.html</code> and open it in your browser.</p>
+<figure class="code" data-file="counter.html" data-check="none"><script type="text/x-js">
+<!doctype html>
+<html>
+  <body>
+    <h1 id="title">Clicks: 0</h1>
+    <button id="btn">Click me</button>
+    <ul id="log"></ul>
+    <script>
+      const title = document.querySelector("#title");
+      const log = document.querySelector("#log");
+      let clicks = 0;
+      document.querySelector("#btn").addEventListener("click", () => {
+        clicks++;
+        title.textContent = `Clicks: ${clicks}`;          // textContent, never innerHTML, for text
+        const li = document.createElement("li");
+        li.textContent = `click #${clicks} at ${new Date().toLocaleTimeString()}`;
+        log.prepend(li);
+      });
+    </script>
+  </body>
+</html>
+</script></figure>
+<div class="box danger"><b>Danger: innerHTML with user input</b><p><code>el.innerHTML = userText</code> lets a user insert HTML and scripts into your page: a <b>cross-site scripting (XSS)</b> attack. Use <code>textContent</code> for text, and build elements with <code>createElement</code>. This portfolio's Lab and book code follow exactly that rule.</p></div>
+
+<h2>Exercises</h2>
+<ol class="ex">
+  <li><span class="lvl e">EASY</span> Predict the order: <code>setTimeout(() =&gt; log("A")); Promise.resolve().then(() =&gt; log("B")); log("C");</code>
+    <details class="ans"><summary>Show answer</summary><p>C, B, A: synchronous code, then microtasks, then tasks.</p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Write <code>withTimeout(promise, ms)</code> that rejects with “timeout” if the promise takes longer than <code>ms</code>.
+    <details class="ans"><summary>Show answer</summary><p><code>const withTimeout = (p, ms) =&gt; Promise.race([p, new Promise((_, rej) =&gt; setTimeout(() =&gt; rej(new Error("timeout")), ms))]);</code></p></details></li>
+  <li><span class="lvl m">MEDIUM</span> Why is <code>for (const id of ids) { await load(id); }</code> slow for 50 independent ids, and how do you fix it?
+    <details class="ans"><summary>Show answer</summary><p>Each request waits for the previous one: total time is the sum of all 50. Use <code>await Promise.all(ids.map(load))</code> (or limit concurrency to a few at a time if the server needs it).</p></details></li>
+</ol>
+
+<section class="summary">
+  <h2 class="no-num">Chapter summary</h2>
+  <ul>
+    <li>One thread + an event loop: run the script, then all microtasks (promises), then one task (timers, events), repeat.</li>
+    <li>Promises represent future values; chain with <code>.then</code>, handle errors with <code>.catch</code>.</li>
+    <li><code>async</code>/<code>await</code> writes asynchronous code top to bottom with <code>try</code>/<code>catch</code>.</li>
+    <li><code>Promise.all</code> runs independent work in parallel; <code>allSettled</code>, <code>race</code> for other needs.</li>
+    <li><code>fetch</code> talks to APIs; the DOM lets JavaScript update the page; use <code>textContent</code>, not <code>innerHTML</code>.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

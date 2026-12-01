@@ -54,7 +54,7 @@
   }
   </script>
 
-  <script src="assets/theme.js?v=1"></script>
+  <script src="assets/theme.js?v=2"></script>
   <style>
     :root {
       --h: 85;                                   /* live hue, driven by JS */
@@ -307,6 +307,7 @@
     html.fx-off .btn.primary::after, html.fx-off .art-tilt img, html.fx-off .art-scan, html.fx-off .sweep,
     html.fx-off .blip, html.fx-off h1 .hl, html.fx-off .dot { animation: none; }
     html.fx-off #glow { display: none; }
+    html.fx-off #ambient, html.fx-off .cursor, html.fx-off h1 .hl { animation: none; }
 
     @media (max-width: 900px) {
       .hero { padding: 48px 0 90px; }
@@ -450,6 +451,8 @@
         <div class="fxwrap">
           <button id="fxBtn" aria-label="Style settings: motion, colours, font and text size" aria-expanded="false" aria-controls="fxPanel">🎨</button>
           <div id="fxPanel" role="dialog" aria-label="Style settings">
+            <h4>THEME</h4>
+            <div class="seg" id="fxTheme"><button data-t="dark">🌙 Night</button><button data-t="light">☀️ Day</button></div>
             <h4>MOTION</h4>
             <div class="seg" id="fxMotion"><button data-m="0">Off</button><button data-m=".35">Low</button><button data-m=".7">Medium</button><button data-m="1">High</button></div>
             <h4>COLOURS</h4>
@@ -951,7 +954,7 @@
     $("#year").textContent = new Date().getFullYear();
 
     /* ================= STYLE SETTINGS (saved in this browser) ================= */
-    const DEFAULTS = { motion: reduceMQ.matches ? 0 : 1, colors: true, hue: 85, font: "modern", size: 1 };
+    const DEFAULTS = { motion: 0, colors: false, hue: 85, font: "modern", size: 1 };   // calm until the visitor opts in
     const FONTS = {
       hacker: 'ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace',
       modern: '-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif',
@@ -961,8 +964,8 @@
       wide: 'Verdana,Geneva,Tahoma,sans-serif',
     };
     let FX;
-    try { FX = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("rm_fx") || "{}")); } catch { FX = { ...DEFAULTS }; }
-    const save = () => { try { localStorage.setItem("rm_fx", JSON.stringify(FX)); } catch {} };
+    try { FX = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("rm_fx2") || "{}")); } catch { FX = { ...DEFAULTS }; }
+    const save = () => { try { localStorage.setItem("rm_fx2", JSON.stringify(FX)); } catch {} };
 
     function applyFX() {
       root.style.setProperty("--sans", FONTS[FX.font] || FONTS.modern);
@@ -972,6 +975,8 @@
       $$("#fxSize button").forEach(b => b.classList.toggle("on", +b.dataset.s === FX.size));
       $$("#fxFonts button").forEach(b => b.classList.toggle("on", b.dataset.f === FX.font));
       $("#fxColors").classList.toggle("on", FX.colors);
+      const th = window.rmTheme ? rmTheme.get() : "dark";
+      $$("#fxTheme button").forEach(b => b.classList.toggle("on", b.dataset.t === th));
       $("#fxHue").value = FX.hue;
       save();
       updateHueTarget();
@@ -989,11 +994,12 @@
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape") { fxPanel.classList.remove("open"); fxBtn.setAttribute("aria-expanded", "false"); } });
     $$("#fxMotion button").forEach(b => b.onclick = () => { FX.motion = +b.dataset.m; applyFX(); });
+    $$("#fxTheme button").forEach(b => b.onclick = () => { if (window.rmTheme) rmTheme.set(b.dataset.t, true); applyFX(); });
     $$("#fxSize button").forEach(b => b.onclick = () => { FX.size = +b.dataset.s; applyFX(); });
     $$("#fxFonts button").forEach(b => b.onclick = () => { FX.font = b.dataset.f; applyFX(); });
     $("#fxColors").onclick = () => { FX.colors = !FX.colors; applyFX(); };
     $("#fxHue").oninput = e => { FX.hue = +e.target.value; applyFX(); };
-    $("#fxReset").onclick = () => { FX = { ...DEFAULTS }; applyFX(); };
+    $("#fxReset").onclick = () => { FX = { ...DEFAULTS }; if (window.rmTheme) rmTheme.set("dark", true); applyFX(); };
 
     /* ================= LIVE COLOUR: hue follows the section you're reading ================= */
     let hueNow = FX.hue, hueTarget = FX.hue;

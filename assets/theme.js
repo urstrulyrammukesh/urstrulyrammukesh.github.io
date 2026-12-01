@@ -68,5 +68,8 @@ html.theme-anim, html.theme-anim * { transition: background-color .35s ease, col
     document.body.appendChild(b);
     apply(theme, false);
   }
-  if (document.body) addButton(); else document.addEventListener("DOMContentLoaded", addButton);
+  window.rmTheme = { get: () => theme, set: (t, animate) => apply(t === "light" ? "light" : "dark", animate) };
+  // The home page has the settings panel with a Day/Night switch inside it, so no extra floating button there.
+  const start = () => { if (!document.getElementById("fxPanel")) addButton(); };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

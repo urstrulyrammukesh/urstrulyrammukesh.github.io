@@ -102,11 +102,24 @@
                         linear-gradient(90deg, hsla(var(--h), 90%, 55%, .045) 1px, transparent 1px);
       background-size: 44px 44px;
       mask-image: radial-gradient(ellipse at top, #000 15%, transparent 70%); }
-    /* original surveillance-HUD backdrop (assets/hud-bg.svg), static */
+    /* moving photo backdrop (assets/bg/*) + HUD line overlay (assets/hud-bg.svg) */
+    #photo-bg { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; background: #05080c; }
+    #photo-bg .pb { position: absolute; inset: -4%; opacity: 0; background-repeat: no-repeat; background-size: cover;
+      filter: saturate(1.1) contrast(1.1); animation: pbFade 36s linear infinite, pbPan 36s ease-in-out infinite; }
+    #photo-bg .pb-1 { background-image: url(assets/bg/hud-1.jpg); animation-delay: 0s, 0s; }
+    #photo-bg .pb-2 { background-image: url(assets/bg/hud-2.jpg); animation-delay: 12s, 12s; }
+    #photo-bg .pb-3 { background-image: url(assets/bg/hud-3.webp); animation-delay: 24s, 24s; }
+    #photo-bg::after { content: ""; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, rgba(5,8,12,.35) 0%, rgba(5,8,12,.82) 100%); }
+    @keyframes pbFade { 0% { opacity: 0 } 6% { opacity: .55 } 33% { opacity: .55 } 40% { opacity: 0 } 100% { opacity: 0 } }
+    @keyframes pbPan { 0% { background-position: 50% 0%; transform: scale(1.04) } 40% { background-position: 50% 100%; transform: scale(1.12) } 100% { background-position: 50% 100%; transform: scale(1.12) } }
+    @media (prefers-reduced-motion: reduce) { #photo-bg .pb { animation: none; } #photo-bg .pb-2 { opacity: .5; } }
+    html[data-theme="light"] #photo-bg { background: #eef2f6; }
+    html[data-theme="light"] #photo-bg .pb { filter: grayscale(1) contrast(.9); }
+    html[data-theme="light"] #photo-bg::after { background: radial-gradient(ellipse at center, rgba(238,242,246,.55) 0%, rgba(238,242,246,.9) 100%); }
     #hud { position: fixed; inset: 0; z-index: -1; pointer-events: none;
-      background: url(assets/hud-bg.svg) center / cover no-repeat; opacity: .9; }
-    html[data-theme="light"] #hud { filter: invert(1) hue-rotate(180deg); opacity: .35; }
-    @media (max-width: 700px) { #hud { opacity: .6; } }
+      background: url(assets/hud-bg.svg) center / cover no-repeat; opacity: .35; }
+    html[data-theme="light"] #hud { filter: invert(1) hue-rotate(180deg); opacity: .2; }
     #glow { position: fixed; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px;
       border-radius: 50%; pointer-events: none; z-index: -1;
       background: radial-gradient(circle, hsla(var(--h), 95%, 60%, .13), transparent 60%);
@@ -445,6 +458,7 @@
 <body>
   <div id="ambient"></div>
   <div id="grid"></div>
+  <div id="photo-bg" aria-hidden="true"><div class="pb pb-1"></div><div class="pb pb-2"></div><div class="pb pb-3"></div></div>
   <div id="hud" aria-hidden="true"></div>
   <div id="glow"></div>
 

@@ -353,7 +353,14 @@
     .ach-card:hover { border-color: var(--accent); transform: translateY(-4px); }
     .ach-num { font: 700 2rem/1.1 var(--mono); color: var(--accent-text); }
     .ach-num small { font-size: .9rem; color: var(--muted); }
-    .quest-badges { display: flex; gap: 6px; flex-wrap: wrap; } .quest-badges img { display: block; }
+    .badge-box { margin-top: 18px; background: var(--card); border: 1px solid hsla(var(--h), 40%, 40%, .28); border-radius: var(--radius); padding: 20px; }
+    .badge-title { margin: 0 0 14px; font-size: 1.05rem; }
+    .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .badge-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 10px; border-radius: 12px; border: 1px solid hsla(var(--h), 40%, 40%, .2); text-decoration: none; color: var(--text); }
+    .badge-tile:hover { border-color: var(--accent); }
+    .badge-tile img, .badge-tile svg { display: block; }
+    .badge-tile b { font-size: .88rem; } .badge-tile small { color: var(--muted); font-size: .75rem; }
+    .badge-note { margin: 12px 0 0; color: var(--muted); font-size: .85rem; }
     .ach-card h3 { margin: 8px 0 4px; font-size: .98rem; } .ach-card p { margin: 0; color: var(--muted); font-size: .85rem; }
 
     .timeline { position: relative; list-style: none; margin: 0; padding: 0 0 0 28px; }
@@ -573,7 +580,17 @@
           <div class="ach-card reveal"><div class="ach-num">9</div><h3>Security fixes</h3><p>From Clinora's security audit · 2FA for staff</p></div>
           <div class="ach-card reveal"><div class="ach-num">45</div><h3>Automated tests</h3><p>Clinora · CodeQL, Bandit, pip-audit</p></div>
           <div class="ach-card reveal"><div class="ach-num">559</div><h3>DSA solutions</h3><p><a href="https://github.com/urstrulyrammukesh/Leetcode-" target="_blank" rel="noopener" style="color:var(--accent-text)">Leetcode-</a> repo, 14 topics, tested</p></div>
-          <div class="ach-card reveal"><div class="ach-num quest-badges"><img src="assets/leetcode-quest-badge.png" alt="LeetCode Algorithm Deconstructor badge" title="Algorithm Deconstructor: DSA Quest 35/35" width="52" height="52" loading="lazy"><img src="assets/leetcode-quest-data.png" alt="LeetCode Data Navigator badge" title="Data Navigator: Database Quest 5/5" width="52" height="52" loading="lazy"><img src="assets/leetcode-quest-architecture.png" alt="LeetCode Architecture Builder badge" title="Architecture Builder: System Design Quest 5/5" width="52" height="52" loading="lazy"><img src="assets/leetcode-quest-math.png" alt="LeetCode Mathematical Insight badge" title="Mathematical Insight: Maths Quest 7/7" width="52" height="52" loading="lazy"></div><h3>4 LeetCode Quest badges</h3><p>Algorithm Deconstructor · Data Navigator · Architecture Builder · Mathematical Insight. Also the 2026 Spring Sprint (9/9) · <a href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener" style="color:var(--accent-text)">profile</a></p></div>
+        </div>
+        <div class="badge-box reveal">
+          <h3 class="badge-title">🏆 Badges</h3>
+          <div class="badge-grid">
+            <a class="badge-tile" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener"><img src="assets/leetcode-quest-badge.png" alt="Algorithm Deconstructor badge" width="72" height="72" loading="lazy"><b>Algorithm Deconstructor</b><small>LeetCode · DSA Quest 35/35</small></a>
+            <a class="badge-tile" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener"><img src="assets/leetcode-quest-data.png" alt="Data Navigator badge" width="72" height="72" loading="lazy"><b>Data Navigator</b><small>LeetCode · Database Quest 5/5</small></a>
+            <a class="badge-tile" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener"><img src="assets/leetcode-quest-architecture.png" alt="Architecture Builder badge" width="72" height="72" loading="lazy"><b>Architecture Builder</b><small>LeetCode · System Design Quest 5/5</small></a>
+            <a class="badge-tile" href="https://leetcode.com/u/urstrulyrammukesh96/" target="_blank" rel="noopener"><img src="assets/leetcode-quest-math.png" alt="Mathematical Insight badge" width="72" height="72" loading="lazy"><b>Mathematical Insight</b><small>LeetCode · Maths Quest 7/7</small></a>
+            <a class="badge-tile" href="https://app.hackthebox.com/public/users/2666941" target="_blank" rel="noopener"><svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56 18v28L32 60 8 46V18z" fill="#111927" stroke="#9fef00" stroke-width="3"/><path d="M32 4v28M8 18l24 14 24-14M32 32v28" stroke="#9fef00" stroke-width="3" fill="none"/></svg><b>Hack The Box · Level 16</b><small>Apprentice rank · badges coming soon</small></a>
+          </div>
+          <p class="badge-note">Also completed LeetCode's 2026 Spring Sprint quest (9/9).</p>
         </div>
       </div>
     </section>

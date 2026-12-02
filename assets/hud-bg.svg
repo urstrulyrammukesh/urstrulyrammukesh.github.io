@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- Original surveillance-HUD background for urstrulyrammukesh.github.io (drawn from scratch, no third-party art) -->
+  <defs>
+    <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity=".05"/>
+    </pattern>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#fff" fill-opacity=".08"/>
+    </pattern>
+    <radialGradient id="v" cx="50%" cy="45%" r="70%">
+      <stop offset="60%" stop-color="#000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .l { fill: none; stroke: #fff; stroke-opacity: .16; stroke-width: 1.2 }
+    .t { fill: none; stroke: #fff; stroke-opacity: .07; stroke-width: 1 }
+    .a { fill: none; stroke: #f5c518; stroke-opacity: .55; stroke-width: 1.6 }
+    .af { fill: #f5c518; fill-opacity: .55 }
+    .x { font: 600 13px ui-monospace, Menlo, Consolas, monospace; fill: #fff; fill-opacity: .32; letter-spacing: 2px }
+    .xs { font: 500 10px ui-monospace, Menlo, Consolas, monospace; fill: #fff; fill-opacity: .22; letter-spacing: 1.5px }
+    .xa { font: 700 13px ui-monospace, Menlo, Consolas, monospace; fill: #f5c518; fill-opacity: .7; letter-spacing: 2px }
+  </style>
+
+  <rect width="1600" height="1000" fill="url(#g)"/>
+
+  <!-- city-block map hint (top right) -->
+  <g class="t">
+    <path d="M1060 60h480v300h-480z"/>
+    <path d="M1060 120h480M1060 190h480M1060 260h480M1160 60v300M1270 60v300M1390 60v300"/>
+    <path d="M1060 330 L1540 90"/>
+  </g>
+  <rect x="1060" y="60" width="480" height="300" fill="url(#dots)"/>
+
+  <!-- target lock 1 (left) -->
+  <g transform="translate(300 330)">
+    <circle class="l" r="120"/>
+    <circle class="t" r="160" stroke-dasharray="4 10"/>
+    <circle class="a" r="122" stroke-dasharray="90 660" transform="rotate(-40)"/>
+    <path class="l" d="M-150 0h-40M150 0h40M0-150v-40M0 150v40"/>
+    <rect class="a" x="-26" y="-26" width="52" height="52"/>
+    <path class="l" d="M-60-60h18M-60-60v18M60-60h-18M60-60v18M-60 60h18M-60 60v-18M60 60h-18M60 60v-18"/>
+  </g>
+
+  <!-- target lock 2 (right) -->
+  <g transform="translate(1240 640)">
+    <circle class="l" r="90"/>
+    <circle class="t" r="128"/>
+    <path class="l" d="M-110 0h-30M110 0h30M0-110v-30M0 110v30"/>
+    <rect class="l" x="-14" y="-14" width="28" height="28" fill="#fff" fill-opacity=".12"/>
+  </g>
+  <path class="t" d="M420 330 C700 330 900 640 1150 640" stroke-dasharray="6 8"/>
+
+  <!-- status label -->
+  <g transform="translate(470 560)">
+    <path class="l" d="M0 0h300v44H0z"/>
+    <path class="a" d="M0 0v44"/>
+    <text class="xa" x="16" y="28">TARGET ACQUIRED</text>
+    <text class="xs" x="0" y="66">SOURCE: RM-NODE-07 // NIT SRINAGAR</text>
+    <text class="xs" x="0" y="84">TRACKING: ACTIVE · SIGNAL 98%</text>
+  </g>
+
+  <!-- data panel (bottom left) -->
+  <g transform="translate(70 720)">
+    <path class="l" d="M0 0h330v190H0z"/>
+    <path class="a" d="M0 0h70M0 0v18"/>
+    <text class="x" x="16" y="30">ANALYSIS</text>
+    <g class="t"><path d="M16 50h298M16 80h298M16 110h298M16 140h298"/></g>
+    <rect class="af" x="16" y="58" width="180" height="6"/>
+    <rect x="16" y="88" width="250" height="6" fill="#fff" fill-opacity=".18"/>
+    <rect x="16" y="118" width="120" height="6" fill="#fff" fill-opacity=".18"/>
+    <rect class="af" x="16" y="148" width="210" height="6"/>
+    <text class="xs" x="16" y="178">LOG 0451 · AUTH ANOMALY · PORT 22</text>
+  </g>
+
+  <!-- profile frame (top left) -->
+  <g transform="translate(70 70)">
+    <path class="l" d="M0 0h240v110H0z"/>
+    <rect class="t" x="14" y="14" width="80" height="80"/>
+    <path class="l" d="M54 38a14 14 0 1 1 0.1 0M30 86c4-20 44-20 48 0"/>
+    <text class="xa" x="108" y="34">ID MATCH</text>
+    <text class="xs" x="108" y="56">SUBJECT 07</text>
+    <text class="xs" x="108" y="74">CLEARANCE: L3</text>
+  </g>
+
+  <!-- coordinates and ticks -->
+  <text class="xs" x="1060" y="390">34.0837° N · 74.7973° E</text>
+  <text class="xs" x="1060" y="408">GRID 07-B · ALT 1585 M</text>
+  <g class="l"><path d="M600 960h400"/><path d="M600 950v20M700 955v10M800 950v20M900 955v10M1000 950v20"/></g>
+  <text class="xs" x="740" y="990">SCAN 15:11:59</text>
+
+  <!-- corner frame -->
+  <path class="l" d="M20 60V20h40M1580 60V20h-40M20 940v40h40M1580 940v40h-40"/>
+
+  <rect width="1600" height="1000" fill="url(#v)"/>
+</svg>
